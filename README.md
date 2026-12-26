@@ -18,6 +18,14 @@ After that you can stop, or stay on and deal with whoever takes over. There are 
 
 Attackers walk round to a gap if there is one, so walls decide where the fight happens. Gates open for you and not for them. Razor wire slows them down, sandbags are low enough to shoot over, and a firing step lets you shoot over a full wall. Mines go off once. Hold the left button and drag to lay a line. H puts back everything lost in an assault.
 
+## Talking in co-op
+
+Voice is off until you turn your microphone on, in the lobby, in Settings, or with U in a match. People nearby hear you, more quietly with distance and muffled through walls.
+
+Hold Y for the radio. It works within 80 m of the core, and everywhere your radio towers cover. A tower covers 190 m and passes the signal on to towers up to 380 m away. The first one has to stand within 140 m of the core. Lose a tower in the chain and everybody beyond it is cut off. The map shows the cover.
+
+Voices go directly from player to player and are not recorded.
+
 ## Run it locally
 
 There is no build step. Serve the folder with any static server and open it:
@@ -40,6 +48,8 @@ python3 -m http.server 8000
 | T | Tech tree |
 | H | Rebuild what was lost |
 | N | Start the next assault early |
+| Y | Hold to talk on the radio in co-op |
+| U | Mute, or hold to talk nearby |
 | Tab | Overhead view |
 
 The full list is in the game under Controls.
@@ -50,6 +60,7 @@ The full list is in the game under Controls.
 - `js/config.js` holds the numbers: weapons, enemies, machines, recipes, assaults.
 - `js/research.js`, `js/waves.js` and `js/finale.js` are the campaign: the tech tree, the assaults and the broadcast.
 - `js/net.js` and `js/transport.js` run co-op for up to four players. One player hosts, and the rest connect directly over WebRTC. The public PeerJS server only introduces them to each other.
+- `js/voice.js` runs voice chat and `js/radio.js` works out where the radio reaches.
 - `js/story.js` holds the briefing, the radio lines and the regimes.
 - `data/people.bin` holds the character models.
 

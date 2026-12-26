@@ -204,7 +204,7 @@ export function createMachines(S) {
       case 'turret': case 'mortar': return m.ammo <= 0 ? 'Out of ammo' : m.ammo < S.perBox(m.def.ammo) * 2 ? 'Low ammo' : 'Armed';
       case 'inserter': return !m.src ? 'Nothing behind it to take from' : !m.dst ? 'Nothing in front to load' : m.held && m.wait > 8 ? 'Target is full' : low || (m.active ? 'Working' : 'Waiting');
       case 'tunnel': return m.pair ? 'Connected' : m.end === 'in' ? 'Needs an exit ahead' : 'Needs an entrance behind';
-      case 'pole': return m.net?.cap > 0 ? 'Live' : 'No power source'; case 'chest': return `${m.count} / ${m.def.capacity}`;
+      case 'radio': return G.radio?.status(m) ?? ''; case 'pole': return m.net?.cap > 0 ? 'Live' : 'No power source'; case 'chest': return `${m.count} / ${m.def.capacity}`;
       case 'belt': case 'splitter': case 'wall': case 'bastion': case 'sandbag': case 'razor': case 'step': case 'locker': return ''; case 'gate': return m.ajar ? 'Open' : 'Shut'; case 'mine': return 'Armed'; default: return low;
     }
   }

@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { peerTransport, tabTransport } from './transport.js';
 import { COLORS } from './players.js';
 
-const VERSION = 2, MAX = 4, LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ', LAG = 110; // ms behind for smooth motion
+const VERSION = 3, MAX = 4, LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ', LAG = 110; // ms behind for smooth motion
 const r2 = n => Math.round(n * 100) / 100, r3 = n => Math.round(n * 1000) / 1000, vec = v => [r2(v.x), r2(v.y), r2(v.z)], unvec = a => new THREE.Vector3(+a?.[0] || 0, +a?.[1] || 0, +a?.[2] || 0), num = (v, lo, hi) => Math.min(hi, Math.max(lo, +v || 0));
 const FLAGS = ['sprint', 'slide', 'crouch', 'ads', 'grounded'];
 const FACTORY_CALLS = ['place', 'remove', 'rotate', 'setRecipe', 'insertByHand', 'handCraft', 'cancelCraft', 'repair'];
@@ -17,13 +17,13 @@ export function createNet(G) {
     role: 'solo', id: 1, code: '', status: 'off', error: '', peers: [], siteUrl: 'https://overburden.jrbussard.com',
     available: typeof RTCPeerConnection !== 'undefined' && !self.claude && /^https?:$/.test(location.protocol),
     inviteUrl: () => `${location.origin}${location.pathname}#join-${N.code}`,
-    get online() { return N.role !== 'solo'; },
+    get online() { return N.role !== 'solo'; }, voiceLine: () => tp?.voice ?? null, // null between tabs of one browser
 
     async host(name) {
       N.leave(true); set('connecting'); const kind = pick(); let err;
       for (let i = 0; i < 4; i++) { N.code = Array.from({ length: 5 }, () => LETTERS[Math.random() * LETTERS.length | 0]).join(''); tp = kind(); try { await tp.host(N.code, { open() {}, close: k => drop(k), message: (k, t) => hear(k, t) }); err = null; break; } catch (e) { err = e; tp.close(); if (e.message !== 'taken') break; } }
       if (err) { tp = null; set('error', err.message); throw err; }
-      N.role = 'host'; N.id = 1; me(name, 1); N.peers = [{ id: 1, name: G.player.name, color: COLORS[0], ping: 0, host: true, ready: true }]; set('lobby'); return N.code;
+      N.role = 'host'; N.id = 1; me(name, 1); N.peers = [{ id: 1, name: G.player.name, color: COLORS[0], ping: 0, host: true, ready: true, pk: pick() === peerTransport ? 'overburden-v1-' + N.code : '' }]; set('lobby'); return N.code;
     },
     async join(code, name) {
       N.leave(true); N.code = String(code).toUpperCase().replace(/[^A-Z]/g, '').slice(0, 5); set('connecting'); tp = pick()();
@@ -69,14 +69,14 @@ export function createNet(G) {
   const lost = msg => { const playing = N.status === 'playing'; N.leave(true); set('error', msg); if (playing) { G.ui.toast?.(msg, 'bad'); G.toMenu(); } };
   const drop = key => { const id = keys.get(key); if (id === undefined) return; keys.delete(key); const p = N.peers.find(q => q.id === id); N.peers = N.peers.filter(q => q.id !== id); G.players.remove(id); all('peers', N.peers, true); G.bus.emit('net:leave', { id, name: p?.name ?? '' }); set(N.status); };
 
-  const packMe = () => { const p = G.player; let f = 0; FLAGS.forEach((k, i) => { if (p.st[k]) f |= 1 << i; }); if (p.alive) f |= 32; if (G.weapons.reloading != null) f |= 64; if (G.build.active) f |= 128; return [N.id, ...vec(p.pos), r3(p.yaw), r3(p.pitch), f, Math.max(0, weaponIds.indexOf(G.weapons.cur)), Math.round(p.hp), p.maxHp, G.state.score, G.state.myKills ?? 0]; };
+  const packMe = () => { const p = G.player; let f = 0; FLAGS.forEach((k, i) => { if (p.st[k]) f |= 1 << i; }); if (p.alive) f |= 32; if (G.weapons.reloading != null) f |= 64; if (G.build.active) f |= 128; f |= G.voice?.flags ?? 0; return [N.id, ...vec(p.pos), r3(p.yaw), r3(p.pitch), f, Math.max(0, weaponIds.indexOf(G.weapons.cur)), Math.round(p.hp), p.maxHp, G.state.score, G.state.myKills ?? 0]; };
   const takeState = s => { if (!Array.isArray(s)) return; const p = G.players.byId(s[0]); if (!p || p.local) return; p._last = s; (p._buf ??= []).push([clock, s]); if (p._buf.length > 12) p._buf.shift(); };
   const a = new THREE.Vector3();
   const smooth = real => { // remote players, slightly in the past
     for (const p of G.players.list) {
       const b = p._buf; if (p.local || !b?.length) continue; const t = clock - LAG; let i = b.length - 1; while (i > 0 && b[i][0] > t) i--; const [t0, s] = b[i], nx = b[i + 1], k = nx ? num((t - t0) / Math.max(1, nx[0] - t0), 0, 1) : 0, q = nx ? nx[1] : s, mix = (u, v) => u + (v - u) * k;
       a.copy(p.pos); const far = Math.hypot(q[1] - s[1], q[3] - s[3]) > 12; p.pos.set(far ? q[1] : mix(s[1], q[1]), far ? q[2] : mix(s[2], q[2]), far ? q[3] : mix(s[3], q[3])); if (real > 0 && !far) p.vel.copy(p.pos).sub(a).divideScalar(real).clampLength(0, 14);
-      let dy = q[4] - s[4]; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); p.yaw = s[4] + dy * k; p.pitch = mix(s[5], q[5]); const f = s[6]; FLAGS.forEach((n, j) => { p.st[n] = !!(f & 1 << j); }); p.alive = !!(f & 32); p.reloading = !!(f & 64); p.building = !!(f & 128); p.weapon = weaponIds[s[7]] ?? 'kestrel'; p.hp = s[8]; p.maxHp = s[9]; p.score = s[10]; p.kills = s[11]; p.adsT += ((p.st.ads ? 1 : 0) - p.adsT) * Math.min(1, real * 10);
+      let dy = q[4] - s[4]; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); p.yaw = s[4] + dy * k; p.pitch = mix(s[5], q[5]); const f = s[6]; FLAGS.forEach((n, j) => { p.st[n] = !!(f & 1 << j); }); p.alive = !!(f & 32); p.reloading = !!(f & 64); p.building = !!(f & 128); p.tx = !!(f & 256); p.mic = !!(f & 512); p.weapon = weaponIds[s[7]] ?? 'kestrel'; p.hp = s[8]; p.maxHp = s[9]; p.score = s[10]; p.kills = s[11]; p.adsT += ((p.st.ads ? 1 : 0) - p.adsT) * Math.min(1, real * 10);
     }
   };
   const worldState = () => { const s = G.state, w = G.waves; return { phase: s.phase, wave: s.wave, timer: r2(s.timer), kills: s.kills, time: Math.round(s.time), next: w.next, left: w.remaining, core: r2(G.factory.core?.hp ?? 0), story: G.story?.state?.(), finale: G.finale?.state?.(), lost: G.rebuild?.n ?? 0, diff: s.diff, sets: w.sets }; };
@@ -87,7 +87,7 @@ export function createNet(G) {
   const asHost = {
     hello(d, key) {
       if (keys.has(key)) return; if (d?.v !== VERSION) return sendTo(key, 'no', 'You have a different version of the game. Reload the page.', true); if (keys.size >= MAX - 1) return sendTo(key, 'no', 'That match is full.', true);
-      let id = 2; while (N.peers.some(p => p.id === id)) id++; keys.set(key, id); const name = clean(d.name), q = { id, name, color: COLORS[(id - 1) % 4], ping: 0, host: false, ready: true }; N.peers.push(q); roster();
+      let id = 2; while (N.peers.some(p => p.id === id)) id++; keys.set(key, id); const name = clean(d.name), q = { id, name, color: COLORS[(id - 1) % 4], ping: 0, host: false, ready: true, pk: tp?.voice ? String(key) : '' }; N.peers.push(q); roster();
       sendTo(key, 'welcome', { id, peers: N.peers }, true); all('peers', N.peers, true, key); if (N.status === 'playing') sendTo(key, 'start', snapshot(id), true); G.bus.emit('net:join', { id, name }); set(N.status);
     },
     quit(d, key) { drop(key); },

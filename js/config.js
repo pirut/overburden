@@ -98,6 +98,8 @@ export const BUILDINGS = {
                range: 15, dmg: 55, chain: 4, rof: 1.1, desc: 'Chains lightning through packs. Runs on power alone.' },
   transmitter: { name: 'Transmitter', size: [5, 5], hp: 2600, cost: { iron_plate: 80, steel: 20, gear: 20, circuit: 10 }, power: 400, cat: 'operation', height: 3.4, solid: true, tech: 'broadcast', single: true, reach: 42, frail: 2.2,
                desc: 'Tells the whole country he has resigned. Draws parts from stock while it goes up, then needs 400 kW to speak.' },
+  radio:     { name: 'Radio tower',   size: [2, 2], hp: 360, cost: { iron_plate: 16, gear: 4, circuit: 4 }, cat: 'operation', height: 2.6, solid: true,
+               desc: 'Carries squad radio 190 m each way and passes it on to towers up to 380 m off. Uncovers the map around it. Needs no power.' },
   locker:    { name: 'Ammo locker',   size: [1, 1], hp: 200, cost: { iron_plate: 8, gear: 2 }, cat: 'defence', key: '0', height: 1.6, solid: true, radius: 3,
                desc: 'Refills your guns from stock when you stand near it.' },
   lamp:      { name: 'Floodlight',    size: [1, 1], hp: 70,  cost: { iron_plate: 2, copper_plate: 1 }, power: 3, cat: 'power', height: 5, supply: 0,
@@ -228,6 +230,11 @@ export const TECH = {
 for (const t of Object.values(TECH)) { t.col = t.tier - 1; t.row = BRANCHES.findIndex(b => b[0] === t.branch); }
 export const MODS0 = { bulletDmg: 1, buildHp: 1, beltSpeed: 1, turretRof: 1, playerHp: 1, regen: 1, drillRate: 1, blast: 1, grenades: 0, craftSpeed: 1, autoRepair: 0,
   recoil: 1, crit: 1, reload: 1, adsTime: 1, mag: 1, pierce: 0, tac: 1, lifesteal: 0, secondWind: 0, regenDelay: 1, respawn: 1, productivity: 0, reveal: 0, grip: 1, genPower: 1, intel: 1 };
+
+// Squad radio in co-op. core and tower = metres they cover, link = how far apart two towers can still pass the signal on, reach = the same for the core, edge = the outer share of the circle where it breaks up.
+export const RADIO = { core: 80, tower: 190, link: 380, reach: 140, edge: .35 };
+// Voices without a radio: full loudness up to `near` metres, gone at `far`.
+export const VOICE = { near: 3, far: 42 };
 
 // The way out. Holding assaults and clearing camps loosens the regime's grip down to `floor`; the transmitter does the rest.
 export const FINALE = {

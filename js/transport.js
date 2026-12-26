@@ -18,7 +18,8 @@ const split = (text, send) => { if (text.length <= PIECE) return send(text); con
 
 // cb: open(peerKey), close(peerKey), message(peerKey, text), fail(message)
 export function peerTransport() {
-  let peer = null; const links = new Map(); // key → {fast, sure}
+  let peer = null, onCall = null; const links = new Map(); // key → {fast, sure}
+  const steady = () => { peer.on('call', c => onCall ? onCall(c) : c.close()); peer.on('disconnected', () => { const p = peer; if (p && !p.destroyed) setTimeout(() => { try { if (p === peer) p.reconnect(); } catch { /* the match keeps running on existing links */ } }, 1500); }); };
   const wire = (conn, key, cb) => {
     const L = links.get(key) ?? links.set(key, {}).get(key), kind = conn.label === 'fast' ? 'fast' : 'sure', feed = framer(t => cb.message(key, t));
     conn.on('open', () => { L[kind] = conn; if (L.fast && L.sure && !L.up) { L.up = true; cb.open(key); } });
@@ -32,19 +33,21 @@ export function peerTransport() {
       await loadPeer(); return new Promise((ok, no) => {
         peer = new window.Peer(PREFIX + code, OPTIONS); let open = false; const late = setTimeout(() => no(new Error('The matchmaking server did not answer.')), 15000);
         peer.on('open', () => { open = true; clearTimeout(late); ok(); }); peer.on('connection', c => wire(c, c.peer, cb));
-        peer.on('disconnected', () => { if (!peer.destroyed) setTimeout(() => { try { peer.reconnect(); } catch { /* match keeps running on existing links */ } }, 1500); });
+        steady();
         peer.on('error', e => { if (!open) { clearTimeout(late); no(new Error(words(e))); } });
       });
     },
     async join(code, cb) {
       await loadPeer(); return new Promise((ok, no) => {
-        peer = new window.Peer(OPTIONS); const late = setTimeout(() => no(new Error('The host did not answer. Check the code, or try another network.')), 20000);
+        peer = new window.Peer(OPTIONS); steady(); const late = setTimeout(() => no(new Error('The host did not answer. Check the code, or try another network.')), 20000);
         peer.on('error', e => { clearTimeout(late); no(new Error(words(e))); });
         peer.on('open', () => { const key = PREFIX + code, w = { ...cb, open: k => { clearTimeout(late); ok(); cb.open(k); } }; wire(peer.connect(key, { label: 'sure', reliable: true, serialization: 'raw' }), key, w); wire(peer.connect(key, { label: 'fast', reliable: false, serialization: 'raw' }), key, w); });
       });
     },
     send(key, text, sure) { const L = links.get(key), c = L && (sure || text.length > PIECE ? L.sure : L.fast); if (!c?.open) return; if (!sure && c.dataChannel?.bufferedAmount > 200000) return; split(text, t => { try { c.send(t); } catch { /* link is closing */ } }); },
-    close() { links.clear(); try { peer?.destroy(); } catch { /* gone */ } peer = null; },
+    // Sound between any two players. on(fn): who answers. call(key, stream, options) → PeerJS media connection
+    voice: { on(fn) { onCall = fn; }, call(key, stream, o) { try { return peer?.open ? peer.call(key, stream, o) ?? null : null; } catch { return null; } } },
+    close() { links.clear(); onCall = null; try { peer?.destroy(); } catch { /* gone */ } peer = null; },
   };
 }
 

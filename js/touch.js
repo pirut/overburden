@@ -24,6 +24,7 @@ export function createTouch(G, U) {
   btn('nade', 'Grenade', glyph('grenade'), ...tapKey('KeyG'), 'fps');
   btn('swap', 'Next weapon', art('M4 8h14l-4-4M20 16H6l4 4'), () => { M.wheel += 1; }, null, 'fps');
   btn('use', 'Use', null, ...tapKey('KeyE'), 'fps');
+  const radB = btn('rad', 'Radio, hold to talk', glyph('radio'), () => I.press('KeyY'), () => I.release('KeyY'), 'top'); radB.hidden = true; G.bus.on('net:state', () => { radB.hidden = !G.net.voiceLine?.(); });
   btn('pau', 'Pause', art('M8 4v16M16 4v16'), () => { G.pause(); if (!U.blocking) U.open('pause'); }, null, 'top');
   const bldB = btn('bld', 'Build', null, ...tapKey('KeyB'), 'top');
   const tacB = btn('tac', 'Overhead', null, () => { I.press('Tab'); setTimeout(() => I.release('Tab'), 60); }, null, 'top');

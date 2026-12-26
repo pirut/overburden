@@ -2,7 +2,7 @@
 // Title and pause share one layout: a rail of choices on the left, and a sheet that opens beside it.
 import { createPlan } from './ui-panels.js';
 import { BRIEF, LETTER } from './story.js';
-import { el, svg, glyph, key, text, show, cls, attr, num, clock, plural, copy, N, S, O } from './ui-kit.js';
+import { el, svg, glyph, key, text, show, cls, tr, attr, num, clock, plural, copy, N, S, O } from './ui-kit.js';
 
 const MARK = c => svg(`<svg class="wordmark ${c}" viewBox="0 0 621 100" role="img" aria-label="Overburden"><use href="#wordmark"/></svg>`);
 const button = (label, fn, c = 'btn', sub) => { const n = el('button', c, el('span', 'l', label), sub != null ? el('span', 's', sub) : null); n.type = 'button'; n.addEventListener('click', () => fn(n)); return n; };
@@ -69,7 +69,17 @@ export function createMenus(G, U) {
     el('div', 'cols', el('div', '', el('h3', '', 'Picture'), row('Quality', choice('quality', [['low', 'Low'], ['medium', 'Medium'], ['high', 'High'], ['ultra', 'Ultra']], v => G.post.setQuality(v)), 'Lower it if the game stutters'), row('Field of view', slider('fov', 60, 110, 1, v => `${v}°`)), row('Camera shake', slider('shake', 0, 1.5, .05, pct)), row('Damage numbers', onoff('dmgNumbers')),
       el('h3', '', 'Sound'), row('Master', slider('master', 0, 1, .01, pct, vol)), row('Effects', slider('sfx', 0, 1, .01, pct, vol)), row('Music', slider('music', 0, 1, .01, pct, vol))),
     el('div', '', el('h3', '', 'Aim'), row('Sensitivity', slider('sens', .1, 3, .01, x)), row('Aiming sensitivity', slider('adsSens', .1, 2, .01, x), 'While looking down the sights'), row('Invert vertical look', onoff('invertY')), row('Aim button', choice('holdAds', [[true, 'Hold'], [false, 'Toggle']])))));
-  const settings = { el: settingsEl, rail: true, open() { for (const f of syncs) f(); }, close: save };
+  // Voice: off until somebody turns it on. Teammates can be silenced one by one.
+  const voice = G.voice, vMeter = el('i', 'fill'), vNote = el('p', 'vnote'), vPick = el('select', 'field pickin'), vMates = el('div', 'vmates'), micB = [['On', true], ['Off', false]].map(([l, on]) => { const b = button(l, async () => { await voice.setMic(on); paintVoice(true); }, 'opt'); b.setAttribute('role', 'radio'); return [b, on]; }), micSeg = el('div', 'seg', ...micB.map(q => q[0])); micSeg.setAttribute('role', 'radiogroup'); let matesSig = '';
+  vPick.addEventListener('change', () => voice.setInput(vPick.value));
+  async function paintVoice(list) {
+    for (const [b, on] of micB) { const now = (voice.mic === 'on' || voice.mic === 'asking' || (!voice.on && !!set.voice)) === on; cls(b, 'on', now); b.setAttribute('aria-checked', now); }
+    text(vNote, voice.fault || (voice.mic === 'asking' ? 'Your browser is asking for permission.' : '')); show(vNote, vNote._t); tr(vMeter, `scaleX(${Math.min(1, voice.level).toFixed(2)})`); cls(vMeter, 'live', voice.live);
+    const ps = (G.net.peers ?? []).filter(p => p.id !== G.player.id), s = JSON.stringify(ps.map(p => [p.id, p.name, voice.isMuted(p.id)])); if (s !== matesSig) { matesSig = s; vMates.replaceChildren(...ps.map(p => el('div', 'set', el('div', 'sl', el('span', '', p.name)), button(voice.isMuted(p.id) ? 'Unmute' : 'Mute', () => { voice.mute(p.id, !voice.isMuted(p.id)); paintVoice(); }, 'btn small')))); }
+    if (list) { const L = await voice.inputs(); vPick.replaceChildren(...[['', 'System default'], ...L.map(q => [q.deviceId, q.label])].map(([v, l]) => Object.assign(el('option', '', l), { value: v }))); vPick.value = L.some(q => q.deviceId === set.voiceIn) ? set.voiceIn : ''; vPick.disabled = !L.length; }
+  }
+  settingsEl.querySelector('.cols').children[1].append(el('h3', '', 'Voice in co-op'), ...(voice.possible ? [row('Microphone', micSeg, 'Off until you turn it on'), vNote, row('Talk to people nearby', choice('voiceTalk', [['open', 'When I speak'], ['push', 'Hold U']])), row('Voice volume', slider('voiceVol', 0, 1, .01, pct)), row('Input', vPick), el('div', 'set', el('div', 'sl', el('span', '', 'Your level')), el('div', 'bar vmeter', vMeter)), vMates] : [el('p', '', 'This browser cannot use a microphone here.')]));
+  let vTimer = 0; const settings = { el: settingsEl, rail: true, open() { for (const f of syncs) f(); if (!voice.possible) return; voice.test(true); paintVoice(true); clearInterval(vTimer); let was = voice.mic; vTimer = setInterval(() => { paintVoice(was !== voice.mic); was = voice.mic; }, 80); }, close() { clearInterval(vTimer); voice.test(false); save(); } };
 
   // ================================================================ controls
   const group = (title, list) => el('div', 'kg', el('h3', '', title), ...list.map(([keys, what]) => el('div', 'kr', el('span', 'ks', ...keys.map(k => /^[a-z]/.test(k) ? el('i', '', k) : key(k))), el('span', '', what))));
@@ -78,7 +88,7 @@ export function createMenus(G, U) {
     group('Move', [[['KeyW', 'KeyA', 'KeyS', 'KeyD'], 'Move'], [['ShiftLeft'], 'Sprint. Tap twice for a tactical sprint'], [['Space'], 'Jump, or vault a wall'], [['KeyC'], 'Crouch. Slide while sprinting, press again to cancel']]),
     group('Fight', [[['LMB'], 'Fire'], [['RMB'], 'Aim'], [['KeyR'], 'Reload'], [['Digit1', 'to', 'Digit6'], 'Pick a weapon, or turn the wheel'], [['KeyQ'], 'Last weapon'], [['KeyG'], 'Grenade'], [['KeyF'], 'Melee'], [['KeyZ', 'KeyX', 'KeyV'], 'Killstreaks']]),
     group('Build', [[['KeyB'], 'Build mode'], [['Digit1', 'to', 'Digit0'], 'Pick a building'], [['LMB'], 'Place. Drag for lines'], [['RMB'], 'Put away. Hold to remove'], [['KeyR'], 'Turn'], [['KeyQ'], 'Copy what you aim at'], [['KeyE'], 'Use, pick a recipe. Hold to repair'], [['KeyH'], 'Rebuild everything you lost']]),
-    group('Run the site', [[['Tab'], 'Overhead view'], [['KeyM'], 'Map and waypoint'], [['KeyT'], 'Research'], [['KeyI'], 'Stock and hand crafting'], [['KeyN'], 'Start the next assault early'], [['MMB'], 'Ping a spot in co-op'], [['Escape'], 'Pause, or close a panel']]))) };
+    group('Run the site', [[['Tab'], 'Overhead view'], [['KeyM'], 'Map and waypoint'], [['KeyT'], 'Research'], [['KeyI'], 'Stock and hand crafting'], [['KeyN'], 'Start the next assault early'], [['MMB'], 'Ping a spot in co-op'], [['KeyY'], 'Hold to talk on the radio'], [['KeyU'], 'Mute, or hold to talk nearby'], [['Escape'], 'Pause, or close a panel']]))) };
 
   // ================================================================ co-op
   const net = G.net, name = el('input', 'field'), code = el('input', 'field code'), coBody = el('div', 'co'); let sig = '', copied = 0, busyT = 0;
@@ -90,6 +100,10 @@ export function createMenus(G, U) {
   const hostB = button('Host a match', host, 'btn main'), joinB = button('Join', join, 'btn');
   const status = () => S(net.status, 'off'), peers = () => Array.isArray(net.peers) ? net.peers : [];
   const startMatch = () => { if (!G.deploying) net.start(null, seedB.take()); }, seedB = seedField(startMatch), diffB = diffPick();
+  // Everybody in the lobby hears everybody. The game itself decides who hears you after that.
+  const voiceRow = () => {
+    if (!G.voice.possible || !net.voiceLine()) return null; const V = G.voice, m = V.mic, b = button(m === 'on' ? 'Turn microphone off' : m === 'asking' ? 'Asking your browser' : 'Turn microphone on', async () => { const p = V.setMic(m !== 'on'); draw(); await p; draw(); }, 'btn');
+    return el('div', 'voicerow', svg(glyph(m === 'on' ? 'mic' : 'micoff')), el('p', '', V.fault || (m === 'on' ? 'You can talk now. In the match, voices fade with distance, and the radio (hold Y) works where your towers reach.' : 'Talk to people near you, and by radio wherever your towers reach.')), b); };
   const views = {
     none: () => { const site = S(net.siteUrl), link = el('a', 'btn main', el('span', 'l', 'Open the full site')); link.dataset.focus = ''; if (site) Object.assign(link, { href: site, target: '_blank', rel: 'noopener' }); return [el('p', 'big', 'Co-op runs on the full site.'), el('p', '', 'This page is a preview and is not allowed to connect to other players. Everything else works here, including your saved run.'), site ? link : null]; },
     off: () => [fault ? el('p', 'fault', svg(glyph('warn')), el('span', '', fault)) : null, el('label', 'f', el('span', '', 'Callsign'), name),
@@ -101,14 +115,14 @@ export function createMenus(G, U) {
       const link = S(typeof net.inviteUrl === 'function' ? net.inviteUrl() : ''), url = Object.assign(el('input', 'field url'), { type: 'text', readOnly: true, value: link }); url.setAttribute('aria-label', 'Invite link');
       const cp = button(copied > 0 ? 'Link copied' : 'Copy invite link', async () => { if (await copy(link)) { copied = 2.5; draw(); } else { url.hidden = false; url.focus(); url.select(); U.toast('Press Ctrl+C to copy the link', 'info'); } }, 'btn'); url.hidden = true;
       const wait = peers().filter(p => p.ready === false && !p.host).length, saved = G.save.info?.(), go = button('Start a new run', startMatch, 'btn main'), more = saved ? button(`Continue at assault ${N(saved.wave) + 1}`, () => net.start(G.save.read()), 'btn') : null; go.dataset.focus = '';
-      return [el('div', 'room', el('div', '', el('span', 'cap', 'Match code'), el('b', 'roomcode', S(net.code, '----'))), el('div', 'share', cp, url)), el('div', 'squadlist', ...rows), hosting ? diffB.el : null, hosting ? el('div', 'f wide', el('span', '', 'World seed'), seedB.box) : null,
+      return [el('div', 'room', el('div', '', el('span', 'cap', 'Match code'), el('b', 'roomcode', S(net.code, '----'))), el('div', 'share', cp, url)), el('div', 'squadlist', ...rows), voiceRow(), hosting ? diffB.el : null, hosting ? el('div', 'f wide', el('span', '', 'World seed'), seedB.box) : null,
         el('div', 'line end', hosting ? go : typeof net.setReady === 'function' ? button(me?.ready ? 'Not ready' : 'Ready', () => { net.setReady(!me?.ready); draw(); }, 'btn main') : null, hosting ? more : el('p', 'waitp', 'Waiting for the host to start.'), button('Leave', () => { net.leave(); draw(); }, 'btn quiet'), hosting && wait ? el('p', 'waitp', `${plural(wait, 'player')} not ready yet. You can start anyway.`) : null)];
     },
   };
   function draw() {
     const st = net.available === false ? 'none' : status() === 'error' ? 'off' : views[status()] ? status() : status() === 'playing' ? 'lobby' : 'off'; if (status() === 'error') fault = S(net.error, 'The connection failed. Check the code and try again.');
     if (st === 'connecting') { if (coBody.dataset.st !== st) busyT = 0; fault = ''; } if (st === 'lobby') fault = '';
-    const next = st + fault + (st === 'lobby' ? JSON.stringify([net.code, net.role, copied > 0, peers().map(p => [p.id, p.name, p.color, p.ready, Math.round(N(p.ping) / 5)])]) : ''); if (next === sig) return; const had = coBody.contains(document.activeElement) ? document.activeElement : null; sig = next; coBody.dataset.st = st;
+    const next = st + fault + (st === 'lobby' ? JSON.stringify([G.voice.mic, G.voice.fault, net.code, net.role, copied > 0, peers().map(p => [p.id, p.name, p.color, p.ready, Math.round(N(p.ping) / 5)])]) : ''); if (next === sig) return; const had = coBody.contains(document.activeElement) ? document.activeElement : null; sig = next; coBody.dataset.st = st;
     coBody.replaceChildren(...views[st]().filter(Boolean)); if (had && !had.isConnected) (coBody.querySelector('[data-focus]') ?? coBody.querySelector('button'))?.focus(); else had?.focus();
   }
   const coop = { rail: true, el: sheet('coop', 'Co-op', coBody),

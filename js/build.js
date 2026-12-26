@@ -94,7 +94,7 @@ export function createBuild(G) {
     }
     const c = ghost.cells[ghost.cells.length - 1]; ghost.rot = c.rot; ghost.count = good; ghost.ok = good > 0 || !todo; if (!todo) ghost.reason = 'Already here';
     ghost.out = F.outCell(type, c.gx, c.gz, c.rot, outBuf); ghost.needsPower = def.power > 0; ghost.links = type === 'pole' ? F.poleLinks(c.gx, c.gz) : NONE;
-    ghost.powered = type === 'pole' ? ghost.links.length > 0 : def.power ? !!F.covers(c.gx, c.gz, def.size[0], def.size[1]) : true;
+    ghost.note = type === 'radio' ? G.radio.plan(c.gx + 1, c.gz + 1) : null; ghost.powered = type === 'pole' ? ghost.links.length > 0 : def.power ? !!F.covers(c.gx, c.gz, def.size[0], def.size[1]) : true;
     if (type === 'tunnel') { const t = F.tunnelEnd(c.gx, c.gz, c.rot); ghost.end = t.end; ghost.pair = t.pair; } else ghost.end = ghost.pair = null;
     ghost.ore = 0; if (type === 'drill') for (let i = 0; i < 4; i++) if (G.world.oreAt(c.gx + (i & 1), c.gz + (i >> 1))?.left > 0) ghost.ore++;
   }

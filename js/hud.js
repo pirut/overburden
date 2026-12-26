@@ -50,7 +50,9 @@ export function createHud(G, U, survey, paint) {
   const left = el('div', 'tl', map.el, obj);
 
   // ================================================================ bottom left: squad, health
-  const squad = el('div', 'squad'), sq = pool(3, () => { const n = el('span', 'nm'), s = el('span', 'ss'), b = el('i', 'fill'), c = el('i', 'chip'); return { el: el('div', 'sq', c, n, s, el('div', 'bar', b)), n, s, b, c }; }); squad.append(...sq.map(s => s.el));
+  const squad = el('div', 'squad'), sq = pool(3, () => { const n = el('span', 'nm'), s = el('span', 'ss'), b = el('i', 'fill'), c = el('i', 'chip'); return { el: el('div', 'sq', c, n, s, el('div', 'bar', b)), n, s, b, c }; });
+  // your own set: microphone, radio, and how well the radio reaches from here
+  const vMic = el('span', 'vi'), vMicT = el('span', 'vt'), vBars = el('span', 'vb', ...[0, 1, 2, 3].map(() => el('i'))), vRadT = el('span', 'vt'), vRad = el('div', 'vr', key('KeyY'), svg(glyph('radio')), vRadT, vBars), vSet = el('div', 'vset plate', el('div', 'vr', key('KeyU'), vMic, vMicT), vRad); squad.append(...sq.map(s => s.el), vSet); let vWas = '';
   const hpN = el('b'), hpF = el('i', 'fill'), hpG = el('i', 'ghost'), health = el('div', 'health', svg(glyph('heart')), hpN, el('div', 'bar', hpG, hpF)), power = el('div', 'power plate', svg(glyph('bolt')), el('span')); let ghost = 1;
 
   // ================================================================ bottom right: guns, streaks
@@ -60,8 +62,8 @@ export function createHud(G, U, survey, paint) {
   const streaks = el('div', 'streaks'), sk = Object.entries(C.STREAKS).map(([id, d]) => { const fill = el('i', 'lvl'), n = el('button', 'sk', fill, svg(glyph(id)), key(d.key), el('span', 'pc')); n.type = 'button'; n.tabIndex = -1; n.title = `${d.name}. ${d.desc}`; n.addEventListener('click', () => G.streaks.use(id)); streaks.append(n); return { id, d, n, fill, pc: n.lastChild }; });
 
   // ================================================================ build bar
-  const bar = el('div', 'tools'), bName = el('b'), bDesc = el('span', 'bd'), bCost = el('div', 'cost'), bFacts = el('span', 'bf'), bWhy = el('div', 'why'), bRot = el('span', 'rot', svg(glyph('arrow'))), bKeys = el('div', 'keys');
-  const card = el('div', 'bcard plate', el('div', 'btxt', el('div', 'bn', bName, bRot, bFacts), bDesc), bCost), build = el('div', 'build', bWhy, bar, bKeys), tools = [];
+  const bar = el('div', 'tools'), bName = el('b'), bDesc = el('span', 'bd'), bCost = el('div', 'cost'), bFacts = el('span', 'bf'), bWhy = el('div', 'why'), bNote = el('div', 'bnote'), bRot = el('span', 'rot', svg(glyph('arrow'))), bKeys = el('div', 'keys');
+  const card = el('div', 'bcard plate', el('div', 'btxt', el('div', 'bn', bName, bRot, bFacts), bDesc), bCost), build = el('div', 'build', bWhy, bNote, bar, bKeys), tools = [];
   for (const [cat, label] of Object.entries(C.BUILD_CATS)) {
     const g = el('div', 'grp plate', el('span', 'gl', label)), r = el('div', 'gr');
     for (const [id, d] of Object.entries(B)) if (d.cat === cat && !d.hidden) { const n = el('button', 'tool', el('span', 'ico'), d.key ? el('kbd', '', d.key) : null, el('span', 'lk')); n.type = 'button'; n.tabIndex = -1; n.setAttribute('aria-label', d.name); n.title = d.name; n.addEventListener('click', () => { G.build.sel === id ? G.build.cancel() : G.build.select(id); }); n.addEventListener('pointerenter', () => { peek = id; t5 = 0; }); n.addEventListener('pointerleave', () => { if (peek === id) peek = null; }); r.append(n); tools.push({ id, d, n, ico: n.firstChild, lk: n.lastChild }); }
@@ -136,6 +138,7 @@ export function createHud(G, U, survey, paint) {
   const gateNames = a => (Array.isArray(a) ? a : []).map(g => typeof g === 'number' ? survey.gates()[g]?.name : S(g?.name, S(g))).filter(Boolean);
   const say = (title, sub, kind, sec = 3.4) => { text(banT, title); text(banS, sub ?? ''); show(banS, sub); attr(banner, 'data-kind', kind); BAN.t = BAN.len = sec; };
   on('wave:warn', ({ wave, name, set }) => { const g = names(O(G.waves.next)?.gates); say(set ? `${name} in 20 seconds` : `Assault ${wave} in 20 seconds`, set ? cap(`from ${g}`) : g ? `${S(name) ? `${name} from` : 'From'} ${g}` : S(name), 'warn'); });
+  on('radio:lost', () => U.toast('A radio tower is down', 'warn', 'radio'));
   on('rebuild', ({ n, left, lacks }) => { if (n) U.toast(`${plural(n, 'building')} back up${left ? `, ${left} to go` : ''}`, 'good', 'rebuild'); if (lacks) U.toast(`Not enough ${C.ITEMS[lacks].name.toLowerCase()} for the rest`, 'warn', 'rebuildlack'); });
   on('ent:hurt', ({ ent }) => { if (ent?.type === 'transmitter') mastHurt = 2.4; });
   on('finale:stage', ({ stage }) => say(stage >= 3 ? 'The transmitter is up' : `Transmitter: ${C.FINALE.stages[stage].name.toLowerCase()} next`, stage >= 3 ? 'Give it 400 kW and go on the air' : '', 'good', 4)); on('finale:off', ({ why }) => { if (why === 'lost') say('The transmitter is down', 'Hold on, then build it again', 'hot', 5); }); on('win', ({ stats }) => say(`${stats.regime.short} has resigned`, 'They are putting their guns down', 'good', 7));
@@ -257,7 +260,10 @@ for (const q of camps) near(put(q.x, q.z, 'camp', 'camp'), `Camp, ${metres(Math.
   const statusOf = createStatus(G);
   function slow(fps, play) {
     let b = null; for (const e of G.enemies.list ?? []) if (e.def?.boss && !e.dead) { b = e; break; } show(boss, b && play); if (b) { text(bossName, b.def.name); tr(bossHp, `scaleX(${clamp(b.hp / b.maxHp, 0, 1).toFixed(3)})`); }
-    const mates = G.players.list.filter(q => !q.local); show(squad, mates.length); sq.forEach((s, i) => { const q = mates[i]; show(s.el, q); if (!q) return; text(s.n, q.name); css(s.c, 'background', q.color); cls(s.el, 'dead', !q.alive); text(s.s, q.alive ? '' : 'Down'); tr(s.b, `scaleX(${clamp(q.hp / q.maxHp, 0, 1).toFixed(2)})`); });
+    const mates = G.players.list.filter(q => !q.local); show(squad, mates.length); sq.forEach((s, i) => { const q = mates[i]; show(s.el, q); if (!q) return; text(s.n, q.name); css(s.c, 'background', q.color); cls(s.el, 'dead', !q.alive); const talk = G.voice.heard(q.id), sees = talk || (q.alive ? '' : 'down') || (G.voice.isMuted(q.id) ? 'muted' : ''); if (s.sees !== sees) { s.sees = sees; html(s.s, sees === 'down' ? 'Down' : sees === 'muted' ? glyph('micoff') : sees ? glyph(sees === 'radio' ? 'radio' : 'voice') : ''); } cls(s.el, 'talk', talk); tr(s.b, `scaleX(${clamp(q.hp / q.maxHp, 0, 1).toFixed(2)})`); });
+    const V = G.voice, talkOn = mates.length > 0 && V.on; show(vSet, talkOn); if (talkOn) {
+      const at = G.radio.at(G.player.pos), bars = at.q > 0 ? Math.max(1, Math.ceil(at.q * 4)) : 0, reach = V.reach().length, m = V.mic !== 'on' ? 'off' : V.tx || V.live ? 'live' : V.muted ? 'muted' : 'on', sig = m + (G.settings.voiceTalk ?? '') + V.fault; if (sig !== vWas) { vWas = sig; html(vMic, glyph(m === 'off' || m === 'muted' ? 'micoff' : 'mic')); text(vMicT, m === 'off' ? V.fault ? 'Microphone blocked' : 'Turn on microphone' : m === 'muted' ? 'Muted' : G.settings.voiceTalk === 'push' ? 'Hold to talk nearby' : 'Microphone on'); }
+      cls(vSet, 'live', m === 'live'); cls(vRad, 'tx', V.tx); cls(vRad, 'none', !bars || !reach); text(vRadT, V.tx ? reach ? 'Sending' : 'Nobody in range' : !bars ? 'No tower in range' : !reach ? 'Nobody in range' : `Radio, ${reach} in range`); [...vBars.children].forEach((b, i) => cls(b, 'on', i < bars)); }
     for (const k in C.ITEMS) shelf[k] = N(G.factory.stock?.[k]);
     const building = G.build.active === true || !fps; attr(root, 'data-build', building && play ? '1' : null); if (play && building) buildBar(fps); if (play && !fps) resources();
     const hv = play && building ? O(G.build.hover) : null; show(info, hv && hv.def); if (hv?.def) card_(hv);
@@ -273,7 +279,7 @@ for (const q of camps) near(put(q.x, q.z, 'camp', 'camp'), `Camp, ${metres(Math.
       text(bFacts, [`${d.size[0]} × ${d.size[1]}`, d.power > 0 ? `uses ${d.power} kW` : d.power < 0 ? `makes ${-d.power} kW` : ''].filter(Boolean).join(', ')); show(bRot, id === sel && !['wall', 'bastion', 'sandbag', 'razor', 'step', 'mine', 'chest', 'pole', 'locker', 'lamp', 'tesla'].includes(id)); G.camera.getWorldDirection(v); tr(bRot, `rotate(${(N(bd.rot) * 90 - Math.atan2(v.x, -v.z) / DEG).toFixed(0)}deg)`); // as seen on screen
       html(bCost, Object.entries(d.cost ?? {}).map(([k, n]) => { const have = N(F.stock?.[k]), ok = have >= n; return `<span class="${ok ? '' : 'no'}">${item(G, k)}<b>${n}</b><em>${ok ? `of ${num(have)}` : `need ${num(n - have)} more`}</em></span>`; }).join(''));
     }
-    attr(root, 'data-sel', sel ? '1' : null); const gh = O(bd.ghost), why = sel && gh ? S(gh.reason) : ''; show(bWhy, why); if (why) { html(bWhy, glyph('cross')); bWhy.append(why); bWhy._h = null; } cls(bWhy, 'deny', denyT > 0 && !still.matches);
+    attr(root, 'data-sel', sel ? '1' : null); const gh = O(bd.ghost), why = sel && gh ? S(gh.reason) : ''; show(bWhy, why); if (why) { html(bWhy, glyph('cross')); bWhy.append(why); bWhy._h = null; } cls(bWhy, 'deny', denyT > 0 && !still.matches); const note = why || !sel ? null : O(gh?.note); show(bNote, note); if (note) { text(bNote, note.text); cls(bNote, 'ok', note.ok); }
     show(keysets.place, !!sel); show(keysets.none, !sel && fps); show(keysets.tac, !sel && !fps);
   }
   function resources() {

@@ -222,3 +222,8 @@
 @media (max-width:900px),(max-height:480px){.radio{bottom:auto;top:5.4rem;font-size:.95rem;max-width:58vw}#ui .sheet.brief .body>p{font-size:1rem;margin-bottom:.7rem}#ui .sheet.brief p.lead{font-size:1.15rem}}
 .wave.air .tile{background:var(--orange);color:var(--ink)} .wave.air .tile .g{font-size:1.5rem;margin:auto} .mast .fill{background:var(--bone)}
 .wave.plot:not(.hot) .tile{background:var(--orange);color:var(--ink)}
+.bnote{padding:.35rem .8rem;background:rgba(240,180,0,.92);color:var(--ink);font-weight:700;text-shadow:none} .bnote.ok{background:rgba(143,207,79,.92)}
+.sq .ss .g{font-size:1.15rem;display:block} .sq.talk .nm{color:#fff} .sq.talk .chip{outline:2px solid var(--bone);outline-offset:1px}
+.vset{display:grid;gap:.3rem;padding:.45rem .6rem .5rem .5rem;width:max-content;min-width:12rem;font-size:.95rem;font-weight:600} .vr{display:flex;align-items:center;gap:.45rem;color:var(--dim)} .vr .g{font-size:1.1rem} .vset.live .vr:first-child{color:var(--bone)} .vset.live .vr:first-child .g{color:#8fcf4f} .vr .vt{flex:1;white-space:nowrap}
+.vb{display:flex;align-items:flex-end;gap:2px;height:.95rem} .vb i{width:3px;background:currentColor;opacity:.28} .vb i:nth-child(1){height:30%} .vb i:nth-child(2){height:53%} .vb i:nth-child(3){height:77%} .vb i:nth-child(4){height:100%} .vb i.on{opacity:1} .vr.tx{color:#ff9a5c} .vr.none .vb{opacity:.6}
+.hud[data-build] .vset{display:none}

@@ -13,7 +13,7 @@ import { createSupply } from './supply.js';
 import { createNet } from './net.js';
 
 const Q = new URLSearchParams(location.search), only = Q.get('only')?.split(','), stubbed = Q.get('stub')?.split(',') ?? [], testing = Q.has('test');
-const MODULES = ['audio', 'world', 'fx', 'post', 'player', 'weapons', 'factory', 'build', 'factoryview', 'turrets', 'enemies', 'avatars', 'waves', 'objectives', 'attract', 'finale', 'rebuild', 'defences', 'ui', 'story'];
+const MODULES = ['audio', 'world', 'fx', 'post', 'player', 'weapons', 'factory', 'build', 'factoryview', 'turrets', 'enemies', 'avatars', 'waves', 'objectives', 'attract', 'finale', 'rebuild', 'defences', 'radio', 'voice', 'ui', 'story'];
 const progress = (f, text) => dispatchEvent(new CustomEvent('boot', { detail: { f, text } }));
 
 async function boot() {
@@ -42,7 +42,7 @@ async function boot() {
   G.players.init();
   const setMode = mode => { const prev = G.state.mode; if (prev === mode) return; G.state.mode = mode; G.bus.emit('mode', { mode, prev }); };
   G.setMode = setMode;
-  const resetAll = () => { for (const k of ['combat', 'research', 'streaks', 'director', 'world', 'fx', 'factory', 'build', 'turrets', 'enemies', 'waves', 'weapons', 'player', 'objectives', 'story', 'finale', 'rebuild']) G[k].reset?.(); Object.assign(G.state, { phase: 'build', wave: 0, timer: cfg.WAVES.first, kills: 0, myKills: 0, weakKills: 0, score: 0, streakScore: 0, rank: 1, time: 0, pressure: 1, camps: 0, result: null, diff: G.settings.diff in cfg.DIFFS ? G.settings.diff : 'regular' }); G.state.timer = Math.round(cfg.WAVES.first * cfg.DIFFS[G.state.diff].gap); };
+  const resetAll = () => { for (const k of ['combat', 'research', 'streaks', 'director', 'world', 'fx', 'factory', 'build', 'turrets', 'enemies', 'waves', 'weapons', 'player', 'objectives', 'story', 'finale', 'rebuild', 'radio']) G[k].reset?.(); Object.assign(G.state, { phase: 'build', wave: 0, timer: cfg.WAVES.first, kills: 0, myKills: 0, weakKills: 0, score: 0, streakScore: 0, rank: 1, time: 0, pressure: 1, camps: 0, result: null, diff: G.settings.diff in cfg.DIFFS ? G.settings.diff : 'regular' }); G.state.timer = Math.round(cfg.WAVES.first * cfg.DIFFS[G.state.diff].gap); };
   G.resetAll = resetAll;
   // Start a run. data = a save from G.save.read(), or nothing for a new game.
   // prepare = extra setup for a joined co-op match.
@@ -79,12 +79,12 @@ async function boot() {
     const t = G.time, play = G.state.mode === 'play', live = play || G.state.mode === 'menu' || G.state.mode === 'infil' || G.state.mode === 'over'; t.dt = dt; if (live) t.now += dt; if (play) G.state.time += dt;
     if (play && !G.ui.blocking) { if (I.pressed('Tab')) G.director.setView(G.view === 'fps' ? 'tactical' : 'fps'); if (I.pressed('KeyN')) G.waves.callEarly(); }
     if (live) {
-      G.player.update(dt); G.weapons.update(dt); G.build.update(dt); G.factory.update(dt); G.turrets.update(dt); if (play && G.auth) G.waves.update(dt); G.enemies.update(dt); G.combat.update(dt); G.supply.update(dt); G.streaks.update(dt); G.research.update(dt); G.objectives.update?.(dt); G.story.update?.(dt); G.finale.update?.(dt); G.rebuild.update?.(dt); G.defences.update?.(dt); G.attract.update?.(dt);
+      G.player.update(dt); G.weapons.update(dt); G.build.update(dt); G.factory.update(dt); G.turrets.update(dt); if (play && G.auth) G.waves.update(dt); G.enemies.update(dt); G.combat.update(dt); G.supply.update(dt); G.streaks.update(dt); G.research.update(dt); G.objectives.update?.(dt); G.story.update?.(dt); G.finale.update?.(dt); G.rebuild.update?.(dt); G.defences.update?.(dt); G.radio.update(dt); G.attract.update?.(dt);
       G.world.update(dt); G.factoryview.update(dt); G.avatars.update(dt); G.fx.update(dt);
     }
   };
   G.frame = (real, draw = true) => {
-    G.time.real = real; G.net.update(real); G.sim(Math.min(.05, real) * G.time.scale); G.director.update(G.time.dt, real); G.audio.update(real); G.ui.update(real);
+    G.time.real = real; G.net.update(real); G.sim(Math.min(.05, real) * G.time.scale); G.director.update(G.time.dt, real); G.audio.update(real); G.voice.update(real); G.ui.update(real);
     if (draw) { G.renderer.info.reset(); G.post.render(real); } I.endFrame();
   };
   progress(1, 'ready'); setMode('menu'); G.attract.start?.();

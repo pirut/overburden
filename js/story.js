@@ -56,6 +56,7 @@ const LINES = {
   informants: 'Half his general staff has offered to inform on the other half. We accepted both.',
   broadcast: 'You can build the transmitter. His resignation speech is already recorded. He is very moving in it.',
   placed: 'That is a very large antenna for a trade delegation. Keep the parts coming.',
+  relay: 'A radio tower. You can now disagree with each other over much longer distances.',
   s_crackdown: 'He has called out the regular army. All of it, by the sound of things. Expect them on every road.',
   c_crackdown: 'The army has gone back to barracks to think about it. They left some paperwork behind.',
   s_night: 'They are coming after dark, with explosives. Apparently it is less embarrassing if nobody can see.',
@@ -117,7 +118,7 @@ export function createStory(G) {
   G.bus.on('mode', ({ mode, prev }) => { if (mode === 'play' && prev === 'over' && heir) { queue = [{ text: `There is a new one: ${heir.name}. We like this one even less.`, at: G.time.now + 1.5 }]; t = 0; heir = null; } });
   const on = (e, f) => G.bus.on(e, d => { if (G.state.mode === 'play') f(d ?? {}); });
   G.bus.on('mode', ({ mode, prev }) => { if (mode === 'play' && prev === 'infil' && (G.state.wave | 0) === 0) S.say('land', 1.5); });
-  on('place', ({ ent, silent }) => { if (silent) return; if (ent?.type === 'drill') S.say('drill', 2); if (ent?.type === 'turret') S.say('turret', 2); });
+  on('place', ({ ent, silent }) => { if (silent) return; if (ent?.type === 'drill') S.say('drill', 2); if (ent?.type === 'turret') S.say('turret', 2); if (ent?.type === 'radio' && G.net?.online) S.say('relay', 2); });
   on('craft', ({ item }) => { if (item === 'rounds') S.say('rounds', 1); });
   on('biome', () => S.say('climate', 3));
   on('wave:warn', ({ wave, set }) => { if (set) { S.say(`s_${set}`); return; } if (wave === 1) S.say('warn1'); if (wave === 4) S.say('army'); if (wave % G.cfg.WAVES.bossEvery === 0) S.say('dredge'); });

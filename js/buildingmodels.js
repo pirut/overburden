@@ -395,6 +395,17 @@ function transmitter(k) {
   k.push([-.7, 1.95, -.85], [HP, 0, 0]); k.cyl(.42, .42, .5, { ...copper(), seg: 18 }); for (const s of [-1, 1]) k.cyl(.56, .56, .06, { ...gun([0, s * .29, 0]), seg: 18 }); k.pop(); k.tube([[-.7, 2.35, -.85], [-.2, 2.9, -.6], [.1, 2.5, -.2], [.1, 3.3, .1]], .05, rubber(undefined, undefined, { keep: 1 }));
   k.ladder(1.5, { at: [-2.04, .1, 1.2], rot: [0, 0, 0] });
 }
+// Radio tower: a braced three-legged mast with two drums, a whip and a lamp. No cable to it; the cabinet runs itself.
+function radio(k) {
+  const H = 8.6, leg = (i, y) => { const a = i / 3 * PI * 2 + .5, r = .78 - y / H * .56; return [Math.cos(a) * r, y, Math.sin(a) * r]; };
+  k.prism(oct(.96, .96, .22), 0, .16, conc()); k.prism(oct(.86, .86, .2), .16, .22, orange());
+  for (let i = 0; i < 3; i++) { k.tube([leg(i, .2), leg(i, H)], .05, { ...bone(), keep: 1 }); const p = leg(i, .2); k.box(.22, .1, .22, gun([p[0], .27, p[2]])); k.bolts([[p[0] + .07, .33, p[2] + .07], [p[0] - .07, .33, p[2] - .07]], .02); }
+  const N = k.lod ? 4 : 8; for (let b = 0; b < N; b++) { const y0 = .5 + (H - .8) * b / N, y1 = .5 + (H - .8) * (b + 1) / N; for (let i = 0; i < 3; i++) { k.tube([leg(i, y0), leg(i + 1, y1)], .02, { ...(b % 2 ? steel() : orange()), keep: 1 }); if (!k.lod) k.tube([leg(i, y1), leg(i + 1, y1)], .017, steel()); } }
+  k.push([0, 0, 0], [0, .55, 0]); k.box(.62, 1.05, .46, bone([.1, .78, .1], undefined, { b: .03 })); k.box(.66, .07, .5, orange([.1, 1.33, .1], undefined, { b: .02 })); k.push([.1, .85, .335]).vent(.42, .4, 5, { frame: dark }).pop(); k.box(.3, .06, .02, status([.1, 1.16, .335])); k.pop();
+  k.box(.62, .05, .62, gun([0, H, 0], undefined, { b: .01 })); const drum = (y, yaw, r) => { k.push([0, y, 0], [0, yaw, 0]); k.push([.36, 0, 0], [0, 0, -HP]); k.cyl(r, r, .22, { ...bone(), seg: 18 }); k.cyl(r * 1.04, r * 1.04, .05, { ...orange([0, .1, 0]), seg: 18 }); k.pop(); k.box(.3, .06, .06, steel([.16, 0, 0], undefined, { flat: 1 })); k.pop(); };
+  drum(H - .75, .3, .34); drum(H - 1.6, 2.5, .27); for (let i = 0; i < 3; i++) { const a = i / 3 * PI * 2; k.box(.1, .9, .16, bone([Math.cos(a) * .32, H + .45, Math.sin(a) * .32], [0, -a, 0], { b: .02 })); }
+  k.cyl(.02, .035, 2.4, { ...bone([0, H + 1.2, 0]), seg: 6, keep: 1 }); for (const y of [.9, 1.5]) k.box(.62 - y * .15, .025, .025, steel([0, H + y, 0], undefined, { flat: 1 })); k.cyl(.06, .075, .14, { ...heat([0, H + 2.45, 0]), seg: 10, keep: 1 });
+}
 function locker(k) {
   k.box(.92, .1, .9, dark([0, .05, 0])); k.box(.5, 1.36, .84, bone([-.16, .78, 0], undefined, { b: .03 })); for (const s of [-1, 1]) k.box(.4, 1.36, .05, bone([.2, .78, s * .4])); k.box(.42, .05, .84, bone([.2, .125, 0])); k.box(.9, .1, .9, orange([0, 1.5, 0], undefined, { b: .025 })); k.box(.5, .05, .6, gun([-.1, 1.57, 0]));
   // shelves of ammunition behind the doors
@@ -433,7 +444,7 @@ function coreModel(k) {
 }
 
 export const MODELS = {
-  belt, beltL: k => curve(k, -1), beltR: k => curve(k, 1), splitter, tunnel, inserter, chest, drill, furnace, assembler, generator, pole, lab, wallcore, wallarm, bastcore, bastarm, bagcore, bagarm, razcore, razarm, gate, step, mine, turret, mortar, tesla, locker, lamp, transmitter, core: coreModel,
+  belt, beltL: k => curve(k, -1), beltR: k => curve(k, 1), splitter, tunnel, inserter, chest, drill, furnace, assembler, generator, pole, lab, wallcore, wallarm, bastcore, bastarm, bagcore, bagarm, razcore, razarm, gate, step, mine, radio, turret, mortar, tesla, locker, lamp, transmitter, core: coreModel,
 };
 export function buildModel(key, lod = 0) { const k = new BKit(lod); MODELS[key](k); return k.geometry(); }
 // Which rig drives a model key

@@ -77,10 +77,10 @@ export function createAvatars(G) {
   function tag(a) {
     const p = a.p, hp = Math.ceil(clamp((p.hp ?? 1) / (p.maxHp || 100)) * 20), show = p.alive && hp < 20, step = show ? hp : -1;
     if (!a.tag) { const c = document.createElement('canvas'); c.width = 320; c.height = 80; const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.generateMipmaps = false; map.minFilter = THREE.LinearFilter; a.tag = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthTest: false, depthWrite: false, fog: false })); a.tag.renderOrder = 900; a.tag.center.set(.5, 0); a.tag.name = 'nametag'; a.root.add(a.tag); }
-    if (step !== a.tagHp || p.name !== a.tagName || p.color !== a.tagCol) {
-      a.tagHp = step; a.tagName = p.name; a.tagCol = p.color; const c = a.tag.material.map.image, x = c.getContext('2d'), name = String(p.name ?? 'Asset').slice(0, 16); x.clearRect(0, 0, 320, 80);
+    const talk = G.voice?.heard(p.id) ?? ''; if (step !== a.tagHp || p.name !== a.tagName || p.color !== a.tagCol || talk !== a.tagTalk) {
+      a.tagTalk = talk; a.tagHp = step; a.tagName = p.name; a.tagCol = p.color; const c = a.tag.material.map.image, x = c.getContext('2d'), name = String(p.name ?? 'Asset').slice(0, 16); x.clearRect(0, 0, 320, 80);
       x.font = '600 34px "Barlow Condensed", "Roboto Condensed", "Arial Narrow", system-ui, sans-serif'; x.textBaseline = 'middle'; const w = min(270, x.measureText(name).width), x0 = 160 - (w + 20) / 2;
-      x.shadowColor = 'rgba(0,0,0,.85)'; x.shadowBlur = 7; x.fillStyle = p.color; x.beginPath(); x.moveTo(x0, 22); x.lineTo(x0 + 10, 30); x.lineTo(x0, 38); x.closePath(); x.fill(); x.fillStyle = '#f2efe6'; x.fillText(name, x0 + 20, 31, 270);
+      x.shadowColor = 'rgba(0,0,0,.85)'; x.shadowBlur = 7; x.fillStyle = p.color; x.beginPath(); x.moveTo(x0, 22); x.lineTo(x0 + 10, 30); x.lineTo(x0, 38); x.closePath(); x.fill(); x.fillStyle = '#f2efe6'; x.fillText(name, x0 + 20, 31, 270); if (talk) { x.strokeStyle = '#f2efe6'; x.lineWidth = 4; x.lineCap = 'round'; for (const r of [7, 14]) { x.beginPath(); x.arc(x0 + 26 + w, 31, r, -.8, .8); x.stroke(); } }
       if (show) { x.shadowBlur = 3; x.fillStyle = 'rgba(10,12,14,.75)'; x.fillRect(90, 56, 140, 10); x.shadowBlur = 0; x.fillStyle = hp <= 6 ? '#ff5a3c' : '#f2efe6'; x.fillRect(92, 58, 136 * hp / 20, 6); }
       a.tag.material.map.needsUpdate = true;
     }

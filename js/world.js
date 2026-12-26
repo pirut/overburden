@@ -90,7 +90,7 @@ export function createWorld(G) {
     patchesNear(x, z, r, out = []) { if (st) scanRegions(x, z, r, c => { for (const p of c.patches) if (hypot(p.x - x, p.z - z) < r) out.push(p); }); return out; }, campsNear(x, z, r, out = []) { if (st) scanRegions(x, z, r, c => { if (c.camp && hypot(c.camp.x - x, c.camp.z - z) < r) out.push(c.camp); }); return out; }, landmarksNear(x, z, r, out = []) { if (st) scanRegions(x, z, r, c => { for (const p of c.landmarks) if (hypot(p.x - x, p.z - z) < r) out.push(p); }); return out; },
     mapCanvas: map.canvas, get mapVersion() { return map.version; }, explored: map.explored, minimap: () => map.canvas(0, 0, 600, 512), serialize, load,
 // The listening post: puts every camp still standing within r metres of home on the map.
-    survey(r) { if (st) for (const c of api.campsNear(0, 0, r)) if (!st.cleared.has(c.id)) map.reveal(c.x, c.z, 30); },
+    survey(r, x, z) { if (x !== undefined) { if (st) map.reveal(x, z, r); return; } if (st) for (const c of api.campsNear(0, 0, r)) if (!st.cleared.has(c.id)) map.reveal(c.x, c.z, 30); },
     reset() { if (!st) return; st.taken.clear(); st.cleared.clear(); for (const c of st.C.values()) for (const o of c.cells.values()) { o.left = o.full; cellChanged(o); } map.unpack([]); map.reveal(0, 0, 150); scanT = 0; sky.setMood('dawn', 0); whereAmI(true); },
     update(dt) {
       if (st) { if ((scanT -= dt) <= 0) { scanT = 1; rescan(); } if (footDirty) { footDirty = false; footTex.needsUpdate = true; }
