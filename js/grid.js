@@ -1,19 +1,19 @@
-// Spatial index of buildings: one cell array for the whole pit, plus every "what is here?" query
+// Spatial index of buildings: cells in 32 by 32 pages made where something is built, so it reaches as far as the world does, plus every "what is here?" query
 // (ray against boxes, pushing bodies out of solid buildings, belt drag under a point).
 import * as THREE from 'three';
-const HALF = 160, N = HALF * 2;
+const BIG = 1 << 20, WIDE = BIG * 2;
 // How far the hit box sits inside the footprint, so a pole is not a one metre wide bullet catcher.
 const INSET = { pole: .36, lamp: .36, inserter: .2, locker: .08, chest: .08 };
 
 export function createGrid(S) {
-  const cells = new Array(N * N).fill(null), DIRS = S.G.cfg.DIRS;
+  const pages = new Map(), DIRS = S.G.cfg.DIRS; let lk = NaN, lp = null; // the page looked at last
+  const pageOf = (x, z, make) => { const k = ((x >> 5) + 32768) * 65536 + (z >> 5) + 32768; if (k === lk && (lp || !make)) return lp; let p = pages.get(k) ?? null; if (!p && make) pages.set(k, p = new Array(1024).fill(null)); lk = k; return lp = p; };
   const hit = { ent: null, dist: 0, nx: 0, ny: 0, nz: 0 };
-  const inside = (x, z) => x >= -HALF && x < HALF && z >= -HALF && z < HALF;
   const Q = {
-    HALF, key: (x, z) => (x + HALF) * N + z + HALF, unkeyX: k => Math.floor(k / N) - HALF, unkeyZ: k => k % N - HALF,
-    at: (x, z) => inside(x, z) ? cells[(x + HALF) * N + z + HALF] : null,
-    put(e, v = e) { for (let x = e.gx; x < e.gx + e.w; x++) for (let z = e.gz; z < e.gz + e.d; z++) if (inside(x, z) && (v || cells[Q.key(x, z)] === e)) cells[Q.key(x, z)] = v; },
-    clear() { cells.fill(null); },
+    key: (x, z) => (x + BIG) * WIDE + z + BIG, unkeyX: k => Math.floor(k / WIDE) - BIG, unkeyZ: k => k % WIDE - BIG,
+    at(x, z) { const p = pageOf(x, z, false); return p ? p[(x & 31) << 5 | z & 31] : null; },
+    put(e, v = e) { for (let x = e.gx; x < e.gx + e.w; x++) for (let z = e.gz; z < e.gz + e.d; z++) { const p = pageOf(x, z, !!v), i = (x & 31) << 5 | z & 31; if (p && (v || p[i] === e)) p[i] = v; } },
+    clear() { pages.clear(); lk = NaN; lp = null; },
     // Fills and returns a shared record {ent, dist, nx, ny, nz}, or null. Allocation-free.
     pick(o, d, max = 200) {
       // Only the slab of air that buildings occupy matters.
