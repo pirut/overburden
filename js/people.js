@@ -173,7 +173,8 @@ export function paletteRow(look, biome, v = 0, team = 0xe8590c) {
   const own = pack.skins.findIndex(k => k.name === look.name), kin = pack.skins.map((k, i) => i).filter(i => { const k = pack.skins[i]; return k.fem === (look.small ?? 0) && (look.hat || k.bald === (look.bald ?? 0)); }), skin = v === 0 || !kin.length ? max(0, own) : kin[(hash(look.name, 'skin') + v * 5) % kin.length], S = pack.skins[skin];
   put(12, WARD.hair[S.hair] ?? WARD.hair.dark, 'ha', .03); col.setRGB(...S.tone, THREE.SRGBColorSpace); const q = (row * COLS + 16) * 4; D[q] = col.r; D[q + 1] = col.g; D[q + 2] = col.b; D[q + 3] = 1; D[row * COLS * 4 + 3] = v === 0 ? 0 : [1, .55, -.45, 1.15, .3, .8, -.3][(v - 1) % 7]; D[(row * COLS + 1) * 4 + 3] = skin; pack.palette.needsUpdate = true; return row;
 }
-export async function open(url) { return pack ??= await loadPack(url); }
+let opening = null; // one pack for everybody: enemies and teammates ask at the same moment
+export async function open(url) { return pack ??= await (opening ??= loadPack(url).catch(e => { opening = null; throw e; })); }
 
 // Which looks suit which role, for each side of the raiders.
 const CAST = {
