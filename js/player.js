@@ -29,7 +29,7 @@ export function createPlayer(G) {
   const P = {
     pos: new THREE.Vector3(.5, 0, -4), vel: V(), yaw: 0, pitch: 0, hp: C.hp, maxHp: C.hp, alive: true, adsT: 0, fov: verticalFov(80),
     st: { sprint: false, tac: false, slide: false, crouch: false, ads: false, grounded: true, mantle: false },
-    sprintT: 0, slideT: 0, mantleT: 0, tacK: 0, tacLeft: 1, respawnIn: 0, protected: 0, speed: 0,
+    sprintT: 0, slideT: 0, mantleT: 0, tacK: 0, tacLeft: 1, respawnIn: 0, windAt: 0, protected: 0, speed: 0,
     bob: { phase: 0, amp: 0, x: 0, y: 0 }, look: { x: 0, y: 0 }, air: 0,      // read by the viewmodel
 
     eye(o) { return o.set(P.pos.x + ghost.x, P.pos.y + eyeH, P.pos.z + ghost.z); },
@@ -48,6 +48,7 @@ export function createPlayer(G) {
       const k = clamp(amount / 30, .25, 1.4) * (P.adsT > .5 ? .55 : 1); let side = G.rng() - .5; if (src?.isVector3) { tmp.copy(src).sub(P.pos); side = clamp((tmp.x * Math.cos(P.yaw) - tmp.z * Math.sin(P.yaw)) / (tmp.length() || 1), -1, 1); }
       sp.flP.v += k * (.32 + G.rng() * .2) * (kind === 'blast' ? 1.8 : 1); sp.flR.v -= side * k * .9;
       G.bus.emit('player:hurt', { amount, from: src ?? null, hp: P.hp, kind });
+      if (P.hp <= 0 && G.mods?.secondWind > 0 && G.time.now >= P.windAt) { P.hp = 1; P.windAt = G.time.now + 90; safe = 1.1; sinceHurt = C.regenDelay * (G.mods?.regenDelay ?? 1) - .8; if (!G.net?.online) G.director?.slowmo?.(.35, .7); G.post?.pulse?.('heal', .6); G.bus.emit('player:wind', {}); }
       if (P.hp <= 0) die(src);
     },
     respawn(pos) {
@@ -55,7 +56,7 @@ export function createPlayer(G) {
       G.bus.emit('player:spawn', { pos: P.pos });
     },
     reset() {
-      P.maxHp = C.hp * (G.mods?.playerHp ?? 1); P.hp = P.maxHp; P.alive = true; P.respawnIn = deadT = 0; P.pos.copy(home(tmp)); P.vel.set(0, 0, 0); P.pitch = 0; safe = PROTECT; sinceHurt = 99; healed = true; clearMotion(); face();
+      P.windAt = 0; P.maxHp = C.hp * (G.mods?.playerHp ?? 1); P.hp = P.maxHp; P.alive = true; P.respawnIn = deadT = 0; P.pos.copy(home(tmp)); P.vel.set(0, 0, 0); P.pitch = 0; safe = PROTECT; sinceHurt = 99; healed = true; clearMotion(); face();
     },
 
     update(dt) {
@@ -66,7 +67,7 @@ export function createPlayer(G) {
         if (I.pressed('Space')) buffer = BUFFER;
         if (I.pressed('KeyC')) pressCrouch();
       }
-      tapT += dt; if (P.st.tac && P.st.sprint) { tacT = Math.max(0, tacT - dt / C.tacTime); tacWait = .6; } else if ((tacWait -= dt) < 0) tacT = Math.min(1, tacT + dt / C.tacRest); P.tacLeft = tacT; P.tacK = damp(P.tacK, P.st.tac && P.st.sprint ? 1 : 0, 11, dt);
+      tapT += dt; if (P.st.tac && P.st.sprint) { tacT = Math.max(0, tacT - dt / (C.tacTime * (G.mods?.tac ?? 1))); tacWait = .6; } else if ((tacWait -= dt) < 0) tacT = Math.min(1, tacT + dt * (G.mods?.tac ?? 1) / C.tacRest); P.tacLeft = tacT; P.tacK = damp(P.tacK, P.st.tac && P.st.sprint ? 1 : 0, 11, dt);
       aimState(live, dt); wishDir(live);
       const n = Math.max(1, Math.ceil(dt * 120 - 1e-6)), h = dt / n; for (let i = 0; i < n; i++) move(h, live);
       feel(dt);
@@ -104,11 +105,11 @@ export function createPlayer(G) {
 
   function die(src) {
     if (G.view === 'tactical') G.director.setView?.('fps');
-    P.alive = false; P.st.ads = P.st.sprint = P.st.slide = false; deadT = C.respawn; P.respawnIn = deadT; m.on = false; G.bus.emit('player:die', { from: src ?? null });
+    P.alive = false; P.st.ads = P.st.sprint = P.st.slide = false; deadT = C.respawn * (G.mods?.respawn ?? 1); P.respawnIn = deadT; m.on = false; G.bus.emit('player:die', { from: src ?? null });
   }
   function vitals(dt) {
     if (!P.alive) { if (G.state.mode !== 'play') return; deadT -= dt; P.respawnIn = Math.max(0, deadT); if (deadT <= 0) P.respawn(); return; }
-    sinceHurt += dt; if (P.hp < P.maxHp && sinceHurt > C.regenDelay) { P.hp = Math.min(P.maxHp, P.hp + C.regenRate * (G.mods?.regen ?? 1) * dt); if (P.hp >= P.maxHp && !healed) { healed = true; G.post?.pulse?.('heal', .35); } }
+    sinceHurt += dt; if (P.hp < P.maxHp && sinceHurt > C.regenDelay * (G.mods?.regenDelay ?? 1)) { P.hp = Math.min(P.maxHp, P.hp + C.regenRate * (G.mods?.regen ?? 1) * dt); if (P.hp >= P.maxHp && !healed) { healed = true; G.post?.pulse?.('heal', .35); } }
     if (P.hp > P.maxHp) P.hp = P.maxHp;
   }
 
@@ -125,7 +126,7 @@ export function createPlayer(G) {
     const M = G.input.mouse, w = wcfg(); let want = false;
     if (live && !G.build?.active) { if (G.settings.holdAds === false) { if (M.rp) adsHold = !adsHold; want = adsHold; } else want = M.r; } else adsHold = false;
     want = want && !m.on && (G.weapons?.canAds?.() ?? true) && !(P.st.slide && sl.t < .12);
-    P.st.ads = want; const time = Math.max(.05, w.adsTime ?? .2); P.adsT = clamp(P.adsT + (want ? dt / time : -dt / (time * .8)), 0, 1);
+    P.st.ads = want; const time = Math.max(.05, (w.adsTime ?? .2) * (G.mods?.adsTime ?? 1)); P.adsT = clamp(P.adsT + (want ? dt / time : -dt / (time * .8)), 0, 1);
     if (want !== adsOn) { adsOn = want; G.bus.emit('ads', { on: want }); }
     G.post?.set?.('ads', P.adsT);
   }
@@ -154,7 +155,7 @@ export function createPlayer(G) {
   // Height you can stand on at x,z for feet at y. Tops higher than a step are walls, not floors.
   function ground(x, z, y = P.pos.y) { return G.world?.groundAt?.(x, z, y) ?? G.world?.heightAt?.(x, z) ?? 0; }
   const tall = (x, z) => G.world?.groundAt?.(x, z) ?? 0; // including standable things far above the feet
-  function topAt(x, z) { const e = G.factory?.at?.(Math.floor(x), Math.floor(z)); return e && (e.def.solid || WALKON[e.type]) ? e.def.height : 0; }
+  function topAt(x, z) { const e = G.factory?.at?.(Math.floor(x), Math.floor(z)); return e && !e.ajar && (e.def.solid || WALKON[e.type]) ? e.def.height : 0; }
   function floorAt(x, z, y) {
     let g = ground(x, z, y); if (g > y + STEP) { const b = G.world?.heightAt?.(x, z) ?? g; g = b; }
     const r = C.radius * .75; for (let i = 0; i < 5; i++) { const t = topAt(x + (i === 1 ? r : i === 2 ? -r : 0), z + (i === 3 ? r : i === 4 ? -r : 0)); if (t > g && t <= y + STEP) g = t; }
@@ -229,7 +230,7 @@ export function createPlayer(G) {
   // After a push of (px,pz): lose only the speed that ran into the wall, and leave places nobody can stand.
   function unstick(px, pz) {
     const l = Math.hypot(px, pz); if (l > 1e-6) { const nx = px / l, nz = pz / l, vn = P.vel.x * nx + P.vel.z * nz; if (vn < 0) { P.vel.x -= vn * nx; P.vel.z -= vn * nz; if (P.st.slide) { const dn = sl.dir.x * nx + sl.dir.z * nz; if (dn < -.7) endSlide(true); else sl.dir.set(sl.dir.x - dn * nx, 0, sl.dir.z - dn * nz).normalize(); } } }
-    const e = G.factory?.at?.(Math.floor(P.pos.x), Math.floor(P.pos.z)), inside = !!e?.def.solid && e.def.height > P.pos.y + .05;
+    const e = G.factory?.at?.(Math.floor(P.pos.x), Math.floor(P.pos.z)), inside = !!e?.def.solid && !e.ajar && e.def.height > P.pos.y + .05;
     if (!inside) { // pinched between rocks: normally just walk out; only step in when it lasts
       from.copy(P.pos); G.factory?.collide?.(from, C.radius - .02, height()); G.world?.collide?.(from, C.radius - .02, height());
       if (Math.hypot(from.x - P.pos.x, from.z - P.pos.z) <= .05) { pinched = 0; return; } pinched += 1 / 120; if (pinched < .8) return;
@@ -269,5 +270,6 @@ export function createPlayer(G) {
     sp.dip.v -= sprint ? .085 : .03; G.bus.emit('player:step', { surface, sprint: !!sprint, foot: stepSide });
   }
   G.bus.on('mode', ({ mode }) => { if (mode === 'menu') { P.adsT = 0; adsOn = false; } });
+  G.bus.on('enemy:kill', ({ weapon, by, src }) => { if (weapon === 'melee' && src === 'player' && (by == null || by === (G.players?.localId ?? 1)) && P.alive && G.mods?.lifesteal > 0) P.hp = Math.min(P.maxHp, P.hp + G.mods.lifesteal); });
   return P;
 }

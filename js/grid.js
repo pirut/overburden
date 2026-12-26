@@ -27,7 +27,7 @@ export function createGrid(S) {
       hit.ent = null;
       for (let i = 0; i < 700 && enter <= t1 && enter <= best; i++) {
         const e = Q.at(x, z);
-        if (e && e !== last) { last = e; if (box(e, o, d, Math.min(best, max))) best = hit.dist; }
+        if (e && e !== last && !e.ajar) { last = e; if (box(e, o, d, Math.min(best, max))) best = hit.dist; }
         if (tx < tz) { enter = tx; tx += dx; x += sx; } else { enter = tz; tz += dz; z += sz; }
       }
       return hit.ent ? hit : null;
@@ -39,7 +39,7 @@ export function createGrid(S) {
       for (let pass = 0; pass < 2; pass++) {
         let again = false; const x0 = Math.floor(pos.x - r), x1 = Math.floor(pos.x + r), z0 = Math.floor(pos.z - r), z1 = Math.floor(pos.z + r);
         for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) {
-          const e = Q.at(x, z); if (!e || !e.def.solid || pos.y >= e.def.height - .02 || pos.y + h < 0) continue;
+          const e = Q.at(x, z); if (!e || !e.def.solid || e.ajar || pos.y >= e.def.height - .02 || pos.y + h < 0) continue;
           const qx = Math.max(e.gx, Math.min(pos.x, e.gx + e.w)), qz = Math.max(e.gz, Math.min(pos.z, e.gz + e.d)), ax = pos.x - qx, az = pos.z - qz, l2 = ax * ax + az * az;
           if (l2 >= r * r) continue;
           if (l2 > 1e-10) { const l = Math.sqrt(l2), k = (r - l) / l; pos.x += ax * k; pos.z += az * k; }
@@ -53,7 +53,7 @@ export function createGrid(S) {
       }
       return touched;
     },
-    topAt(x, z) { const e = Q.at(Math.floor(x), Math.floor(z)); return e && e.def.solid ? e.def.height : 0; },
+    topAt(x, z) { const e = Q.at(Math.floor(x), Math.floor(z)); return e && e.def.solid && !e.ajar ? e.def.height : 0; },
     beltPush(x, z, out) {
       const e = Q.at(Math.floor(x), Math.floor(z)); out.set(0, 0, 0);
       if (e && e.type === 'belt') { const q = DIRS[e.rot]; out.set(q[0] * e.speed, 0, q[1] * e.speed); }

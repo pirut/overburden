@@ -4,7 +4,7 @@ const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2, clam
 
 export function createDirector(G) {
   const cam = G.camera, focus = new THREE.Vector3(), want = new THREE.Vector3(), pA = new THREE.Vector3(), pB = new THREE.Vector3(), qA = new THREE.Quaternion(), qB = new THREE.Quaternion(), look = new THREE.Vector3(), m = new THREE.Matrix4(), v = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
-  let zoom = 30, zoomTo = 30, yaw = 0, yawTo = 0, trauma = 0, slow = 0, slowTo = 1, inf = null, clock = 0, deathT = 0;
+  let ring = null, zoom = 30, zoomTo = 30, yaw = 0, yawTo = 0, trauma = 0, slow = 0, slowTo = 1, inf = null, clock = 0, deathT = 0;
   // Menu shots: position A→B, look-at A→B, seconds
   const shots = [
     [[-16, 2.2, 17], [-7, 2.6, 19], [2, 2.6, 2], [3, 3, 0], 11], [[26, 9, -20], [16, 7, -26], [4, 1, 0], [0, 2, 2], 11],
@@ -20,6 +20,8 @@ export function createDirector(G) {
     },
     panTo(x, z) { want.set(x, 0, z); },
     shake(amount, pos) { if (pos) amount *= Math.max(0, 1 - cam.position.distanceTo(pos) / 60) ** 1.4; trauma = Math.min(1, trauma + amount * .8); },
+    // After a win: circle whatever is at pos, h metres tall. null lets go.
+    orbit(pos, h = 30) { ring = pos ? { p: pos.clone(), h, t: 0, a: G.player.yaw + 2.6 } : null; },
     slowmo(scale, sec) { slow = sec; slowTo = scale; },
     pointerRay(o, d) {
       if (G.view === 'fps') { cam.getWorldPosition(o); cam.getWorldDirection(d); return; }
@@ -27,7 +29,7 @@ export function createDirector(G) {
     },
     // Dive from orbit into the player's eyes, then call done.
     infil(done) { inf = { t: 0, len: 4.2, done }; },
-    reset() { D.t = 0; G.view = 'fps'; trauma = slow = 0; G.time.scale = 1; inf = null; deathT = 0; },
+    reset() { ring = null; D.t = 0; G.view = 'fps'; trauma = slow = 0; G.time.scale = 1; inf = null; deathT = 0; },
     update(dt, real) {
       clock += real; if (slow > 0) { slow -= real; G.time.scale += (slowTo - G.time.scale) * Math.min(1, real * 14); } else G.time.scale += (1 - G.time.scale) * Math.min(1, real * 5);
       const mode = G.state.mode, fov0 = cam.fov; let fov = G.settings.fov;
@@ -35,6 +37,8 @@ export function createDirector(G) {
         const list = G.attract?.shots?.length ? G.attract.shots : shots; shot %= list.length; shotT += real; if (shotT > list[shot][4]) { shot = (shot + 1) % list.length; shotT = 0; } const s = list[shot];
         const k = shotT / s[4]; cam.position.set(...s[0]).lerp(v.set(...s[1]), k); cam.position.y += G.world.heightAt(cam.position.x, cam.position.z); look.set(...s[2]).lerp(v.set(...s[3]), k); cam.up.copy(up); cam.lookAt(look); fov = 42;
         focus.set(0, 0, 0);
+      } else if (ring && mode === 'over') {
+        ring.t += real; const a = ring.a + ring.t * .06, R = 34, x = ring.p.x + Math.cos(a) * R, z = ring.p.z + Math.sin(a) * R; cam.position.set(x, Math.max(ring.p.y + 5, G.world.heightAt(x, z) + 2.4), z); look.set(ring.p.x - Math.sin(a) * 9, ring.p.y + ring.h * .46, ring.p.z + Math.cos(a) * 9); cam.up.copy(up); cam.lookAt(look); fov = 56; focus.copy(ring.p);
       } else if (inf) {
         inf.t += real; const k = Math.min(1, inf.t / inf.len), e = ease(k); G.player.applyCamera(cam); pB.copy(cam.position); qB.copy(cam.quaternion); fov = cam.fov;
         pA.set(pB.x - 40, 210, pB.z + 90); v.copy(pA).lerp(pB, e); v.y = pB.y + (pA.y - pB.y) * Math.pow(1 - e, 1.7); m.lookAt(v, pB, up); qA.setFromRotationMatrix(m);

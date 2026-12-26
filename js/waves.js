@@ -25,28 +25,33 @@ const EASE = [0, 1, .85, .92]; // the first waves teach before they test
 const RUSH_AFTER = 40, VANISH_AFTER = 92; // seconds after the last arrival
 
 export function createWaves(G) {
+  const SETS = G.cfg.SETS, setOf = p => p?.set ? SETS.find(s => s.id === p.set) : null, look = p => setOf(p) ?? THEMES[p.theme], hard = () => G.cfg.DIFFS[G.state.diff] ?? G.cfg.DIFFS.regular;
+  // His own plans: the first one still to come whose moment has arrived. The Guard waits until his own staff are talking to you, or until the transmitter starts going up.
+  let beat = new Set(); const due = () => SETS.find(s => !beat.has(s.id) && ((G.story?.regime?.stability ?? 100) <= s.at && (s.id !== 'guard' || G.research?.done.has('informants')) || (s.id === 'guard' && (G.finale?.stage ?? 0) >= 1)));
   const C = G.cfg.WAVES, D = G.cfg.ENEMIES, S = G.state, rnd = () => G.rng(), spot = { x: 0, z: 0 }, crew = () => Math.max(1, G.players?.list.length ?? 1);
-  let queue = [], last = '', warned = false, elapsed = 0, tail = 0, rushed = false, replan = 0, seeds = [0, 0, 0, 0], plan = null;
+  let queue = [], last = '', FIN = null, spent = false, warned = false, elapsed = 0, tail = 0, rushed = false, replan = 0, seeds = [0, 0, 0, 0], plan = null;
 
   const gatesOf = () => G.world.gates?.length ? G.world.gates : [{ x: 0, z: -90, name: 'North road', yaw: Math.PI }];
   // Pick what does not change while you prepare: theme, roads and the small dice.
   function choose(wave) {
-    const boss = wave % C.bossEvery === 0; let theme = 'boss';
-    if (!boss) { const pool = Object.keys(THEMES).filter(k => k !== 'boss' && (k !== 'probe' || wave === 1) && THEMES[k].from <= wave && k !== last), fresh = pool.filter(k => THEMES[k].from === wave); theme = fresh.length ? fresh[rnd() * fresh.length | 0] : pool[rnd() * pool.length | 0] ?? 'assault'; } // a new theme debuts the wave it unlocks
-    const all = gatesOf().map((g, i) => i), [lo, hi] = THEMES[theme].gates, most = wave < 3 ? 1 : Math.min(hi, 1 + Math.floor(wave / 3)), n = Math.min(all.length, Math.max(Math.min(lo, most), 1 + (rnd() * most | 0))), gates = []; while (gates.length < n) gates.push(all.splice(rnd() * all.length | 0, 1)[0]);
-    seeds = Array.from({ length: 4 }, rnd); return { wave, theme, boss, gates };
+    const set = due(), boss = set ? !!set.dredge : wave % C.bossEvery === 0; let theme = set ? 'assault' : 'boss';
+    if (!boss && !set) { const pool = Object.keys(THEMES).filter(k => k !== 'boss' && (k !== 'probe' || wave === 1) && THEMES[k].from <= wave && k !== last), fresh = pool.filter(k => THEMES[k].from === wave); theme = fresh.length ? fresh[rnd() * fresh.length | 0] : pool[rnd() * pool.length | 0] ?? 'assault'; } // a new theme debuts the wave it unlocks
+    const all = gatesOf().map((g, i) => i), [lo, hi] = (set ?? THEMES[theme]).gates, most = set ? hi : wave < 3 ? 1 : Math.min(hi, 1 + Math.floor(wave / 3)), n = Math.min(all.length, Math.max(Math.min(lo, most), 1 + (rnd() * most | 0))), gates = []; while (gates.length < n) gates.push(all.splice(rnd() * all.length | 0, 1)[0]);
+    seeds = Array.from({ length: 4 }, rnd); return { wave, theme, boss, gates, set: set?.id };
   }
   // Turn the choice into numbers for the factory and crew as they are right now.
   function cost(p) {
-    const { wave: w, boss } = p, k = 1 + .6 * (crew() - 1), mix = THEMES[p.theme].mix, types = Object.keys(mix).filter(t => D[t].from <= w), comp = {}; let elites = 0;
+    const { wave: w, boss } = p, most = hard().budget ** .8, k = 1 + .6 * (crew() - 1), set = setOf(p), mix = look(p).mix, types = Object.keys(mix).filter(t => set || D[t].from <= w), comp = {}; let elites = 0;
     if (w === 1) { comp.rifleman = Math.round(3 * k); comp.runner = Math.round((1 + Math.round(seeds[0])) * k); return { comp, elites }; }
-    let money = C.budget(w) * C.signature(G.factory.signature ?? 0) * (S.pressure ?? 1) * k * (EASE[w] ?? 1); if (boss) { const n = Math.max(1, Math.floor(w / (C.bossEvery * 2))); comp.dredge = n; money = Math.max(money * .45, money - n * D.dredge.budget); }
+    let money = C.budget(w) * C.signature((G.factory.signature ?? 0) + 35 * guns()) * (S.pressure ?? 1) * k * (EASE[w] ?? 1) * worse() * (set?.budget ?? 1); if (set) money = clamp(money, set.least * worse() * k, set.most * worse() * k); if (boss) { const n = Math.max(1, Math.floor(w / (C.bossEvery * 2))); comp.dredge = n; money = Math.max(money * .45, money - n * D.dredge.budget); }
     let sum = 0; for (const t of types) sum += mix[t]; let left = money;
-    types.forEach((t, i) => { const want = money * mix[t] / sum / D[t].budget * (.88 + .24 * seeds[i % 4]), n = clamp(Math.round(want), 1, Math.round(CAP[t](w) * (1 + .4 * (crew() - 1)))); comp[t] = n; left -= n * D[t].budget; });
-    for (const t of ['rifleman', 'runner', 'heavy', 'sapper']) while (left > D[t].budget && D[t].from <= w && comp[t] < Math.round(CAP[t](w) * 1.25)) { comp[t]++; left -= D[t].budget; }
-    const total = Object.values(comp).reduce((a, b) => a + b, 0); if (w > 5) elites = Math.min(Math.round(total * .4), Math.round(total * Math.min(.25, (w - 5) * .025) + Math.max(0, left) / 6)); return { comp, elites };
+    types.forEach((t, i) => { const want = money * mix[t] / sum / D[t].budget * (.88 + .24 * seeds[i % 4]), n = clamp(Math.round(want), 1, Math.round(CAP[t](w) * most * (1 + .4 * (crew() - 1)))); comp[t] = n; left -= n * D[t].budget; });
+    for (const t of ['rifleman', 'runner', 'heavy', 'sapper']) while (left > D[t].budget && D[t].from <= w && comp[t] < Math.round(CAP[t](w) * most * 1.25)) { comp[t]++; left -= D[t].budget; }
+    const total = Object.values(comp).reduce((a, b) => a + b, 0); if (w > 5) elites = Math.min(Math.round(total * .4), Math.round(total * Math.min(.25, (w - 5) * .025) + Math.max(0, left) / 6)); if (set) elites = Math.max(elites, Math.round(total * set.elite)); return { comp, elites };
   }
-  function preview() { plan ??= choose(S.wave + 1); plan.gates = plan.gates.filter(i => i < gatesOf().length); if (!plan.gates.length) plan.gates = [0]; const { comp, elites } = cost(plan), g = gatesOf(); W.next = { wave: plan.wave, comp, elites, gates: plan.gates.map(i => g[i].name ?? 'Road'), boss: plan.boss, theme: plan.theme, name: THEMES[plan.theme].name, soldiers: soldiers(comp, plan.wave) }; }
+  const guns = () => ['turret', 'mortar', 'tesla'].reduce((n, t) => n + (G.factory.byType?.(t)?.length ?? 0), 0); // they count your guns as well as your chimneys
+  const worse = () => (1 + .3 * Math.max(0, (G.story?.regime?.n ?? 1) - 1)) * hard().budget; // each government is better armed than the last
+  function preview() { if (plan && !plan.set && !warned && S.phase === 'build' && due()) plan = null; plan ??= choose(S.wave + 1); plan.gates = plan.gates.filter(i => i < gatesOf().length); if (!plan.gates.length) plan.gates = [0]; const { comp, elites } = cost(plan), g = gatesOf(); W.next = { wave: plan.wave, comp, elites, gates: plan.gates.map(i => g[i].name ?? 'Road'), boss: plan.boss, theme: plan.theme, name: look(plan).name, set: plan.set, sub: setOf(plan)?.sub, soldiers: plan.set ? 1e3 : soldiers(comp, plan.wave) }; }
   // How many of them are trained soldiers; the rest are irregulars. From the first wave with any, every fireteam has one to lead
   // it and every marksman is one. The Dredge brings its own crew.
   const soldiers = (comp, w) => { const share = C.trained?.(w) ?? 0; if (!share) return 0; const T = teams(comp), n = T.reduce((a, m) => a + m.length, 0); return Math.min(n, Math.max(Math.round(n * share), T.filter(m => m.some(r => r !== 'runner')).length + (comp.marksman ?? 0))); };
@@ -58,11 +63,12 @@ export function createWaves(G) {
     for (const t of special) mixed[i++ % n].push(t); for (const t of ['rifleman', 'runner']) for (let k = 0; k < (c[t] ?? 0); k++) { mixed.sort((a, b) => a.length - b.length); mixed[0].push(t); } for (const m of mixed) if (m.length) res.push(m); return res;
   }
   function schedule() {
-    const { comp, elites } = W.next, list = teams(comp), total = Object.values(comp).reduce((a, b) => a + b, 0), span = clamp(10 + total * 1.1, 12, 60); for (const m of list) m.key = rnd() + (m[0] === 'runner' ? 0 : .25) + (m.includes('heavy') || m.includes('grenadier') ? .3 : 0); list.sort((a, b) => a.key - b.key); queue = []; const trained = enlist(list, W.next.soldiers);
+    const { comp, elites } = W.next, list = teams(comp), total = Object.values(comp).reduce((a, b) => a + b, 0), span = clamp(10 + total * 1.1, 12, 60); for (const m of list) m.key = rnd() + (m[0] === 'runner' ? 0 : .25) + (m.includes('heavy') || m.includes('grenadier') ? .3 : 0); list.sort((a, b) => a.key - b.key); queue = []; const trained = enlist(list, Math.min(list.reduce((a, m) => a + m.length, 0), W.next.soldiers));
     const surges = clamp(Math.round(list.length / 2.4), 1, 4), per = Math.ceil(list.length / surges); // two to four surges with a breath between them
     list.forEach((m, i) => { const at = surges > 1 ? Math.floor(i / per) / (surges - 1) * (span - 6) + (i % per) * 1.6 : i * 2, gate = plan.gates[i % plan.gates.length], team = { mind: m.includes('sapper') || m.includes('grenadier') || rnd() < .38 ? 'raid' : 'hunt', squad: null }; m.forEach((type, k) => queue.push({ t: at + k * .4, type, gate, side: k - (m.length - 1) / 2, team, trained: trained[i][k] })); });
     for (let i = 0; i < (comp.dredge ?? 0); i++) queue.push({ t: span * .3 + i * 8, type: 'dredge', gate: plan.gates[i % plan.gates.length], side: 0, team: { mind: 'raid', squad: null } });
-    let left = elites; for (const kind of [true, false]) { const pool = queue.filter(q => !D[q.type].boss && q.trained === kind); while (left > 0 && pool.length) { left--; pool.splice(rnd() * pool.length | 0, 1)[0].elite = true; } } // veterans are soldiers first queue.sort((a, b) => a.t - b.t);
+    let left = elites; for (const kind of [true, false]) { const pool = queue.filter(q => !D[q.type].boss && q.trained === kind); while (left > 0 && pool.length) { left--; pool.splice(rnd() * pool.length | 0, 1)[0].elite = true; } } // veterans are soldiers first
+    queue.sort((a, b) => a.t - b.t);
   }
   // Bring one man in on his road, or on the next one along if somebody is camping it.
   function release(q) {
@@ -72,17 +78,32 @@ export function createWaves(G) {
   }
 
   const here = () => G.enemies.assaulting ?? G.enemies.list.length;
+  // The last assault: surge after surge for as long as the transmitter is on the air, most of them making straight for it.
+  const LAST = ['assault', 'rush', 'breach', 'assault', 'gunline', 'siege', 'overwatch'];
+  function surge() {
+    const n = FIN.n++, w = Math.max(9, S.wave) + n * .5, F = G.cfg.FINALE, k = 1 + .6 * (crew() - 1), mix = THEMES[LAST[n % LAST.length]].mix, comp = {}; let sum = 0; for (const t in mix) sum += mix[t];
+    const money = C.budget(w) * F.share * (1 + n * .04) * k * worse() * (.75 + .25 * (S.pressure ?? 1)); for (const t in mix) comp[t] = Math.max(1, Math.round(money * mix[t] / sum / D[t].budget)); if (n % 5 === 3) comp.dredge = 1;
+    const list = teams(comp), total = list.reduce((a, m) => a + m.length, 0), trained = enlist(list, Math.round(total * .7)), all = gatesOf(), g0 = rnd() * all.length | 0; plan = { wave: S.wave, theme: LAST[n % LAST.length], boss: !!comp.dredge, gates: all.map((_, i) => i) };
+    list.forEach((m, i) => { const team = { mind: i % 5 < 3 ? 'core' : i % 5 === 3 ? 'raid' : 'hunt', squad: null }; m.forEach((type, j) => queue.push({ t: elapsed + i * 1.8 + j * .4, type, gate: (g0 + i % 2) % all.length, side: j - (m.length - 1) / 2, team, trained: trained[i][j], elite: trained[i][j] && rnd() < .16 })); });
+    for (let i = 0; i < (comp.dredge ?? 0); i++) queue.push({ t: elapsed + 4, type: 'dredge', gate: g0, side: 0, team: { mind: 'raid', squad: null } }); queue.sort((a, b) => a.t - b.t);
+  }
   function start() {
     preview(); schedule(); last = plan.theme; S.wave = plan.wave; S.phase = 'assault'; S.timer = 0; elapsed = tail = 0; rushed = false; warned = false; W.remaining = queue.length; G.enemies.rush?.(false);
-    G.bus.emit('phase', { phase: 'assault' }); G.bus.emit('wave:start', { wave: S.wave, boss: plan.boss, theme: plan.theme, name: THEMES[plan.theme].name });
+    G.bus.emit('phase', { phase: 'assault' }); G.bus.emit('wave:start', { wave: S.wave, boss: plan.boss, theme: plan.theme, name: look(plan).name, set: plan.set, sub: setOf(plan)?.sub, mood: setOf(plan)?.mood });
   }
   function clear() {
-    const wave = S.wave, boss = !!plan?.boss, bonus = 100 + wave * 40 + (boss ? 1000 : 0); G.enemies.rush?.(false); plan = null; warned = false; S.phase = 'build'; S.timer = Math.max(C.gapMin, C.gap - wave) + (boss ? 20 : 0); W.remaining = 0; preview();
-    G.streaks.add?.(bonus, `Assault ${wave} held`, 'wave'); G.bus.emit('phase', { phase: 'build' }); G.bus.emit('wave:clear', { wave, bonus });
+    if (spent) { spent = false; plan = null; warned = false; S.phase = 'build'; S.timer = Math.round(90 * hard().gap); W.remaining = 0; G.enemies.rush?.(false); preview(); G.bus.emit('phase', { phase: 'build' }); G.save?.write?.(); return; } // the transmitter went down: time to put it back up
+    const wave = S.wave, boss = !!plan?.boss, set = setOf(plan), bonus = 100 + wave * 40 + (set ? 1500 : boss ? 1000 : 0); if (set) beat.add(set.id); G.enemies.rush?.(false); plan = null; warned = false; S.phase = 'build'; S.timer = Math.round((Math.max(C.gapMin, C.gap - wave) + (boss || set ? 20 : 0)) * hard().gap); W.remaining = 0; preview();
+    G.streaks.add?.(bonus, set ? `${set.name} beaten` : `Assault ${wave} held`, 'wave'); G.bus.emit('phase', { phase: 'build' }); if (set) { G.factory.add?.('intel', set.intel); G.bus.emit('set:clear', { id: set.id, name: set.name, intel: set.intel, grip: set.grip }); } G.bus.emit('wave:clear', { wave, bonus, set: set?.id });
   }
 
   const W = {
     next: { wave: 1, comp: { rifleman: 3, runner: 1 }, elites: 0, soldiers: 0, gates: [], boss: false, theme: 'probe', name: 'Probe' }, remaining: 0, get queued() { return queue.length; },
+    // on: everything they have, until told otherwise. off: whoever is here is the last of them. won: nobody is fighting any more.
+    finale(on, won = false) {
+      if (on) { queue = []; warned = false; FIN = { n: 0, t: 1.5 }; spent = true; rushed = false; elapsed = tail = 0; S.phase = 'assault'; S.timer = 0; G.enemies.rush?.(false); G.bus.emit('phase', { phase: 'assault' }); G.bus.emit('wave:start', { wave: S.wave, boss: true, last: true, name: 'Everyone he has left' }); return; }
+      FIN = null; queue = []; elapsed = 0; if (won) { spent = false; plan = null; beat = new Set(); S.phase = 'build'; S.timer = 150; W.remaining = 0; preview(); G.bus.emit('phase', { phase: 'build' }); }
+    }, get last() { return !!FIN; }, beaten: id => beat.has(id), get sets() { return [...beat]; }, set sets(v) { beat = new Set(Array.isArray(v) ? v : []); }, get hard() { return hard(); },
     callEarly() {
       if (G.auth === false || S.mode !== 'play' || S.phase !== 'build' || G.enemies.ready === false) return false; const bonus = Math.round(Math.max(0, S.timer) * C.earlyBonus / 10) * 10; if (bonus > 0) G.streaks.add?.(bonus, 'Called early', 'bonus'); start(); return true;
     },
@@ -90,19 +111,23 @@ export function createWaves(G) {
       if (G.auth === false || dt <= 0) return;
       if (S.phase === 'build') {
         if ((replan -= dt) <= 0) { replan = 3; preview(); } S.timer -= dt;
-        if (!warned && S.timer <= 20) { warned = true; for (const i of plan.gates) { const g = gatesOf()[i]; if (g) G.enemies.nav?.prepare?.(g.x, g.z, 40); } G.bus.emit('wave:warn', { wave: W.next.wave, timer: Math.max(0, S.timer), boss: W.next.boss, name: W.next.name }); }
+        if (!warned && S.timer <= 20) { warned = true; for (const i of plan.gates) { const g = gatesOf()[i]; if (g) G.enemies.nav?.prepare?.(g.x, g.z, 40); } G.bus.emit('wave:warn', { wave: W.next.wave, timer: Math.max(0, S.timer), boss: W.next.boss, name: W.next.name, set: W.next.set, mood: setOf(plan)?.mood }); }
         if (S.timer <= 0 && G.enemies.ready !== false) start(); return; // nobody marches before his body has loaded
       }
+      if (FIN && (FIN.t -= dt) <= 0) { FIN.t = G.cfg.FINALE.surge; surge(); }
       elapsed += dt; let n = 0; while (queue.length && queue[0].t <= elapsed && here() < C.maxAlive && n++ < 3) if (!release(queue.shift())) break;
-      const left = here(); W.remaining = queue.length + left; if (queue.length) return;
+      const left = here(); W.remaining = queue.length + left; if (queue.length || FIN) return;
       // Nobody left to come. Stragglers give up on the players and go for the core; the last holdouts slip away.
       tail += dt; const list = G.enemies.list, boss = list.some(e => e.def.boss); if (!rushed && (tail > RUSH_AFTER || (tail > 22 && left <= 3)) && !boss) { rushed = true; G.enemies.rush?.(true); }
       if (tail > VANISH_AFTER && !boss) { const e = list.find(q => !q.sq?.home && G.time.now - q.hurtAt > 5 && !G.players.list.some(p => p.alive && Math.hypot(p.pos.x - q.pos.x, p.pos.z - q.pos.z) < 14)); if (e) { tail -= .8; G.enemies.squads?.remove ? G.enemies.squads.remove(e) : G.enemies.damage(e, 1e9, { src: 'streak', weapon: 'timeout', weak: true }); } }
+      // Nothing holds an assault open for ever: a man wedged somewhere is written off, a Dredge that stopped is put back on the road.
+      if (tail > VANISH_AFTER * 1.5 && !boss && list.length) { tail -= .8; const e = list.find(q => !q.sq?.home); if (e) G.enemies.squads?.remove ? G.enemies.squads.remove(e) : G.enemies.damage(e, 1e9, { src: 'streak', weapon: 'timeout', weak: true }); }
+      if (boss && tail > 240) { const e = list.find(q => q.def.boss), g = gatesOf()[plan?.gates?.[0] ?? 0], c = G.world.corePos ?? { x: 0, z: 0 }; tail = 150; if (e && g && G.time.now - e.hurtAt > 25 && Math.hypot(e.pos.x - (e.wasX ?? 1e9), e.pos.z - (e.wasZ ?? 1e9)) < 6 && G.enemies.nav?.free(c.x + (g.x - c.x) * .5, c.z + (g.z - c.z) * .5, spot)) { e.pos.x = spot.x; e.pos.z = spot.z; e.stuck = 0; } if (e) { e.wasX = e.pos.x; e.wasZ = e.pos.z; } }
       if (W.remaining <= 0 && !G.enemies.dying?.length) clear();
     },
-    reset() { queue = []; plan = null; last = ''; warned = rushed = false; elapsed = tail = replan = 0; W.remaining = 0; plan = choose(1); preview(); },
-    serialize: () => ({ last, plan, seeds, timer: Math.max(30, S.timer) }),
-    load(d) { if (!d) return; last = d.last ?? ''; plan = d.plan && THEMES[d.plan.theme] ? d.plan : null; if (Array.isArray(d.seeds) && d.seeds.length === 4) seeds = d.seeds; S.timer = d.timer ?? C.gap; queue = []; if (plan) S.wave = plan.wave - 1; preview(); },
+    reset() { beat = new Set(); FIN = null; spent = false; queue = []; plan = null; last = ''; warned = rushed = false; elapsed = tail = replan = 0; W.remaining = 0; plan = choose(1); preview(); },
+    serialize: () => ({ beat: [...beat], last, plan, seeds, timer: Math.max(30, S.timer) }),
+    load(d) { if (!d) return; beat = new Set(d.beat ?? []); last = d.last ?? ''; plan = d.plan && THEMES[d.plan.theme] ? d.plan : null; if (Array.isArray(d.seeds) && d.seeds.length === 4) seeds = d.seeds; S.timer = d.timer ?? C.gap; queue = []; if (plan) S.wave = plan.wave - 1; preview(); },
   };
   W.reset();
   return W;

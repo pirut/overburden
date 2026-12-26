@@ -39,9 +39,9 @@ export function createHud(G, U, survey, paint) {
   const medal = el('div', 'medal', el('span', 'mi'), el('b')), MED = { t: 0, q: [] };
 
   // ================================================================ top right: wave sign, core, feed
-  const wNum = el('b', 'tile'), wTitle = el('span', 'wt'), wBig = el('b', 'wb'), wBar = el('i', 'fill'), wComp = el('div', 'comp'), wGates = el('div', 'gates'), wEarlyT = el('span'), wEarly = el('button', 'early', key('KeyN'), wEarlyT); wEarly.type = 'button'; wEarly.tabIndex = -1; wEarly.addEventListener('click', () => G.waves.callEarly());
-  const coreHp = el('i', 'fill'), coreT = el('span', 'cv'), coreLab = el('span', 'cl', 'Core'), core = el('div', 'core', svg(glyph('core')), coreLab, el('div', 'bar', coreHp), coreT), regBar = el('i', 'fill'), regT = el('span', 'cv'), regLab = el('span', 'cl'), regime = el('div', 'core regime', svg(glyph('flag')), regLab, el('div', 'bar', regBar), regT);
-  const feed = el('div', 'feed'), wave = el('div', 'wave', el('div', 'sign plate', el('div', 'head', wNum, el('div', 'txt', wTitle, wBig)), el('div', 'bar thin', wBar), wComp, wGates, wEarly), el('div', 'plate corebox', core, regime), feed);
+  const wNum = el('b', 'tile'), wTitle = el('span', 'wt'), wBig = el('b', 'wb'), wBar = el('i', 'fill'), wComp = el('div', 'comp'), wGates = el('div', 'gates'), wEarlyT = el('span'), wEarly = el('button', 'early', key('KeyN'), wEarlyT); wEarly.type = 'button'; wEarly.tabIndex = -1; wEarly.addEventListener('click', () => G.waves.callEarly()); const wFixT = el('span'), wFix = el('button', 'early', key('KeyH'), wFixT); wFix.type = 'button'; wFix.tabIndex = -1; wFix.addEventListener('click', () => G.rebuild?.all?.());
+  const coreHp = el('i', 'fill'), coreT = el('span', 'cv'), coreLab = el('span', 'cl', 'Core'), core = el('div', 'core', svg(glyph('core')), coreLab, el('div', 'bar', coreHp), coreT), regBar = el('i', 'fill'), regT = el('span', 'cv'), regLab = el('span', 'cl'), regime = el('div', 'core regime', svg(glyph('flag')), regLab, el('div', 'bar', regBar), regT), mastBar = el('i', 'fill'), mastT = el('span', 'cv'), mastLab = el('span', 'cl'), mast = el('div', 'core regime mast', svg(glyph('operation')), mastLab, el('div', 'bar', mastBar), mastT); let mastHurt = 0;
+  const feed = el('div', 'feed'), wave = el('div', 'wave', el('div', 'sign plate', el('div', 'head', wNum, el('div', 'txt', wTitle, wBig)), el('div', 'bar thin', wBar), wComp, wGates, wEarly, wFix), el('div', 'plate corebox', core, mast, regime), feed);
   const rows = [], freeRows = pool(6, () => { const a = el('span', 'who'), g = el('span', 'how'), b = el('span', 'whom'), n = el('em'), hd = el('span', 'hd', svg(glyph('head'))); return { el: el('div', 'fr', a, g, hd, b, n), a, g, b, n, t: 0, key: '', count: 0 }; });
   let peak = 1, peakT = 1, alarm = 0;
 
@@ -120,7 +120,7 @@ export function createHud(G, U, survey, paint) {
     POP.sum += amount; POP.t = 1.9; if (kind !== 'medal') { const last = POP.list[0]; if (last?.label === label && last.age < .8) { last.amount += amount; last.age = 0; } else { POP.list.unshift({ label, amount, age: 0, kind }); POP.list.length = Math.min(4, POP.list.length); } } POP.dirty = true; });
   on('medal', ({ name }) => MED.q.push({ g: 'chev', name })); on('rank', ({ n }) => MED.q.push({ g: 'check', name: `Rank ${n}`, rank: true }));
   on('player:hurt', ({ amount, from }) => { if (!from) return; let a = arcs.find(q => q.t > .5 && Math.hypot(q.x - from.x, q.z - from.z) < 3) ?? arcs.reduce((m, q) => q.t < m.t ? q : m); a.x = from.x; a.z = from.z; a.t = 1.4; a.k = clamp(.8 + amount / 60, .8, 1.35); });
-  on('player:die', () => { downT = C.PLAYER.respawn; POP.t = 0; }); on('player:spawn', () => { downT = 0; ghost = 1; });
+  on('player:wind', () => callout('Second opinion')); on('player:die', () => { downT = C.PLAYER.respawn * N(G.mods.respawn, 1); POP.t = 0; }); on('player:spawn', () => { downT = 0; ghost = 1; });
   on('core:hurt', () => { alarm = 2.6; }); on('build:deny', () => { denyT = .4; t5 = 0; }); on('build:toggle', () => { t5 = 0; }); on('view', () => { t5 = t10 = 0; peek = null; setTimeout(resize, 30); });
   on('enemy:grenade', ({ pos, time }) => { if (!pos) return; const n = nades.reduce((m, q) => q.t < m.t ? q : m); n.pos = pos; n.t = N(time, 2.6); });
   on('camp:clear', ({ level, loot }) => { say('Camp cleared', 'The next assault will be weaker', 'good', 4); const got = O(loot) ?? gained(); if (Object.keys(got).length) U.toast('Taken from the camp', 'good', 'camp', Object.entries(got).map(([k, n]) => `<span class="loot">${item(G, k)}${num(n)}</span>`).join('')); });
@@ -135,9 +135,13 @@ export function createHud(G, U, survey, paint) {
   const cap = s => s ? s[0].toUpperCase() + s.slice(1) : '';
   const gateNames = a => (Array.isArray(a) ? a : []).map(g => typeof g === 'number' ? survey.gates()[g]?.name : S(g?.name, S(g))).filter(Boolean);
   const say = (title, sub, kind, sec = 3.4) => { text(banT, title); text(banS, sub ?? ''); show(banS, sub); attr(banner, 'data-kind', kind); BAN.t = BAN.len = sec; };
-  on('wave:warn', ({ wave, name }) => { const g = names(O(G.waves.next)?.gates); say(`Assault ${wave} in 20 seconds`, g ? `${S(name) ? `${name} from` : 'From'} ${g}` : S(name), 'warn'); });
-  on('wave:start', ({ wave, boss }) => { peak = 1; say(boss ? `Assault ${wave}: Dredge` : `Assault ${wave}`, boss ? 'Its vents glow before it fires. Shoot them.' : cap(names(O(G.waves.next)?.wave === wave ? G.waves.next.gates : null)), 'hot'); });
-  on('wave:clear', ({ wave, bonus }) => { const n = G.story?.regime?.n; queueMicrotask(() => { const r = G.story?.regime; say(`Assault ${wave} held`, r?.n > n ? 'Government overthrown' : r?.name ? `${r.short}: ${Math.ceil(r.stability)}% in control` : N(bonus) ? `+${num(bonus)} points` : '', 'good'); }); }); // a tick later: the story has counted this assault by then
+  on('wave:warn', ({ wave, name, set }) => { const g = names(O(G.waves.next)?.gates); say(set ? `${name} in 20 seconds` : `Assault ${wave} in 20 seconds`, set ? cap(`from ${g}`) : g ? `${S(name) ? `${name} from` : 'From'} ${g}` : S(name), 'warn'); });
+  on('rebuild', ({ n, left, lacks }) => { if (n) U.toast(`${plural(n, 'building')} back up${left ? `, ${left} to go` : ''}`, 'good', 'rebuild'); if (lacks) U.toast(`Not enough ${C.ITEMS[lacks].name.toLowerCase()} for the rest`, 'warn', 'rebuildlack'); });
+  on('ent:hurt', ({ ent }) => { if (ent?.type === 'transmitter') mastHurt = 2.4; });
+  on('finale:stage', ({ stage }) => say(stage >= 3 ? 'The transmitter is up' : `Transmitter: ${C.FINALE.stages[stage].name.toLowerCase()} next`, stage >= 3 ? 'Give it 400 kW and go on the air' : '', 'good', 4)); on('finale:off', ({ why }) => { if (why === 'lost') say('The transmitter is down', 'Hold on, then build it again', 'hot', 5); }); on('win', ({ stats }) => say(`${stats.regime.short} has resigned`, 'They are putting their guns down', 'good', 7));
+  on('set:clear', ({ name, intel }) => queueMicrotask(() => say(`${name} is beaten`, `+${intel} intel`, 'good', 5)));
+  on('wave:start', ({ wave, boss, last, set, name, sub }) => { peak = 1; if (set) return say(name, sub, 'hot', 5); if (last) return say('On the air', 'Everyone he has left is coming. Protect the transmitter', 'hot', 5); say(boss ? `Assault ${wave}: Dredge` : `Assault ${wave}`, boss ? 'Its vents glow before it fires. Shoot them.' : cap(names(O(G.waves.next)?.wave === wave ? G.waves.next.gates : null)), 'hot'); });
+  on('wave:clear', ({ wave, bonus }) => { const n = G.story?.regime?.n; queueMicrotask(() => { const r = G.story?.regime; say(`Assault ${wave} held`, r?.n > n ? 'Government overthrown' : r?.name ? r.stability <= C.FINALE.floor ? `${r.short} is down to ${C.FINALE.floor}%, the lowest he goes without the transmitter` : `${r.short}: ${Math.ceil(r.stability)}% in control` : N(bonus) ? `+${num(bonus)} points` : '', 'good'); }); }); // a tick later: the story has counted this assault by then
   on('core:die', () => say('The core is gone', '', 'hot', 5));
   on('supply', ({ kind, n }) => { gains[kind] = (gains[kind] ?? 0) + n; gainT = 1.8; gain(); }); on('pickup', ({ item, n }) => { if (G.state.mode !== 'play') return; gains[item] = (gains[item] ?? 0) + n; gainT = 1.8; gain(); });
   const gain = () => html(aGain, Object.entries(gains).map(([k, n]) => `<span>+${num(n)} ${item(G, k)}</span>`).join(''));
@@ -198,7 +202,7 @@ for (const q of camps) near(put(q.x, q.z, 'camp', 'camp'), `Camp, ${metres(Math.
     // health ghost trail
     const f = clamp(N(p.hp, 100) / N(p.maxHp, 100), 0, 1); ghost = f > ghost ? f : Math.max(f, ghost - real * .55); tr(hpF, `scaleX(${f.toFixed(3)})`); tr(hpG, `scaleX(${ghost.toFixed(3)})`);
     // ammo: the numbers a player reads mid-fight
-    if (d) { const mag = N(wp.mag?.[wp.cur], d.mag), r = wp.reloading, rl = typeof r === 'number'; text(aMag, String(Math.floor(mag))); tr(aBar, `scaleX(${clamp(rl ? r : mag / d.mag, 0, 1).toFixed(3)})`); cls(ammo, 'rl', rl); }
+    if (d) { const full = wp.magOf?.(wp.cur) ?? d.mag, mag = N(wp.mag?.[wp.cur], full), r = wp.reloading, rl = typeof r === 'number'; text(aMag, String(Math.floor(mag))); tr(aBar, `scaleX(${clamp(rl ? r : mag / full, 0, 1).toFixed(3)})`); cls(ammo, 'rl', rl); }
   }
   const v2 = new THREE.Vector3(), home3 = new THREE.Vector3(); let coming = [], camps = [];
 
@@ -210,7 +214,7 @@ for (const q of camps) near(put(q.x, q.z, 'camp', 'camp'), `Camp, ${metres(Math.
     const hp = Math.ceil(N(p.hp, 100)); text(hpN, String(Math.max(0, hp))); cls(health, 'low', hp / N(p.maxHp, 100) < .35);
     // ammo
     if (d) {
-      const cost = d.cost ?? 1, mag = N(wp.mag?.[wp.cur], d.mag), left = d.ammo ? Math.floor(N(wp.reserve?.[d.ammo]) / cost) : Infinity, low = mag <= Math.ceil(d.mag * .25) && d.mag > 1, rl = typeof wp.reloading === 'number';
+      const cost = d.cost ?? 1, full = wp.magOf?.(wp.cur) ?? d.mag, mag = N(wp.mag?.[wp.cur], full), left = d.ammo ? Math.floor(N(wp.reserve?.[d.ammo]) / cost) : Infinity, low = mag <= Math.ceil(full * .25) && full > 1, rl = typeof wp.reloading === 'number';
       text(aRes, left === Infinity ? '∞' : num(left)); text(aName, d.name); html(aGun, gun(wp.cur)); cls(ammo, 'low', low || mag <= 0);
       const near = G.supply.near === true;
       text(aNote, rl ? 'Reloading' : mag <= 0 && left <= 0 ? 'No ammo. Refill at the core or a locker' : mag <= 0 ? 'Empty. Press R' : low && left > 0 ? 'Low. Press R' : near && left <= 0 ? `No ${C.ITEMS[d.ammo]?.name.toLowerCase()} in stock` : left <= 0 ? 'Last magazine' : ''); cls(aNote, 'on', aNote._t);
@@ -222,15 +226,17 @@ for (const q of camps) near(put(q.x, q.z, 'camp', 'camp'), `Camp, ${metres(Math.
     for (const s of sk) { const rdy = !!G.streaks.ready?.[s.id], act = s.id === 'gunship' && gs, k = act ? gs.t / 25 : rdy ? 1 : (score % s.d.need) / s.d.need; cls(s.n, 'ready', rdy); cls(s.n, 'act', act); tr(s.fill, `scaleY(${k.toFixed(2)})`); text(s.pc, act ? Math.ceil(gs.t) + ' s' : rdy ? 'Ready' : `${Math.floor(k * 100)}%`); }
     // wave sign
     const rem_ = N(G.waves.remaining); if (assault) { peak = Math.max(peak, rem_); peakT = 1; } else peakT = Math.max(peakT, st.timer);
-    cls(wave, 'hot', assault); text(wNum, String(assault ? st.wave : N(nx?.wave, st.wave + 1)));
-    text(wTitle, assault ? 'Hostiles left' : `Assault ${N(nx?.wave, st.wave + 1)} in`); text(wBig, assault ? num(rem_) : clock(st.timer)); cls(wBig, 'soon', !assault && st.timer <= 20);
+    cls(wave, 'hot', assault); if (G.finale?.on !== true) { wNum._h = null; if (wNum.firstElementChild) wNum._t = null; text(wNum, String(assault ? st.wave : N(nx?.wave, st.wave + 1))); }
+    const airs = G.finale?.on === true, leftS = airs ? N(G.finale.left) : 0; cls(wave, 'air', airs); if (airs) html(wNum, glyph('operation'));
+    cls(wave, 'plot', !airs && !!nx?.set); text(wTitle, airs ? 'On the air, hold for' : assault ? 'Hostiles left' : nx?.set ? `${nx.name} in` : `Assault ${N(nx?.wave, st.wave + 1)} in`); text(wBig, airs ? clock(leftS) : assault ? num(rem_) : clock(st.timer)); cls(wBig, 'soon', !assault && st.timer <= 20);
     tr(wBar, `scaleX(${clamp(assault ? rem_ / peak : st.timer / peakT, 0, 1).toFixed(3)})`);
     const comp = assault ? null : O(nx?.comp); show(wComp, comp && Object.keys(comp).length); if (comp) html(wComp, Object.entries(comp).filter(([, n]) => n > 0).map(([t, n]) => `<span title="${C.ENEMIES[t]?.name ?? t}"${C.ENEMIES[t]?.boss ? ' class="bs"' : ''}>${glyph(foe(t))}<b>${n}</b></span>`).join(''));
-    const gl = assault ? '' : names(nx?.gates); show(wGates, gl); if (gl) text(wGates, `${S(nx.name) ? `${nx.name} from` : 'From'} ${gl}`);
-    const can = !assault && play && st.timer > 4; show(wEarly, can); if (can) text(wEarlyT, `Start now for +${num(Math.round(st.timer * C.WAVES.earlyBonus / 10) * 10)}`);
+    const gl = assault ? '' : names(nx?.gates); show(wGates, gl); if (gl) text(wGates, `${S(nx.name) && !nx.set ? `${nx.name} from` : 'From'} ${gl}`);
+    const can = !assault && play && st.timer > 4; show(wEarly, can); const down_ = N(G.rebuild?.n); show(wFix, play && down_ > 0); if (down_) text(wFixT, `Rebuild ${plural(down_, 'lost building')}`); if (can) text(wEarlyT, `Start now for +${num(Math.round(st.timer * C.WAVES.earlyBonus / 10) * 10)}`);
     // core
     const ce = O(G.factory.core); if (ce) { const f = clamp(ce.hp / ce.maxHp, 0, 1); tr(coreHp, `scaleX(${f.toFixed(3)})`); text(coreT, num(ce.hp)); cls(core, 'alarm', alarm > 0); cls(core, 'low', f < .35); text(coreLab, alarm > 0 ? 'Core under attack' : f < .35 ? 'Core critical' : 'Core'); }
-    const rg = G.story?.regime; show(regime, !!rg?.name); if (rg?.name) { text(regLab, rg.short); text(regT, `${Math.ceil(N(rg.stability))}%`); tr(regBar, `scaleX(${clamp(N(rg.stability) / 100, 0, 1).toFixed(3)})`); }
+    const rg = st.result?.regime ? { name: 1, short: st.result.regime.short, stability: 0 } : G.story?.regime; show(regime, !!rg?.name); if (rg?.name) { text(regLab, rg.short); text(regT, st.result ? 'Resigned' : `${Math.ceil(N(rg.stability))}%`); tr(regBar, `scaleX(${clamp(N(rg.stability) / 100, 0, 1).toFixed(3)})`); }
+    const me = O(G.finale?.ent); show(mast, me); if (me) { const up = G.finale.stage >= 3, f = up ? clamp(me.hp / me.maxHp, 0, 1) : (G.finale.stage + G.finale.done) / 3; mastHurt -= G.time.real || 0; text(mastLab, up ? 'Transmitter' : `Transmitter, ${C.FINALE.stages[G.finale.stage].name.toLowerCase()}`); text(mastT, up ? num(me.hp) : `${Math.floor(f * 100)}%`); tr(mastBar, `scaleX(${f.toFixed(3)})`); cls(mast, 'alarm', mastHurt > 0 && up); cls(mast, 'low', up && f < .35); }
     // objective
     const o = O(G.objectives.current); show(obj, o && S(o.text)); if (o) { text(oText, S(o.text)); text(oHint, S(o.hint)); const goal = N(o.goal), has = goal > 1; show(oNum, has); show(oBarBox, has); if (has) { text(oNum, `${Math.min(goal, Math.floor(N(o.progress)))} / ${goal}`); tr(oBar, `scaleX(${clamp(N(o.progress) / goal, 0, 1).toFixed(3)})`); } }
     // interaction prompt: plain text, or { key, text, progress }
@@ -264,7 +270,7 @@ for (const q of camps) near(put(q.x, q.z, 'camp', 'camp'), `Camp, ${metres(Math.
     }
     show(card, d); if (d) {
       const open = !d.tech || G.unlocked.has(id); text(bName, d.name); text(bDesc, open ? d.desc : `Research ${C.TECH[d.tech].name.toLowerCase()} first. ${d.desc}`);
-      text(bFacts, [`${d.size[0]} × ${d.size[1]}`, d.power > 0 ? `uses ${d.power} kW` : d.power < 0 ? `makes ${-d.power} kW` : ''].filter(Boolean).join(', ')); show(bRot, id === sel && !['wall', 'chest', 'pole', 'locker', 'lamp', 'tesla'].includes(id)); G.camera.getWorldDirection(v); tr(bRot, `rotate(${(N(bd.rot) * 90 - Math.atan2(v.x, -v.z) / DEG).toFixed(0)}deg)`); // as seen on screen
+      text(bFacts, [`${d.size[0]} × ${d.size[1]}`, d.power > 0 ? `uses ${d.power} kW` : d.power < 0 ? `makes ${-d.power} kW` : ''].filter(Boolean).join(', ')); show(bRot, id === sel && !['wall', 'bastion', 'sandbag', 'razor', 'step', 'mine', 'chest', 'pole', 'locker', 'lamp', 'tesla'].includes(id)); G.camera.getWorldDirection(v); tr(bRot, `rotate(${(N(bd.rot) * 90 - Math.atan2(v.x, -v.z) / DEG).toFixed(0)}deg)`); // as seen on screen
       html(bCost, Object.entries(d.cost ?? {}).map(([k, n]) => { const have = N(F.stock?.[k]), ok = have >= n; return `<span class="${ok ? '' : 'no'}">${item(G, k)}<b>${n}</b><em>${ok ? `of ${num(have)}` : `need ${num(n - have)} more`}</em></span>`; }).join(''));
     }
     attr(root, 'data-sel', sel ? '1' : null); const gh = O(bd.ghost), why = sel && gh ? S(gh.reason) : ''; show(bWhy, why); if (why) { html(bWhy, glyph('cross')); bWhy.append(why); bWhy._h = null; } cls(bWhy, 'deny', denyT > 0 && !still.matches);

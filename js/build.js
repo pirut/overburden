@@ -135,6 +135,7 @@ export function createBuild(G) {
       case 'core': return ['Fabricate', () => G.ui.open('fabricate')];
       case 'assembler': return [e.recipe ? `Change recipe: ${name(Object.keys(G.cfg.RECIPES[e.recipe].out)[0])}` : 'Pick a recipe', () => G.ui.open('recipe', e)];
       case 'lab': return ['Research', () => G.ui.open('research')];
+      case 'transmitter': return G.finale.stage < 3 || G.finale.on ? [G.finale.why(), null] : ['Go on the air', () => G.ui.open('air')];
       case 'turret': case 'mortar': case 'generator': {
         const id = e.def.ammo ?? 'coal', per = G.cfg.AMMO_PER_BOX[id] ?? 1, have = e.def.ammo ? Math.ceil(e.ammo / per) : e.inv.coal ?? 0, cap = e.def.ammoCap ?? 8;
         if (!F.accepts(e, id)) return [`Full: ${have}/${cap} ${name(id)}`, null]; if (!(F.stock[id] >= 1)) return [`No ${name(id)} in stock`, null];

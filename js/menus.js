@@ -1,6 +1,7 @@
 // Title screen, pause, settings, controls, co-op and the end-of-run sheet.
 // Title and pause share one layout: a rail of choices on the left, and a sheet that opens beside it.
-import { BRIEF } from './story.js';
+import { createPlan } from './ui-panels.js';
+import { BRIEF, LETTER } from './story.js';
 import { el, svg, glyph, key, text, show, cls, attr, num, clock, plural, copy, N, S, O } from './ui-kit.js';
 
 const MARK = c => svg(`<svg class="wordmark ${c}" viewBox="0 0 621 100" role="img" aria-label="Overburden"><use href="#wordmark"/></svg>`);
@@ -33,9 +34,12 @@ export function createMenus(G, U) {
   // Blank means random. We still pick the words here, so there is always a seed you can read out to a friend.
   const seedField = go => { const f = el('input', 'field seed'), r = button('Reroll', () => { f.value = roll(); f.focus(); }, 'btn'); Object.assign(f, { type: 'text', maxLength: 24, placeholder: 'Random', autocomplete: 'off', spellcheck: false }); f.setAttribute('aria-label', 'World seed'); f.addEventListener('go', () => go()); return { f, box: el('div', 'line', f, r), take: () => U.typeSeed(f.value.trim() || roll()) }; };
   const seedText = 'The same seed always makes the same world: land, roads, ore and enemy camps. Leave it blank for a random one.';
-  const begin = () => { if (G.deploying) return; alone(); G.deploy(null, null, seedA.take()); }, seedA = seedField(() => U.open('brief')), warnS = el('p', 'note2');
-  const setup = { rail: true, el: sheet('setup', 'New game', el('div', 'co', el('div', 'f wide', el('span', '', 'World seed'), seedA.box, el('p', '', seedText)), warnS, button('Next', () => U.open('brief'), 'btn main'))),
-    open() { const i = G.save.info?.(); text(warnS, i ? `Starting replaces your saved run at assault ${N(i.wave) + 1}.` : ''); show(warnS, i); setTimeout(() => seedA.f.focus({ preventScroll: true })); } };
+  // How hard they try. The choice sticks for the next run too.
+  const diffPick = c => { const hint = el('p'), items = Object.entries(C.DIFFS).map(([id, d]) => { const b = button(d.name, () => { G.settings.diff = id; save(); draw_(); }, 'btn pick'); b.setAttribute('role', 'radio'); return [id, b]; }), row = el('div', 'picks', ...items.map(q => q[1])); row.setAttribute('role', 'radiogroup'); row.setAttribute('aria-label', 'Difficulty');
+    const draw_ = () => { const at = G.settings.diff in C.DIFFS ? G.settings.diff : 'regular'; for (const [id, b] of items) { cls(b, 'on', id === at); b.setAttribute('aria-checked', id === at); } text(hint, C.DIFFS[at].desc); }; draw_(); return { el: el('div', 'f wide', el('span', '', 'Difficulty'), row, hint), draw: draw_ }; };
+  const begin = () => { if (G.deploying) return; alone(); G.deploy(null, null, seedA.take()); }, seedA = seedField(() => U.open('brief')), warnS = el('p', 'note2'), diffA = diffPick();
+  const setup = { rail: true, el: sheet('setup', 'New game', el('div', 'co', diffA.el, el('div', 'f wide', el('span', '', 'World seed'), seedA.box, el('p', '', seedText)), warnS, button('Next', () => U.open('brief'), 'btn main'))),
+    open() { diffA.draw(); const i = G.save.info?.(); text(warnS, i ? `Starting replaces your saved run at assault ${N(i.wave) + 1}.` : ''); show(warnS, i); setTimeout(() => seedA.f.focus({ preventScroll: true })); } };
   // The reason for all this. Enter goes straight through it.
   const goB = button('Deploy', begin, 'btn main'); goB.dataset.focus = '';
   const brief = { rail: true, el: sheet('brief', BRIEF.title, el('p', 'lead', BRIEF.lead), ...BRIEF.body.map(t => el('p', '', t)), el('p', 'note2', BRIEF.small), goB), open() { setTimeout(() => goB.focus({ preventScroll: true })); } };
@@ -49,8 +53,8 @@ export function createMenus(G, U) {
   const pWorld = el('span');
   const skip = button('Skip the tutorial', () => { G.objectives.skipAll?.(); show(skip, false); U.toast('Tutorial skipped', 'info'); }, 'item');
   const pauseEl = el('div', 'menu pause', el('div', 'col', MARK('small'), el('h2', '', 'Paused'), pState, el('div', 'worldrow', pWorld, copySeed('btn small')), el('nav', 'rail', resume, skip, button('Settings', () => U.open('settings'), 'item'), button('Controls', () => U.open('controls'), 'item'), restart, quit, leave)));
-  const pTitle = pauseEl.querySelector('h2');
-  const pause = { el: pauseEl, open() { const co = S(G.net.role, 'solo') !== 'solo', st = G.state; text(pTitle, co ? 'Match menu' : 'Paused'); const wl = worldLine(); text(pWorld, wl[0].toUpperCase() + wl.slice(1)); show(restart, !co); show(quit, !co); show(leave, co); show(skip, G.objectives.tutorial === true && G.auth && typeof G.objectives.skipAll === 'function'); text(resume.firstChild, co ? 'Back to the match' : 'Resume'); text(pState, `${st.phase === 'assault' ? `Assault ${st.wave}` : `Building for assault ${st.wave + 1}`}, ${num(st.score)} points, ${clock(st.time)} on site${co ? '. The match keeps running.' : ''}`); } };
+  const pTitle = pauseEl.querySelector('h2'), pPlan = createPlan(G, 'tall'); pauseEl.append(el('aside', 'planbox', el('h3', '', 'How you win'), pPlan.el));
+  const pause = { el: pauseEl, open() { pPlan.update(); const co = S(G.net.role, 'solo') !== 'solo', st = G.state; text(pTitle, co ? 'Match menu' : 'Paused'); const wl = worldLine(); text(pWorld, wl[0].toUpperCase() + wl.slice(1)); show(restart, !co); show(quit, !co); show(leave, co); show(skip, G.objectives.tutorial === true && G.auth && typeof G.objectives.skipAll === 'function'); text(resume.firstChild, co ? 'Back to the match' : 'Resume'); text(pState, `${st.phase === 'assault' ? `Assault ${st.wave}` : `Building for assault ${st.wave + 1}`}, ${num(st.score)} points, ${clock(st.time)} on site${co ? '. The match keeps running.' : ''}`); } };
 
   // ================================================================ settings
   const save = () => G.saveSettings();
@@ -73,7 +77,7 @@ export function createMenus(G, U) {
   const controls = { rail: true, el: sheet('controls', 'Controls', phone ? touchHelp : null, el('div', 'cols three',
     group('Move', [[['KeyW', 'KeyA', 'KeyS', 'KeyD'], 'Move'], [['ShiftLeft'], 'Sprint. Tap twice for a tactical sprint'], [['Space'], 'Jump, or vault a wall'], [['KeyC'], 'Crouch. Slide while sprinting, press again to cancel']]),
     group('Fight', [[['LMB'], 'Fire'], [['RMB'], 'Aim'], [['KeyR'], 'Reload'], [['Digit1', 'to', 'Digit6'], 'Pick a weapon, or turn the wheel'], [['KeyQ'], 'Last weapon'], [['KeyG'], 'Grenade'], [['KeyF'], 'Melee'], [['KeyZ', 'KeyX', 'KeyV'], 'Killstreaks']]),
-    group('Build', [[['KeyB'], 'Build mode'], [['Digit1', 'to', 'Digit0'], 'Pick a building'], [['LMB'], 'Place. Drag for lines'], [['RMB'], 'Put away. Hold to remove'], [['KeyR'], 'Turn'], [['KeyQ'], 'Copy what you aim at'], [['KeyE'], 'Use, pick a recipe. Hold to repair']]),
+    group('Build', [[['KeyB'], 'Build mode'], [['Digit1', 'to', 'Digit0'], 'Pick a building'], [['LMB'], 'Place. Drag for lines'], [['RMB'], 'Put away. Hold to remove'], [['KeyR'], 'Turn'], [['KeyQ'], 'Copy what you aim at'], [['KeyE'], 'Use, pick a recipe. Hold to repair'], [['KeyH'], 'Rebuild everything you lost']]),
     group('Run the site', [[['Tab'], 'Overhead view'], [['KeyM'], 'Map and waypoint'], [['KeyT'], 'Research'], [['KeyI'], 'Stock and hand crafting'], [['KeyN'], 'Start the next assault early'], [['MMB'], 'Ping a spot in co-op'], [['Escape'], 'Pause, or close a panel']]))) };
 
   // ================================================================ co-op
@@ -85,7 +89,7 @@ export function createMenus(G, U) {
   let fault = ''; code.addEventListener('input', () => { code.value = code.value.toUpperCase().replace(/[^A-Z]/g, ''); cls(joinB, 'main', code.value.length === 5); }); code.addEventListener('go', join); name.addEventListener('go', () => (code.value ? join() : host())); name.addEventListener('change', callsign);
   const hostB = button('Host a match', host, 'btn main'), joinB = button('Join', join, 'btn');
   const status = () => S(net.status, 'off'), peers = () => Array.isArray(net.peers) ? net.peers : [];
-  const startMatch = () => { if (!G.deploying) net.start(null, seedB.take()); }, seedB = seedField(startMatch);
+  const startMatch = () => { if (!G.deploying) net.start(null, seedB.take()); }, seedB = seedField(startMatch), diffB = diffPick();
   const views = {
     none: () => { const site = S(net.siteUrl), link = el('a', 'btn main', el('span', 'l', 'Open the full site')); link.dataset.focus = ''; if (site) Object.assign(link, { href: site, target: '_blank', rel: 'noopener' }); return [el('p', 'big', 'Co-op runs on the full site.'), el('p', '', 'This page is a preview and is not allowed to connect to other players. Everything else works here, including your saved run.'), site ? link : null]; },
     off: () => [fault ? el('p', 'fault', svg(glyph('warn')), el('span', '', fault)) : null, el('label', 'f', el('span', '', 'Callsign'), name),
@@ -97,7 +101,7 @@ export function createMenus(G, U) {
       const link = S(typeof net.inviteUrl === 'function' ? net.inviteUrl() : ''), url = Object.assign(el('input', 'field url'), { type: 'text', readOnly: true, value: link }); url.setAttribute('aria-label', 'Invite link');
       const cp = button(copied > 0 ? 'Link copied' : 'Copy invite link', async () => { if (await copy(link)) { copied = 2.5; draw(); } else { url.hidden = false; url.focus(); url.select(); U.toast('Press Ctrl+C to copy the link', 'info'); } }, 'btn'); url.hidden = true;
       const wait = peers().filter(p => p.ready === false && !p.host).length, saved = G.save.info?.(), go = button('Start a new run', startMatch, 'btn main'), more = saved ? button(`Continue at assault ${N(saved.wave) + 1}`, () => net.start(G.save.read()), 'btn') : null; go.dataset.focus = '';
-      return [el('div', 'room', el('div', '', el('span', 'cap', 'Match code'), el('b', 'roomcode', S(net.code, '----'))), el('div', 'share', cp, url)), el('div', 'squadlist', ...rows), hosting ? el('div', 'f wide', el('span', '', 'World seed'), seedB.box) : null,
+      return [el('div', 'room', el('div', '', el('span', 'cap', 'Match code'), el('b', 'roomcode', S(net.code, '----'))), el('div', 'share', cp, url)), el('div', 'squadlist', ...rows), hosting ? diffB.el : null, hosting ? el('div', 'f wide', el('span', '', 'World seed'), seedB.box) : null,
         el('div', 'line end', hosting ? go : typeof net.setReady === 'function' ? button(me?.ready ? 'Not ready' : 'Ready', () => { net.setReady(!me?.ready); draw(); }, 'btn main') : null, hosting ? more : el('p', 'waitp', 'Waiting for the host to start.'), button('Leave', () => { net.leave(); draw(); }, 'btn quiet'), hosting && wait ? el('p', 'waitp', `${plural(wait, 'player')} not ready yet. You can start anyway.`) : null)];
     },
   };
@@ -114,16 +118,26 @@ export function createMenus(G, U) {
   if (S(set.name)) G.player.name = set.name;
 
   // ================================================================ end of a run
-  const oScore = el('b', 'big'), oBest = el('span', 'bestline'), oStats = el('dl', 'stats'), oTitle = el('h2'), oPress = el('p', 'press'), again = button('Try again', () => { U.closeAll(); G.net.role === 'host' ? G.net.start(null, G.seed) : G.deploy(null, null, G.seed); }, 'btn main'); again.dataset.focus = '';
+  const oScore = el('b', 'big'), oBest = el('span', 'bestline'), oStats = el('dl', 'stats'), oTitle = el('h2'), oPress = el('p', 'press'), again = button('Start over', () => { U.closeAll(); G.net.role === 'host' ? G.net.start(null, G.seed) : G.deploy(null, null, G.seed); }, 'btn'), diffC = diffPick(), retry = button('Go back', () => { const d = G.save.read(); if (!d) return; d.state.diff = G.settings.diff ?? d.state.diff; U.closeAll(); G.net.role === 'host' ? G.net.start(d) : G.deploy(d); }, 'btn main'); retry.dataset.focus = '';
   const other = button('New world', () => { const seed = U.typeSeed(roll()); U.closeAll(); G.net.role === 'host' ? G.net.start(null, seed) : G.deploy(null, null, seed); }, 'btn'), overSeed = copySeed('btn quiet');
   const toMenu = button('Main menu', () => { U.closeAll(); G.toMenu(); }, 'btn');
-  const over = { locked: true, el: el('section', 'over', el('div', 'plate2', oTitle, oPress, el('div', 'sc', oScore, oBest), oStats, el('div', 'line', again, other, toMenu, overSeed))),
+  const over = { locked: true, el: el('section', 'over', el('div', 'plate2', oTitle, oPress, el('div', 'sc', oScore, oBest), oStats, diffC.el, el('div', 'line', retry, again, other, toMenu, overSeed))),
     open() {
       const s = G.state, held = Math.max(0, s.phase === 'assault' ? s.wave - 1 : s.wave), mine = N(s.myKills), rank = N(s.rank, 1), next = C.RANKS[rank], co = S(G.net.role, 'solo') !== 'solo';
       text(oTitle, held === 0 ? 'The embassy has fallen' : `You held ${plural(held, 'assault')}`); text(oScore, num(s.score)); const nb = s.score > 0 && s.score >= N(s.best); text(oBest, nb ? 'New best score' : `Best ${num(N(s.best))}`); cls(oBest, 'new', nb); text(oPress, G.story?.press ? `Our press office: ${G.story.press()}` : '');
-      const st = [['Time on site', clock(s.time)], ['Hostiles you stopped', num(mine)], ['Stopped by turrets', num(Math.max(0, N(s.kills) - mine))], ['Headshots', num(N(s.weakKills))], ['Camps cleared', num(N(s.camps))], ...(G.story?.regime?.name ? [['Governments overthrown', num(G.story.regime.n - 1)]] : []), ['Research finished', `${G.research.done?.size ?? 0} of ${Object.keys(C.TECH).length}`], ['World', worldLine().replace(/^./, c => c.toUpperCase())], ['Rank', next ? num(rank) : `${rank}, the highest`], ...(next ? [[`Points to rank ${rank + 1}`, num(next - s.score)]] : [])];
-      oStats.replaceChildren(...st.map(([k, v]) => el('div', '', el('dt', '', k), el('dd', '', v)))); show(again, !co || G.net.role === 'host'); show(other, !co || G.net.role === 'host');
+      const st = [['Time on site', clock(s.time)], ['Hostiles you stopped', num(mine)], ['Stopped by turrets', num(Math.max(0, N(s.kills) - mine))], ['Headshots', num(N(s.weakKills))], ['Camps cleared', num(N(s.camps))], ...(G.story?.regime?.n > 1 ? [['Governments overthrown', num(G.story.regime.n - 1)]] : []), ['Research finished', `${G.research.done?.size ?? 0} of ${Object.keys(C.TECH).length}`], ['World', worldLine().replace(/^./, c => c.toUpperCase())], ['Rank', next ? `${num(rank)}, with ${num(next - s.score)} points to go` : `${rank}, the highest`]];
+      oStats.replaceChildren(...st.map(([k, v]) => el('div', '', el('dt', '', k), el('dd', '', v)))); const lead = !co || G.net.role === 'host', back_ = lead ? G.save.info?.() : null; show(retry, back_); show(diffC.el, back_); if (back_) { text(retry.firstChild, `Go back to before assault ${N(back_.wave) + 1}`); G.settings.diff = s.diff; diffC.draw(); } cls(again, 'main', !back_); show(again, lead); show(other, !co || G.net.role === 'host');
     } };
 
-  return { menu, panels: { setup, brief, pause, settings, controls, coop, over } };
+  // ================================================================ he has resigned
+  const vTitle = el('h2'), vPress = el('p', 'press'), vGrade = el('p', 'grade'), vScore = el('b', 'big'), vBest = el('span', 'bestline'), vStats = el('dl', 'stats'), stay = button('Stay on', () => { U.closeAll(); G.stayOn(); }, 'btn main'), vNext = el('p', 'note2'); stay.dataset.focus = '';
+  const fresh2 = button('New operation', () => { const seed = U.typeSeed(roll()); U.closeAll(); G.director.orbit(null); G.net.role === 'host' ? G.net.start(null, seed) : G.deploy(null, null, seed); }, 'btn'), vMenu = button('Main menu', () => { U.closeAll(); G.toMenu(); }, 'btn');
+  const grade = r => r.deaths === 0 ? 'Unsettlingly good' : r.time < 3000 && r.deaths <= 5 ? 'Exceeds expectations' : r.time < 5400 ? 'Meets expectations' : 'Got there in the end';
+  const victory = { locked: true, el: el('section', 'over victory', el('div', 'plate2', vTitle, vPress, el('div', 'sc', vScore, vBest), vGrade, vStats, el('div', 'line', stay, fresh2, vMenu), vNext)), open() {
+    const s = G.state, r = s.result ?? {}, g = r.regime ?? {}, next = G.story.regime; text(vTitle, `${g.short ?? 'He'} has resigned`); text(vPress, `The palace: ${LETTER[(N(g.n, 1) - 1) % LETTER.length]}`); text(vScore, num(s.score)); const nb = s.score >= N(s.best); text(vBest, nb ? 'New best score' : `Best ${num(N(s.best))}`); cls(vBest, 'new', nb); text(vGrade, `Performance review: ${grade(r)}`);
+    vStats.replaceChildren(...[['Time to overthrow', clock(r.time)], ['Assaults held', num(r.wave)], ['On the air', clock(r.aired)], ['Camps cleared', num(r.camps)], ['Hostiles stopped', num(r.kills)], ['Times shot dead', num(r.deaths)], ['Research finished', `${r.tech} of ${Object.keys(C.TECH).length}`], ['Governments overthrown', num(N(s.won, 1))], ['World', worldLine().replace(/^./, c => c.toUpperCase())]].map(([k, v]) => el('div', '', el('dt', '', k), el('dd', '', v))));
+    text(vNext, `Stay on and you keep everything, and ${next.name} takes over with a better army. This run is saved either way.`); show(fresh2, S(G.net.role, 'solo') !== 'client');
+  } };
+
+  return { menu, panels: { setup, brief, pause, settings, controls, coop, over, victory } };
 }

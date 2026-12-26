@@ -33,7 +33,7 @@ const PALY = 0xe8b93a;
 const flask = c => k => { // conical flask in a steel foot, liquid glows
   k.cyl(.085, .09, .024, { ...gun([0, F + .013, 0]), seg: 10, b: 0, keep: 1 }); const L = lit(CH.ALWAYS, c, 1.7)([0, F, 0]); k.lathe([[.075, .024], [.08, .035], [.034, .12], [0, .12]], { ...L, seg: k.lod ? 10 : 12 }); k.cyl(.026, .03, .05, { c: 0xdfeaf0, r: .1, m: .2, w: 0, seg: 8, b: 0, keep: 1, at: [0, F + .143, 0] }); k.cyl(.031, .031, .024, { ...bone([0, F + .178, 0]), seg: 8, b: 0, keep: 1 });
 };
-SHAPES.sci_red = flask(0xff3a20); SHAPES.sci_blue = flask(0x2f8dff);
+SHAPES.intel = k => { for (let i = 0; i < 2; i++) k.box(.21, .022, .16, { c: i ? 0xc9a86a : 0xa88a50, m: 0, r: .8, w: .2, b: .006, at: [i * .012 - .006, F + .016 + i * .026, i * -.01], rot: [0, i * .12, 0] }); k.box(.05, .006, .05, { c: 0xb3261a, r: .5, m: 0, w: 0, flat: 1, keep: 1, at: [.045, F + .055, .02] }); }; SHAPES.sci_red = flask(0xff3a20); SHAPES.sci_blue = flask(0x2f8dff);
 
 export function buildItem(id, lod = 0) {
   const k = new BKit(lod), f = SHAPES[id]; if (f) f(k); else k.box(.2, .14, .2, { c: ITEMS[id]?.color ?? 0x888888, at: [0, 0, 0] }); return k.geometry();

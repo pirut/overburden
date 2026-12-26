@@ -51,7 +51,7 @@ const HEFT = { sidekick: 1.18, kestrel: 1, brute: .9, longbow: .84, hailstorm: .
 const MACHINES = [['belt', 'belt_loop', 3, .3], ['drill', 'drill_loop', 6, .62], ['furnace', 'furnace_loop', 5, .55], ['assembler', 'assembler_loop', 6, .6], ['generator', 'generator_loop', 6, .7], ['inserter', 'arm_loop', 3, .4], ['lab', 'lab_loop', 5, .6], ['tesla', 'tesla_loop', 5, .6], ['core', 'core_loop', 9, 1]]; // type, loop, reference metres, level of one unit beside you
 const STRIDE = { runner: 1.5, rifleman: 1.35, sapper: 1.3, marksman: 1.35, grenadier: 1.25, heavy: 1.15, dredge: 3.4 };
 const FIRE = { runner: ['foe_smg', 1], rifleman: ['foe_rifle', 1], sapper: ['foe_smg', .86], marksman: ['foe_marksman', 1], grenadier: ['foe_mortar', 1], heavy: ['foe_lmg', 1], dredge: ['dredge_fire', 1] };
-const BLAST = { rocket: ['exp_rocket', 6], grenade: ['exp_grenade', 6.5], shell: ['exp_shell', 4], enemy: ['exp_enemy', 3], boss: ['exp_orbital', 9], orbital: ['exp_orbital', 7], building: ['exp_building', 4], charge: ['exp_shell', 3.5], breach: ['exp_shell', 3.5] };
+const BLAST = { rocket: ['exp_rocket', 6], grenade: ['exp_grenade', 6.5], shell: ['exp_shell', 4], enemy: ['exp_enemy', 3], boss: ['exp_orbital', 9], orbital: ['exp_orbital', 7], building: ['exp_building', 4], charge: ['exp_shell', 3.5], breach: ['exp_shell', 3.5], mine: ['exp_grenade', 5] };
 const PENTA = [1, 1.1892, 1.3348, 1.4983, 1.7818, 2, 2.3784]; // D F G A C D F over the sample's D
 
 export function createAudio(G, { ctx: given = null, test = /[?&]test\b/.test(globalThis.location?.search ?? '') } = {}) {

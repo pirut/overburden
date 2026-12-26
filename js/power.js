@@ -36,7 +36,7 @@ export function createPower(S) {
     let cap = 0, dem = 0, got = 0;
     for (let i = 0; i < P.nets.length; i++) {
       const n = P.nets[i], base = n.poles[0].type === 'core' ? CORE : 0; let gen = 0;
-      for (let j = 0; j < n.gens.length; j++) { const g = n.gens[j]; g.sat = 1; if (g.fuel > 0 || g.inv.coal > 0) gen -= g.def.power; }
+      for (let j = 0; j < n.gens.length; j++) { const g = n.gens[j]; g.sat = 1; if (g.fuel > 0 || g.inv.coal > 0) gen -= g.def.power * (G.mods.genPower ?? 1); }
       n.dem += (raw(n) - n.dem) * SMOOTH; n.cap = n.supply = base + gen; n.demand = n.dem; n.sat = n.dem > .01 ? Math.min(1, n.cap / n.dem) : n.cap > 0 ? 1 : 0;
       const sat = n.sat, on = sat > .1; for (let j = 0; j < n.users.length; j++) { const e = n.users[j]; e.sat = sat; if (e.type === 'lamp' || e.type === 'tesla') e.active = on; }
       // The core's own output is free, so coal burns only for what it can't cover.

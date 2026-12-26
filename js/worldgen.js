@@ -39,7 +39,7 @@ const CYCLE = [0, 5, 2, 4, 3, 1]; // frost, slate, forest, steppe, dunes, canyon
 // Rock dressing per terraced biome: r size, loose position scatter, turn yaw scatter, lean, gap missing fronts, slab squash
 export const TIERS = {
   0: [{ r: .66, loose: .14, turn: .5, lean: .035, gap: .3 }, { r: 1.3, loose: .4, turn: 3, lean: .10, gap: .3 }, { r: 1.0, loose: .16, turn: .5, lean: .035, gap: .35 }, { r: 1.95, loose: .5, turn: 3, lean: .10, gap: .3 }],
-  1: [{ r: 2.0, loose: .5, turn: 3, lean: .05, gap: .5 }, { r: 2.5, loose: .55, turn: 3, lean: .05, gap: .45 }, { r: 2.4, loose: .5, turn: 3, lean: .06, gap: .4 }, null],
+  1: [{ r: 1.35, loose: .6, turn: 3, lean: .05, gap: .45 }, { r: 1.75, loose: .6, turn: 3, lean: .05, gap: .45 }, { r: 1.9, loose: .6, turn: 3, lean: .06, gap: .4 }, null],
   5: [{ r: 1.25, loose: .45, turn: .4, lean: .09, gap: .5, slab: 1 }, { r: 1.5, loose: .5, turn: .4, lean: .10, gap: .4, slab: 1 }, { r: 1.7, loose: .5, turn: .4, lean: .10, gap: .4, slab: 1 }, null],
   6: [{ r: 1.05, loose: .7, turn: 3, lean: .5, gap: .35 }, null, null, null],
 };
@@ -50,12 +50,12 @@ export function makeWorld(seed, salt = 0) {
   const n = 3 + (rnd() * 3 | 0), ring = [0, 1, 2, 3, 4, 5, 6, 7]; // which of the eight neighbours get a gate into home
   const gates = n === 5 ? (() => { const a = rnd() * 2 | 0, g = [a, a + 2, a + 4, a + 6]; g.push((g[rnd() * 4 | 0] + 1) % 8); return g; })() : n === 4 ? (() => { const a = rnd() * 2 | 0; return [a, a + 2, a + 4, a + 6]; })() : (() => { const a = rnd() * 8 | 0; return [a, a + 3, a + 5].map(v => v % 8); })();
   W.gateDirs = gates.sort((a, b) => a - b); W.ringLink = ring.map(k => { if (gates.includes(k)) return -1; for (let d = 1; d < 8; d++) { const a = gates.includes((k + d) % 8), b = gates.includes((k + 8 - d) % 8); if (a || b) return a && (!b || mix(s, k) & 1) ? (k + 1) % 8 : (k + 7) % 8; } return 0; });
-  W.vistas = []; for (const k of [0, 2, 4, 6, 1, 3, 5, 7].sort((a, b) => mix(s, a + 50) - mix(s, b + 50))) { if (W.vistas.length >= 3) break; const [i, j] = RING[k], r = region(W, i, j), a = datan2(r.z, r.x); if (r.kind === 'lake' || W.vistas.some(v => abs(wrapA(v.a - a)) < .7)) continue; r.tall ??= TALL[(W.vistas.length + (s >>> 5)) % 4]; W.vistas.push({ a, x: r.x, z: r.z, r }); }
+  W.vistas = []; for (const k of [0, 2, 4, 6, 1, 3, 5, 7].sort((a, b) => mix(s, a + 50) - mix(s, b + 50))) { if (W.vistas.length >= 3) break; const [i, j] = RING[k], r = region(W, i, j), a = datan2(r.z, r.x); if (r.kind === 'lake' || W.vistas.some(v => abs(wrapA(v.a - a)) < .7)) continue; r.tall ??= TALL[(W.vistas.length + (s >>> 5)) % 3]; r.place = 0; W.vistas.push({ a, x: r.x, z: r.z, r }); }
   return W;
 }
 export const RING = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]]; // clockwise from east; +z is south
 export const WINDS = ['East', 'South-east', 'South', 'South-west', 'West', 'North-west', 'North', 'North-east'];
-export const TALL = ['headframe', 'stacks', 'radio', 'dish'];
+export const TALL = ['headframe', 'stacks', 'radio'];
 const mod = (a, n) => ((a % n) + n) % n, ikey = (i, j) => (i + 32768) * 65536 + j + 32768;
 
 export function site(W, i, j) {
@@ -80,7 +80,7 @@ export function region(W, i, j) {
   g = { i, j, key: k, id: `${i}_${j}`, h, home, x: home ? 0 : i * REGION + jx, z: home ? 0 : j * REGION + jz }; const dist = hypot(g.x, g.z), u = rnd(); g.dist = dist; g.level = clamp(1 + floor((dist - 180) / 420), 1, 5);
   if (home) blob(g, rnd, 60 + 8 * rnd(), .115, 56, 75); else blob(g, rnd, u < .2 ? 42 + 14 * rnd() : u < .36 ? 19 + 6 * rnd() : 26 + 16 * rnd(), .14, 15, 70);
   g.biome = biomeWeights(W, siteList(W, g.x, g.z, g.x, g.z), g.x, g.z);
-  const q = rnd(); g.kind = home ? 'home' : q < .10 && g.r > 22 ? 'lake' : q < .72 ? 'camp' : q < .86 ? 'works' : 'wild'; if (!home && max(abs(i), abs(j)) === 1 && g.kind !== 'lake') g.kind = 'camp'; g.tall = !home && g.r > 24 && g.kind !== 'lake' && rnd() < .3 ? TALL[rnd() * 4 | 0] : null;
+  const q = rnd(); g.kind = home ? 'home' : q < .10 && g.r > 22 ? 'lake' : q < .72 ? 'camp' : q < .86 ? 'works' : 'wild'; if (!home && max(abs(i), abs(j)) === 1 && g.kind !== 'lake') g.kind = 'camp'; g.tall = !home && g.r > 24 && g.kind !== 'lake' && rnd() < .12 ? TALL[rnd() * 3 | 0] : null; g.place = !home && !g.tall && g.r > 21 && g.kind !== 'lake' && rnd() < .72 ? 1 : 0; // place = a spot worth finding, of the biome's own kind
   if (W.regions.size > 3000) W.regions.clear(); W.regions.set(k, g); return g;
 }
 // Where region (i,j) sends its road towards home.

@@ -59,7 +59,7 @@ export function createNav(G) {
   function stamp() {
     for (const t of stamped) t.solid = t.cut = t.top = null; stamped = []; worthy.length = 0; waitStamp = false; let s = 17; const ents = G.factory?.entities; if (!ents?.values) return;
     for (const e of ents.values()) {
-      if (!e.def || e.hp <= 0) continue; const low = LOW.has(e.type) || !e.def.solid; if (!low) { worthy.push(e); s = (s * 31 + e.id * 7 + e.gx * 3 + e.gz) | 0; } const per = low ? 4 : clamp(Math.round((40 + e.hp * .36) / Math.min(e.w, e.d, 3)), 30, 420);
+      if (!e.def || e.hp <= 0) continue; const low = LOW.has(e.type) || !e.def.solid; if (!low) { worthy.push(e); s = (s * 31 + e.id * 7 + e.gx * 3 + e.gz) | 0; } const per = low ? (e.def.slow ? 34 : 4) : e.def.vault ? 16 : clamp(Math.round((40 + e.hp * .36) / Math.min(e.w, e.d, 3)), 30, 420);
       for (let z = e.gz; z < e.gz + e.d; z++) for (let x = e.gx; x < e.gx + e.w; x++) { let t = get(x >> 5, z >> 5); if (!t) { want(x >> 5, z >> 5, 0); waitStamp = true; continue; } if (!t.solid) { t.solid = new Int32Array(T * T); t.cut = new Uint16Array(T * T); t.top = new Float32Array(T * T); stamped.push(t); } const i = (z & 31) * T + (x & 31); if (low) { t.cut[i] = Math.max(t.cut[i], per); continue; } t.solid[i] = e.id; t.cut[i] = per; t.top[i] = e.def.height ?? 2; }
     }
     if (s !== sig) { sig = s; version++; }
@@ -85,8 +85,8 @@ export function createNav(G) {
     for (const i of marked) need[i] = 0; marked.length = 0; wanted = stopAt = 0; walkers?.(f, (x, z) => { const cx = fl(x) - f.nx, cz = fl(z) - f.nz; if (cx < 0 || cz < 0 || cx >= W || cz >= W) return; const i = cz * W + cx; if (!need[i] && wS[i] !== 1) { need[i] = 1; marked.push(i); wanted++; } });
     back.cost.fill(INF); back.dir.fill(255); head.fill(-1); left = 0; cur = 0; const box = (e, c) => { for (let z = 0; z < e.d; z++) for (let x = 0; x < e.w; x++) seed(e.gx + x, e.gz + z, c); };
     if (p) { const cx = fl(gx), cz = fl(gz); seed(cx, cz, 0); if (stat(cx, cz) === 1) for (let k = 0; k < 8; k++) seed(cx + DX[k], cz + DZ[k], 10); }
-    else if (f.key === 'core') core ? box(core, 0) : seed(0, 0, 0);
-    else { let n = 0; for (const e of worthy) if (e.hp > 0 && (f.key === 'any' || e.type !== 'wall')) { box(e, e.type === 'core' ? 280 : 0); n++; } if (!n) seed(0, 0, 0); }
+    else if (f.key === 'core') { const air = G.finale?.on ? G.finale.ent : null; if (air) box(air, 0); core ? box(core, air ? 900 : 0) : seed(0, 0, 0); } // on the air, the transmitter is what they are after
+    else { let n = 0; for (const e of worthy) if (e.hp > 0 && (f.key === 'any' || !e.def.barrier)) { box(e, e.type === 'core' ? 280 : 0); n++; } if (!n) seed(0, 0, 0); }
   }
   function flood(max) { // settle up to max cells; true when complete, or when everyone who walks here is covered
     const { cost, dir } = back; let n = 0;
@@ -122,7 +122,7 @@ export function createNav(G) {
   const hpop = () => { const r = hI[0], f = hF[--hN], i = hI[hN]; let n = 0; for (;;) { let c = n * 2 + 1; if (c >= hN) break; if (c + 1 < hN && hF[c + 1] < hF[c]) c++; if (hF[c] >= f) break; hF[n] = hF[c]; hI[n] = hI[c]; n = c; } hF[n] = f; hI[n] = i; return r; };
 
   const A = {
-    worthy, fields, open, get ready() { return built > 0 && queue.size < 8; }, has: (x, z) => !!get(fl(x) >> 5, fl(z) >> 5), get version() { return version; }, get tiles() { return tiles.size; }, get waiting() { return queue.size; }, ms: 0,
+    bump() { version++; }, worthy, fields, open, get ready() { return built > 0 && queue.size < 8; }, has: (x, z) => !!get(fl(x) >> 5, fl(z) >> 5), get version() { return version; }, get tiles() { return tiles.size; }, get waiting() { return queue.size; }, ms: 0,
     set walkers(fn) { walkers = fn; }, // enemies.js: (field, add) => call add(x, z) for everyone who follows this field
     height(x, z) { const cx = fl(x), cz = fl(z), t = get(cx >> 5, cz >> 5); if (!t) return G.world.heightAt?.(x, z) || 0; const u = x - cx, v = z - cz, i = (cz & 31) * (T + 1) + (cx & 31), h = t.hgt; return (h[i] * (1 - u) + h[i + 1] * u) * (1 - v) + (h[i + T + 1] * (1 - u) + h[i + T + 2] * u) * v; },
     blocked(x, z) { const cx = fl(x), cz = fl(z), t = get(cx >> 5, cz >> 5); return t ? t.stat[(cz & 31) * T + (cx & 31)] > 0 : !!G.world.isBlocked?.(x, z); },

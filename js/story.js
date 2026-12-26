@@ -3,6 +3,7 @@
 // Everything here is invented: the country, the office, the people.
 //
 //   G.story.regime      { name, short, stability 0..100, n }   n counts governments, starting at 1
+//   G.story.shake(n)    a blow to its grip, which stops at FINALE.floor    drain(n) from the transmitter, true at zero    fall() the next one
 //   G.story.say(id)     put a line on the radio (each id plays once per run unless it is a list)
 //   serialize() / load()   host decides in co-op; net.js replicates `state()` and calls `apply()`
 // Events: story:fall {regime, next} when a government gives up.
@@ -13,8 +14,9 @@ export const BRIEF = {
   lead: 'In mining, overburden is whatever sits on top of the thing you came for and has to be removed. In Tarvania, that is the government.',
   body: [
     'You are Asset 11, the one success of a military program that was officially a study of back pain. You are stronger, faster and harder to discourage than a person ought to be. Assets 1 to 10 went into consulting.',
-    'You will land alone, hold your ground, and keep embarrassing President for Life Orlo Vant until he resigns or runs out of army.',
+    'You will land alone and hold your ground until President for Life Orlo Vant is no longer either of those things.',
     'The budget committee approved the invasion but not the ammunition, so you have been issued a factory.',
+    'To win, wear down his grip on the country, then research and build a transmitter and announce that he has resigned. He will find out when everybody else does.',
   ],
   small: 'Your landing core is legally an embassy. If it falls, we have never heard of you.',
 };
@@ -48,14 +50,35 @@ const LINES = {
   research: 'The lab has had a breakthrough. Accounting has asked it not to do that again.',
   hammer: 'Orbital support is available. It was launched as a weather satellite, if anyone asks.',
   gunship: 'Overwatch is on station. The crew would like you to know they bill by the hour.',
+  listening: 'We can hear them now. Mostly they complain about the food. Their camps are on your map.',
+  leaflets: 'The leaflets are going out. We kept the wording simple: “Him? Still?”',
+  boilers: 'More power. The people who designed those boilers have asked not to be named.',
+  informants: 'Half his general staff has offered to inform on the other half. We accepted both.',
+  broadcast: 'You can build the transmitter. His resignation speech is already recorded. He is very moving in it.',
+  placed: 'That is a very large antenna for a trade delegation. Keep the parts coming.',
+  s_crackdown: 'He has called out the regular army. All of it, by the sound of things. Expect them on every road.',
+  c_crackdown: 'The army has gone back to barracks to think about it. They left some paperwork behind.',
+  s_night: 'They are coming after dark, with explosives. Apparently it is less embarrassing if nobody can see.',
+  c_night: 'State television says it was a quiet night. Our microphones disagree.',
+  s_guard: 'That is the Presidential Guard. Matching boots, matching watches, and nowhere else to be.',
+  c_guard: 'The Guard has stood down. There is nobody left between you and the microphone.',
+  up: 'It is up. Give it power and start whenever you like. Everyone he has left will come to object.',
+  air: 'You are on the air. He is watching himself resign on television. He looks surprised.',
+  air50: 'The navy has stopped answering. They are landlocked, but still.',
+  air15: 'The palace gates are open and the staff are leaving with the furniture. Nearly there.',
+  weak: 'The picture is going. It needs more power, or fewer machines asking for it.',
+  offair: 'We have lost the transmitter. Viewers are being shown a programme about geese. Build it again.',
+  mastlost: 'That was the transmitter. Some of it can be saved. Most of it is in the next field.',
+  floor: 'He is down to the capital and will not budge. Somebody has to tell the country he has gone. Then he will have.',
+  won: ['He has resigned. He would like it noted that it was his idea.', 'Another one gone. The palace has stopped changing the locks.'],
   low50: 'Half the cabinet has resigned. The other half has discovered family abroad.',
   low20: 'The palace has ordered moving boxes. A lot of moving boxes.',
 };
-const FELL = 'That is it. The government has fallen. Congratulations are being drafted.';
 const PRESS = [
   '“We have no record of an Asset 11, a factory, or a country.”', '“Reports of an invasion are premature, and also over.”',
   '“The trade delegation has concluded its visit.”', '“We are reviewing our policy on back pain.”',
 ];
+export const LETTER = ['“He leaves to spend more time with his money.”', '“The president has resigned, and is as surprised as anyone.”', '“We look forward to working with whoever is left.”'];
 
 export function createStory(G) {
   const who = el('b', '', 'Control'), line = el('span'), box = el('div', 'radio', who, line); box.hidden = true; box.setAttribute('role', 'status'); document.getElementById('ui')?.append(box);
@@ -69,36 +92,43 @@ export function createStory(G) {
     say(id, delay = 0) { const L = LINES[id]; if (!L || (said[id] && !Array.isArray(L))) return; said[id] = 1; queue.push({ text: pick(L), at: G.time.now + delay }); if (queue.length > 3) queue.splice(1, queue.length - 3); },
     // Every assault you hold and camp you clear costs the government some of its nerve.
     shake(amount) {
-      if (!G.auth || !(amount > 0)) return; const before = st.stability; st.stability = Math.max(0, st.stability - amount);
-      if (before > 50 && st.stability <= 50) S.say('low50', 6); if (before > 20 && st.stability <= 20) S.say('low20', 6); if (st.stability <= 0) fall();
+      if (!G.auth || !(amount > 0) || G.finale?.on) return; const floor = G.cfg.FINALE.floor, before = st.stability; st.stability = Math.min(before, Math.max(floor, before - amount * (G.mods.grip ?? 1)));
+      if (before > 50 && st.stability <= 50) S.say('low50', 6); if (before > floor && st.stability <= floor) S.say('floor', 7);
     },
+    // On the air: straight down, no floor. True when there is nothing left.
+    drain(amount) { const before = st.stability; st.stability = Math.max(0, before - amount); if (before > 50 && st.stability <= 50) S.say('air50'); if (before > 15 && st.stability <= 15) S.say('air15'); return st.stability <= 0; },
+    fall, rally(to) { if (G.auth && st.stability < to) st.stability = to; }, // off the air: some of them change their minds back
     state: () => ({ ...st }),
     apply(o) { if (!o) return; if (o.n > st.n) announce(name(), REGIMES[(o.n - 1) % REGIMES.length]); st = { n: Math.max(1, o.n | 0), stability: Math.min(100, Math.max(0, +o.stability || 0)) }; },
     serialize: () => ({ ...st, said }), load(o) { if (!o) return; st = { n: Math.max(1, o.n | 0), stability: Math.min(100, Math.max(0, +o.stability || 0)) }; said = { ...o.said }; },
-    reset() { st = { n: 1, stability: 100 }; said = {}; queue = []; t = gap = 0; show(box, false); },
+    reset() { heir = null; st = { n: 1, stability: 100 }; said = {}; queue = []; t = gap = 0; show(box, false); },
     update(dt) {
       if (!solo()) { show(box, false); return; } if (t > 0) { t -= dt; cls(box, 'out', t < .4); if (t <= 0) { show(box, false); gap = 1.2; } return; }
       if ((gap -= dt) > 0 || !queue.length || queue[0].at > G.time.now) return; const q = queue.shift(); text(line, q.text); show(box, true); cls(box, 'out', false); t = 2.6 + q.text.length * .048; G.audio?.play?.('radio', { vol: .5 });
     },
   };
+  let heir = null; // whoever took over, announced once you decide to stay
   function fall() { const old = name(); st = { n: st.n + 1, stability: 100 }; announce(old, name()); }
   function announce(old, next) {
-    queue = []; t = 0; queue.push({ text: FELL, at: G.time.now + 4 }, { text: `There is a new one: ${next.name}. We like this one even less.`, at: G.time.now + 12 });
-    G.bus.emit('story:fall', { regime: old, next }); G.bus.emit('medal', { name: 'Regime change' }); if (G.auth) G.streaks?.add?.(5000, 'Government overthrown', 'wave');
+    queue = []; t = 0; gap = 0; for (const id of ['s_crackdown', 'c_crackdown', 's_night', 'c_night', 's_guard', 'c_guard', 'low50', 'floor', 'air', 'air50', 'air15', 'weak', 'offair']) delete said[id]; S.say('won', .4); heir = next;
+    G.bus.emit('story:fall', { regime: old, next }); G.bus.emit('medal', { name: 'Regime change' });
   }
 
+  G.bus.on('mode', ({ mode, prev }) => { if (mode === 'play' && prev === 'over' && heir) { queue = [{ text: `There is a new one: ${heir.name}. We like this one even less.`, at: G.time.now + 1.5 }]; t = 0; heir = null; } });
   const on = (e, f) => G.bus.on(e, d => { if (G.state.mode === 'play') f(d ?? {}); });
   G.bus.on('mode', ({ mode, prev }) => { if (mode === 'play' && prev === 'infil' && (G.state.wave | 0) === 0) S.say('land', 1.5); });
   on('place', ({ ent, silent }) => { if (silent) return; if (ent?.type === 'drill') S.say('drill', 2); if (ent?.type === 'turret') S.say('turret', 2); });
   on('craft', ({ item }) => { if (item === 'rounds') S.say('rounds', 1); });
   on('biome', () => S.say('climate', 3));
-  on('wave:warn', ({ wave }) => { if (wave === 1) S.say('warn1'); if (wave === 4) S.say('army'); if (wave % G.cfg.WAVES.bossEvery === 0) S.say('dredge'); });
-  on('wave:clear', ({ wave }) => { S.say({ 1: 'clear1', 2: 'clear2', 5: 'clear5' }[wave], 4); S.shake(4 + Math.min(6, wave * .4)); });
-  on('camp:clear', ({ level = 1 }) => { S.say((G.state.camps | 0) >= 3 ? 'camp3' : 'camp', 3); S.shake(3 + level * 2); });
-  on('enemy:kill', ({ enemy }) => { if (enemy?.def?.boss) { S.say('dredged', 3); S.shake(8); } });
+  on('wave:warn', ({ wave, set }) => { if (set) { S.say(`s_${set}`); return; } if (wave === 1) S.say('warn1'); if (wave === 4) S.say('army'); if (wave % G.cfg.WAVES.bossEvery === 0) S.say('dredge'); });
+  on('set:clear', ({ id, grip }) => { S.say(`c_${id}`, 4); S.shake(grip ?? 5); });
+  on('wave:clear', ({ wave, set }) => { if (!set) S.say({ 1: 'clear1', 2: 'clear2', 5: 'clear5' }[wave], 4); S.shake(1.2 + Math.min(1.8, wave * .12)); });
+  on('camp:clear', ({ level = 1 }) => { S.say((G.state.camps | 0) >= 3 ? 'camp3' : 'camp', 3); S.shake(1.6 + level * 1.2); });
+  on('enemy:kill', ({ enemy }) => { if (enemy?.def?.boss) { S.say('dredged', 3); S.shake(3); } });
   on('player:die', () => S.say('died', .8));
   on('core:hurt', () => { if (G.time.now - hurtAt > 60) S.say('core'); hurtAt = G.time.now; });
-  on('power:low', () => S.say('power', 1)); on('research:done', () => S.say('research', 2));
+  on('power:low', () => S.say('power', 1)); on('research:done', ({ id }) => { if (LINES[id]) S.say(id, 1.5); else S.say('research', 2); });
+  on('finale:stage', ({ stage }) => { if (stage >= 3) S.say('up', 1); }); on('finale:start', () => { queue = []; S.say('air', 1.5); }); on('finale:off', ({ why }) => { if (why === 'lost') S.say('offair', 1); });
   on('streak:ready', ({ id }) => { if (id === 'hammer') S.say('hammer'); }); on('streak:use', ({ id }) => { if (id === 'gunship') S.say('gunship'); });
   return S;
 }

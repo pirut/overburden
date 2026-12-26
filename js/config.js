@@ -29,6 +29,7 @@ export const ITEMS = {
   rockets:      { name: 'Rockets',       shape: 'tube',  color: 0x6d7a4a, hud: '#a6b878' },
   sci_red:      { name: 'Field data',    shape: 'flask', color: 0xe0452f, hud: '#ff6d57' },
   sci_blue:     { name: 'Combat data',   shape: 'flask', color: 0x3f8fe0, hud: '#6db4ff' },
+  intel:        { name: 'Intel',         shape: 'board', color: 0xc9a86a, hud: '#f0cf7a' }, // never made: camps, veterans and Dredges carry it
 };
 export const AMMO_PER_BOX = { rounds: 20, shells: 6, rockets: 1 }; // bullets in one crafted item
 
@@ -75,20 +76,34 @@ export const BUILDINGS = {
                desc: 'Powers machines within 5 tiles. Links to poles within 11.' },
   lab:       { name: 'Field lab',     size: [3, 3], hp: 260, cost: { iron_plate: 12, circuit: 6, gear: 4 }, power: 30, cat: 'production', height: 3, solid: true,
                desc: 'Turns data into research.' },
-  wall:      { name: 'Blast wall',    size: [1, 1], hp: 700, cost: { iron_plate: 3 }, cat: 'defence', key: '8', drag: true, height: 2, solid: true,
+  wall:      { name: 'Blast wall',    size: [1, 1], hp: 700, cost: { iron_plate: 3 }, cat: 'walls', key: '8', drag: true, height: 2, solid: true, barrier: true, links: 'wall',
                desc: 'Buys time. You can vault it, they have to cut it.' },
+  gate:      { name: 'Gate',          size: [1, 1], hp: 600, cost: { iron_plate: 6, gear: 2 }, cat: 'walls', height: 2, solid: true, barrier: true, links: 'wall',
+               desc: 'Slides open for you and shut behind you. Everyone else has to knock.' },
+  sandbag:   { name: 'Sandbags',      size: [1, 1], hp: 380, cost: { iron_plate: 1 }, cat: 'walls', drag: true, height: 1, solid: true, barrier: true, links: 'sandbag', vault: true,
+               desc: 'Stops bullets at chest height. Crouch behind them, stand up to shoot.' },
+  step:      { name: 'Firing step',   size: [1, 1], hp: 320, cost: { iron_plate: 2 }, cat: 'walls', drag: true, height: .8, solid: true, barrier: true,
+               desc: 'Put it behind a wall and climb up to shoot over the top.' },
+  razor:     { name: 'Razor wire',    size: [1, 1], hp: 260, cost: { iron_plate: 1, wire: 2 }, cat: 'walls', drag: true, height: .8, barrier: true, links: 'razor', slow: .3, bite: 9,
+               desc: 'Slows them to a crawl and hurts all the way. Your boots are cleared for it.' },
+  bastion:   { name: 'Reinforced wall', size: [1, 1], hp: 2400, cost: { iron_plate: 3, steel: 2 }, cat: 'walls', drag: true, height: 2.4, solid: true, barrier: true, links: 'wall', tech: 'plating1',
+               desc: 'Three times the wall. Holds up against saws, charges and most of a Dredge.' },
+  mine:      { name: 'Mine',          size: [1, 1], hp: 40, cost: { iron_plate: 2, coal: 2, circuit: 1 }, cat: 'walls', height: .12, barrier: true, tech: 'demolition', dmg: 260, blast: 4.2,
+               desc: 'Goes off under the first man to step on it. It knows the difference.' },
   turret:    { name: 'Autogun',       size: [2, 2], hp: 420, cost: { iron_plate: 14, gear: 6, circuit: 2 }, cat: 'defence', key: '9', height: 2.2, solid: true,
-               ammo: 'rounds', ammoCap: 10, range: 26, dmg: 11, rof: 8, turn: 3.4, desc: 'Needs rifle rounds. Feed it by belt, loader arm, or by hand with E.' },
+               ammo: 'rounds', ammoCap: 10, range: 26, dmg: 9, rof: 8, turn: 3.4, desc: 'Needs rifle rounds. Feed it by belt, loader arm, or by hand with E.' },
   mortar:    { name: 'Rocket battery',size: [2, 2], hp: 420, cost: { steel: 10, gear: 8, circuit: 6 }, cat: 'defence', height: 2.6, solid: true, tech: 'rocketry',
                ammo: 'rockets', ammoCap: 6, range: 48, minRange: 8, dmg: 150, splash: 5, rof: 0.45, turn: 1.6, desc: 'Fires rockets at clusters and heavies.' },
   tesla:     { name: 'Arc tower',     size: [2, 2], hp: 480, cost: { steel: 8, wire: 20, circuit: 8 }, power: 60, cat: 'defence', height: 5.2, solid: true, tech: 'arc',
                range: 15, dmg: 55, chain: 4, rof: 1.1, desc: 'Chains lightning through packs. Runs on power alone.' },
+  transmitter: { name: 'Transmitter', size: [5, 5], hp: 2600, cost: { iron_plate: 80, steel: 20, gear: 20, circuit: 10 }, power: 400, cat: 'operation', height: 3.4, solid: true, tech: 'broadcast', single: true, reach: 42, frail: 2.2,
+               desc: 'Tells the whole country he has resigned. Draws parts from stock while it goes up, then needs 400 kW to speak.' },
   locker:    { name: 'Ammo locker',   size: [1, 1], hp: 200, cost: { iron_plate: 8, gear: 2 }, cat: 'defence', key: '0', height: 1.6, solid: true, radius: 3,
                desc: 'Refills your guns from stock when you stand near it.' },
   lamp:      { name: 'Floodlight',    size: [1, 1], hp: 70,  cost: { iron_plate: 2, copper_plate: 1 }, power: 3, cat: 'power', height: 5, supply: 0,
                desc: 'Lights the ground after dark.' },
 };
-export const BUILD_CATS = { logistics: 'Logistics', production: 'Production', power: 'Power', defence: 'Defence' };
+export const BUILD_CATS = { logistics: 'Logistics', production: 'Production', power: 'Power', walls: 'Walls', defence: 'Turrets', operation: 'Operation' };
 
 export const LAB_TIME = 5; // seconds per data item
 export const START_STOCK = { iron_plate: 180, copper_plate: 60, gear: 50, circuit: 16, rounds: 14, shells: 0, coal: 20 };
@@ -137,14 +152,28 @@ export const ENEMIES = {
 };
 
 export const WAVES = {
-  first: 240, gap: 75, gapMin: 45, earlyBonus: 5,           // seconds; score per second skipped
-  budget: w => Math.round(8 + w * 5 + Math.pow(w, 1.6) * 0.9), // before signature and G.state.pressure
+  first: 240, gap: 120, gapMin: 90, earlyBonus: 5,           // seconds; score per second skipped
+  budget: w => Math.round(8 + w * 5.5 + Math.pow(w, 1.75) * 1.25), // before signature and G.state.pressure
   hp: w => 1 + Math.max(0, w - 5) * 0.045,
   dmg: w => 1 + Math.max(0, w - 6) * 0.035,
   bossEvery: 10, maxAlive: 45,
   trained: w => w < 4 ? 0 : Math.min(0.92, w < 8 ? 0.22 + (w - 4) * 0.07 : 0.5 + (w - 8) * 0.08), // share of soldiers among the irregulars: none before wave 4, half by 8, most by 12
   signature: s => 1 + Math.min(0.8, s / 2500),               // s = kW demand: bigger factory, bigger assault
 };
+
+// How hard the government tries. budget = how many come, hp and dmg = how good they are, gap = how long you get between assaults.
+export const DIFFS = {
+  recruit:  { name: 'Recruit',  budget: .7,  hp: .85, dmg: .65, gap: 1.25, desc: 'Fewer of them, worse shots, and longer to build. A good first run.' },
+  regular:  { name: 'Regular',  budget: 1,   hp: 1,   dmg: 1,   gap: 1,    desc: 'The intended fight. You will need walls, autoguns and a working factory.' },
+  veteran:  { name: 'Veteran',  budget: 1.35, hp: 1.12, dmg: 1.25, gap: .9, desc: 'Bigger assaults, closer together. Expect to rebuild.' },
+  deniable: { name: 'Deniable', budget: 1.75, hp: 1.25, dmg: 1.55, gap: .8, final: true, desc: 'We told them you were coming. If the core falls, the run is over for good.' },
+};
+// The three assaults he plans himself. Each comes once per government, as the next assault after his grip falls to `at`.
+export const SETS = [
+  { id: 'crackdown', at: 82, name: 'The crackdown', sub: 'Regular army on every road', mood: 'storm', budget: 1.5, least: 70, most: 150, elite: .12, intel: 6, grip: 3, mix: { rifleman: 6, heavy: 2.5, marksman: 1.5, sapper: 1.5, grenadier: 1 }, gates: [3, 4] },
+  { id: 'night', at: 58, name: 'The night raid', sub: 'Demolition crews first. Watch your walls', mood: 'night', budget: 1.6, least: 110, most: 250, elite: .2, intel: 8, grip: 4, mix: { sapper: 4, runner: 4, rifleman: 4, marksman: 2, heavy: 1 }, gates: [3, 4] },
+  { id: 'guard', at: 33, name: 'The Presidential Guard', sub: 'The best he has. Beat them and nothing stands between you and the microphone', mood: 'night', budget: 1.8, least: 190, most: 400, elite: .55, intel: 12, grip: 5, dredge: 1, mix: { rifleman: 5, heavy: 3.5, marksman: 2, grenadier: 2, sapper: 2 }, gates: [4, 4] },
+];
 
 export const RANKS = [0, 1500, 4000, 8000, 14000, 22000, 34000, 50000, 72000, 100000]; // score thresholds
 
@@ -155,26 +184,63 @@ export const STREAKS = {
   gunship: { name: 'Overwatch',    need: 4000, key: 'KeyV', desc: 'A gunship circles and fires for 25 s.' },
 };
 
-// Research. cost in data items consumed by labs. fx keys multiply/add into G.mods.
+// Research. Six branches, five tiers. cost = data items a lab works through; field data and combat data are made, intel is taken.
+// fx keys multiply into G.mods, except the ones in ADDS (research.js), which add. path = on the shortest road to the transmitter.
+export const BRANCHES = [['guns', 'Guns', 'New weapons'], ['ammo', 'Handling', 'Every gun you carry'], ['asset', 'Asset 11', 'You'], ['defence', 'Defence', 'Walls and turrets'], ['factory', 'Factory', 'More, faster'], ['operation', 'Operation', 'How this ends']];
+export const TIERS = [['Arrival', 'Field data'], ['Foothold', 'Field data'], ['Escalation', 'Combat data'], ['Leverage', 'Intel'], ['Regime change', 'Intel, and lots of it']];
 export const TECH = {
-  brute:     { name: 'Brute 12 shotgun',     cost: { sci_red: 6 },               unlock: { weapon: 'brute' }, col: 0, row: 0, desc: 'Needs shells: copper, iron and coal.' },
-  ballistic1:{ name: 'Hardened rounds',      cost: { sci_red: 10 },              fx: { bulletDmg: 1.2 },     col: 0, row: 1, desc: 'All bullets hit 20% harder, turrets too.' },
-  plating1:  { name: 'Composite plating',    cost: { sci_red: 8 },               fx: { buildHp: 1.35 },      col: 0, row: 2, desc: 'Buildings gain 35% health.' },
-  logistics: { name: 'Fast belts',           cost: { sci_red: 12 },              fx: { beltSpeed: 1.6 },     col: 0, row: 3, desc: 'Every conveyor runs 60% faster.' },
-  longbow:   { name: 'Longbow .50',          cost: { sci_red: 16 },  req: ['ballistic1'], unlock: { weapon: 'longbow' }, col: 1, row: 0, desc: 'Punches through three targets in a line.' },
-  autoload:  { name: 'Turret autoloaders',   cost: { sci_red: 18 },  req: ['ballistic1'], fx: { turretRof: 1.35 }, col: 1, row: 1, desc: 'Autoguns fire 35% faster.' },
-  vitals:    { name: 'Trauma harness',       cost: { sci_red: 14 },  req: ['plating1'],   fx: { playerHp: 1.4, regen: 1.4 }, col: 1, row: 2, desc: '+40% health and faster recovery.' },
-  drills:    { name: 'Diamond bits',         cost: { sci_red: 18 },  req: ['logistics'],  fx: { drillRate: 1.5 }, col: 1, row: 3, desc: 'Drills dig 50% faster.' },
-  hailstorm: { name: 'HS-9 Hailstorm',     cost: { sci_red: 20, sci_blue: 8 },  req: ['longbow'],  unlock: { weapon: 'hailstorm' }, col: 2, row: 0, desc: 'Empties a belt of ammo in seconds.' },
-  arc:       { name: 'Arc towers',           cost: { sci_red: 20, sci_blue: 6 },  req: ['autoload'], unlock: { building: 'tesla' }, col: 2, row: 1, desc: 'Lightning defence that needs only power.' },
-  demolition:{ name: 'Shaped charges',       cost: { sci_red: 16, sci_blue: 6 },  req: ['vitals'],   fx: { blast: 1.4, grenades: 2 }, col: 2, row: 2, desc: '+40% blast damage and two more grenades.' },
-  overclock: { name: 'Overclocked machines', cost: { sci_red: 24, sci_blue: 10 }, req: ['drills'],   fx: { craftSpeed: 1.5 }, col: 2, row: 3, desc: 'Furnaces and assemblers run 50% faster.' },
-  anvil:     { name: 'Anvil launcher',       cost: { sci_red: 24, sci_blue: 16 }, req: ['hailstorm'], unlock: { weapon: 'anvil' }, col: 3, row: 0, desc: 'Shoulder-fired answer to bosses.' },
-  rocketry:  { name: 'Rocket batteries',     cost: { sci_red: 24, sci_blue: 18 }, req: ['arc'], unlock: { building: 'mortar' }, col: 3, row: 1, desc: 'Long-range splash turrets.' },
-  ballistic2:{ name: 'Tungsten cores',       cost: { sci_red: 30, sci_blue: 20 }, req: ['demolition'], fx: { bulletDmg: 1.35 }, col: 3, row: 2, desc: 'Bullets hit another 35% harder.' },
-  nanites:   { name: 'Repair nanites',       cost: { sci_red: 30, sci_blue: 24 }, req: ['overclock'], fx: { autoRepair: 6 }, col: 3, row: 3, desc: 'Powered buildings heal 6 hp a second.' },
+  brute:     { name: 'Brute 12 shotgun',   branch: 'guns', tier: 1, cost: { sci_red: 8 }, unlock: { weapon: 'brute' }, short: 'Unlocks a shotgun', desc: 'Settles things at close range. Needs shells: copper, iron and coal.' },
+  longbow:   { name: 'Longbow .50',        branch: 'guns', tier: 2, cost: { sci_red: 24 }, req: ['brute'], unlock: { weapon: 'longbow' }, short: 'Unlocks a sniper rifle', desc: 'Punches through three targets in a line. Uses four rifle rounds a shot.' },
+  hailstorm: { name: 'HS-9 Hailstorm',     branch: 'guns', tier: 3, cost: { sci_red: 30, sci_blue: 12 }, req: ['longbow'], unlock: { weapon: 'hailstorm' }, short: 'Unlocks a light machine gun', desc: 'A belt of 125 and no interest in saving any of it.' },
+  anvil:     { name: 'Anvil launcher',     branch: 'guns', tier: 4, cost: { sci_red: 36, sci_blue: 24, intel: 8 }, req: ['hailstorm'], unlock: { weapon: 'anvil' }, short: 'Unlocks a rocket launcher', desc: 'For excavators, and anyone standing near one. Needs rockets.' },
+  match:     { name: 'Match barrels',      branch: 'guns', tier: 5, cost: { sci_blue: 38, intel: 16 }, req: ['anvil'], fx: { recoil: .6, crit: 1.3 }, short: '40% less recoil, 30% harder headshots', desc: 'Every gun you own, built the way the brochure showed it.' },
+
+  ballistic1:{ name: 'Hardened rounds',    branch: 'ammo', tier: 1, cost: { sci_red: 10 }, fx: { bulletDmg: 1.2 }, short: '+20% bullet damage', desc: 'Turrets fire the same rounds, so they gain too.' },
+  quickhands:{ name: 'Quick hands',        branch: 'ammo', tier: 2, cost: { sci_red: 14 }, req: ['ballistic1'], fx: { reload: .72, adsTime: .75 }, short: 'Reload and aim much faster', desc: 'Reloads take 28% less time and sights come up 25% sooner.' },
+  magazines: { name: 'Extended magazines', branch: 'ammo', tier: 3, cost: { sci_red: 28, sci_blue: 12 }, req: ['quickhands'], fx: { mag: 1.5 }, short: '+50% magazine size', desc: 'Half as many again in every magazine, and more to carry.' },
+  ballistic2:{ name: 'Tungsten cores',     branch: 'ammo', tier: 4, cost: { sci_red: 24, sci_blue: 20, intel: 8 }, req: ['magazines'], fx: { bulletDmg: 1.35 }, short: '+35% bullet damage', desc: 'On top of hardened rounds. Turrets gain as well.' },
+  piercing:  { name: 'Overpenetration',    branch: 'ammo', tier: 5, cost: { sci_blue: 48, intel: 18 }, req: ['ballistic2'], fx: { pierce: 1 }, short: 'Bullets go through one more man', desc: 'What was cover is now a suggestion about where to aim.' },
+
+  vitals:    { name: 'Trauma harness',     branch: 'asset', tier: 1, cost: { sci_red: 12 }, fx: { playerHp: 1.4, regen: 1.4 }, short: '+40% health, faster recovery', desc: 'The only part of the program that did anything for back pain.' },
+  adrenal:   { name: 'Adrenal pump',       branch: 'asset', tier: 2, cost: { sci_red: 24 }, req: ['vitals'], fx: { tac: 2, lifesteal: 45 }, short: 'Tactical sprint lasts twice as long', desc: 'It also comes back twice as fast, and a melee kill gives you 45 health.' },
+  demolition:{ name: 'Shaped charges',     branch: 'asset', tier: 3, cost: { sci_red: 16, sci_blue: 8 }, req: ['adrenal'], fx: { blast: 1.4, grenades: 2 }, unlock: { building: 'mine' }, short: '+40% blast, two more grenades, mines', desc: 'Grenades, rockets and Hammerfall all hit harder, and you can lay mines.' },
+  secondwind:{ name: 'Second opinion',     branch: 'asset', tier: 4, cost: { sci_red: 20, sci_blue: 16, intel: 6 }, req: ['demolition'], fx: { secondWind: 1 }, short: 'Survive one fatal hit', desc: 'The first thing that should kill you does not. Ready again after 90 seconds.' },
+  revision:  { name: 'Revision 12',        branch: 'asset', tier: 5, cost: { sci_blue: 38, intel: 18 }, req: ['secondwind'], fx: { playerHp: 1.35, regenDelay: .5, respawn: .4 }, short: '+35% health, recover twice as soon', desc: 'You also get back on your feet in two seconds when it does go wrong.' },
+
+  plating1:  { name: 'Composite plating',  branch: 'defence', tier: 1, cost: { sci_red: 10 }, fx: { buildHp: 1.35 }, unlock: { building: 'bastion' }, short: '+35% building health, reinforced walls', desc: 'Everything you have built and everything you will. Reinforced walls take steel.' },
+  autoload:  { name: 'Turret autoloaders', branch: 'defence', tier: 2, cost: { sci_red: 28 }, req: ['plating1'], fx: { turretRof: 1.35 }, short: 'Autoguns fire 35% faster', desc: 'They also eat rounds 35% faster. Plan for that.' },
+  arc:       { name: 'Arc towers',         branch: 'defence', tier: 3, cost: { sci_red: 30, sci_blue: 8 }, req: ['autoload'], unlock: { building: 'tesla' }, short: 'Unlocks a tower that needs only power', desc: 'Lightning that jumps between people standing too close together.' },
+  rocketry:  { name: 'Rocket batteries',   branch: 'defence', tier: 4, cost: { sci_red: 36, sci_blue: 28, intel: 6 }, req: ['arc'], unlock: { building: 'mortar' }, short: 'Unlocks long-range rocket turrets', desc: 'Reaches the men with mortars, who thought they were out of reach.' },
+  nanites:   { name: 'Repair crews',       branch: 'defence', tier: 5, cost: { sci_blue: 44, intel: 14 }, req: ['rocketry'], fx: { autoRepair: 6 }, short: 'Powered buildings repair themselves', desc: 'Six health a second, day and night, and nobody asks for overtime.' },
+
+  logistics: { name: 'Fast belts',         branch: 'factory', tier: 1, path: 1, cost: { sci_red: 16 }, fx: { beltSpeed: 1.6 }, short: 'Conveyors run 60% faster', desc: 'Every belt, splitter and tunnel you have.' },
+  drills:    { name: 'Diamond bits',       branch: 'factory', tier: 2, path: 1, cost: { sci_red: 24 }, req: ['logistics'], fx: { drillRate: 1.5 }, short: 'Drills dig 50% faster', desc: 'Paid for by the drills, eventually.' },
+  overclock: { name: 'Overclocked machines', branch: 'factory', tier: 3, path: 1, cost: { sci_red: 30, sci_blue: 16 }, req: ['drills'], fx: { craftSpeed: 1.5 }, short: 'Machines work 50% faster', desc: 'Furnaces and assemblers. The warranty was never valid here anyway.' },
+  accounting:{ name: 'Creative accounting', branch: 'factory', tier: 4, cost: { sci_red: 24, sci_blue: 20, intel: 4 }, req: ['overclock'], fx: { productivity: .25 }, short: 'A quarter more output for free', desc: 'Every fourth thing your furnaces and assemblers make comes with one that is not on the books.' },
+  overtime:  { name: 'Mandatory overtime', branch: 'factory', tier: 5, cost: { sci_blue: 48, intel: 14 }, req: ['accounting'], fx: { craftSpeed: 1.4, drillRate: 1.4 }, short: 'Machines and drills 40% faster', desc: 'The machines were not consulted.' },
+
+  listening: { name: 'Listening post',     branch: 'operation', tier: 1, path: 1, cost: { sci_red: 10 }, fx: { reveal: 700 }, short: 'Shows every camp within 700 m', desc: 'Camps hold the intel you need later. Now they are on your map.' },
+  leaflets:  { name: 'Leaflet drops',      branch: 'operation', tier: 2, path: 1, cost: { sci_red: 24 }, req: ['listening'], fx: { grip: 1.5 }, short: 'His grip slips 50% faster', desc: 'Every assault you hold and camp you clear costs him half as much again.' },
+  boilers:   { name: 'High-pressure boilers', branch: 'operation', tier: 3, path: 1, cost: { sci_red: 30, sci_blue: 16 }, req: ['leaflets', 'drills'], fx: { genPower: 1.5 }, short: 'Generators give 50% more power', desc: 'A coal generator goes from 160 to 240 kW. The transmitter will want all of it.' },
+  informants:{ name: 'Paid informants',    branch: 'operation', tier: 4, path: 1, cost: { sci_red: 20, sci_blue: 16, intel: 10 }, req: ['boilers'], fx: { intel: 2 }, short: 'Twice the intel from everything', desc: 'It turns out most of his army is happy to talk. Several have asked for references.' },
+  broadcast: { name: 'The transmitter',    branch: 'operation', tier: 5, path: 1, cost: { sci_red: 48, sci_blue: 48, intel: 28 }, req: ['informants', 'overclock'], unlock: { building: 'transmitter' }, short: 'Unlocks the building that wins this', desc: 'Announces his resignation to the whole country. He finds out when everybody else does.' },
 };
-export const MODS0 = { bulletDmg: 1, buildHp: 1, beltSpeed: 1, turretRof: 1, playerHp: 1, regen: 1, drillRate: 1, blast: 1, grenades: 0, craftSpeed: 1, autoRepair: 0 };
+for (const t of Object.values(TECH)) { t.col = t.tier - 1; t.row = BRANCHES.findIndex(b => b[0] === t.branch); }
+export const MODS0 = { bulletDmg: 1, buildHp: 1, beltSpeed: 1, turretRof: 1, playerHp: 1, regen: 1, drillRate: 1, blast: 1, grenades: 0, craftSpeed: 1, autoRepair: 0,
+  recoil: 1, crit: 1, reload: 1, adsTime: 1, mag: 1, pierce: 0, tac: 1, lifesteal: 0, secondWind: 0, regenDelay: 1, respawn: 1, productivity: 0, reveal: 0, grip: 1, genPower: 1, intel: 1 };
+
+// The way out. Holding assaults and clearing camps loosens the regime's grip down to `floor`; the transmitter does the rest.
+export const FINALE = {
+  floor: 25, rally: 15,                 // percent he keeps for as long as nobody has told the country
+  perPercent: 5,             // seconds on the air for every percent he has left
+  stages: [                  // parts drawn from stock, one stage after another, never touching the last `keep` of an item
+    { name: 'Legs', need: { steel: 30, gear: 40 } }, { name: 'Mast', need: { steel: 40, wire: 80 } }, { name: 'Dishes', need: { circuit: 50, wire: 60 } },
+  ],
+  keep: 10, rate: 4,         // parts a second
+  surge: 24, share: .36,     // seconds between surges in the last assault, and how big each is against a normal one
+  bonus: 10000,
+};
+export const INTEL = { camp: l => 4 + 3 * l, veteran: .4, boss: 10 }; // veteran = how often one carries any
 
 export const QUALITY = {
   low:    { pixel: 0.75, shadow: 1024, gtao: false, bloom: true, smaa: false, particles: 0.4, props: 0.4 },

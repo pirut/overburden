@@ -1,5 +1,11 @@
 // Panels opened from inside a run: recipe picker (E on an assembler), research (T), stock and hand crafting (I).
-import { el, svg, glyph, item, icon, key, text, html, show, cls, css, tr, num, N, S, O, clamp } from './ui-kit.js';
+import { el, svg, glyph, gun, item, icon, key, text, html, show, cls, css, tr, num, N, S, O, clamp } from './ui-kit.js';
+
+// The road to a win in six steps, wherever it needs showing.
+export function createPlan(G, c = '') {
+  const items = ['camp', 'road', 'grip', 'guard', 'mast', 'air'].map((id, i) => { const n = el('b', 'pn', String(i + 1)), t = el('span', 'pt'), s = el('span', 'ps'), e = el('li', '', n, el('div', '', t, s)); return { e, n, t, s }; }), box = el('ol', `plan ${c}`, ...items.map(q => q.e));
+  return { el: box, update() { const P = G.finale?.plan; show(box, !!P); if (P) P.forEach((p, i) => { const q = items[i]; html(q.n, p.done ? glyph('check') : String(i + 1)); text(q.t, p.text); text(q.s, p.note ?? ''); show(q.s, p.note); cls(q.e, 'done', p.done); cls(q.e, 'now', p.now); }); } };
+}
 
 export function createPanels(G, U) {
   const C = G.cfg, RE = C.RECIPES, T = C.TECH, F = () => G.factory, iname = k => C.ITEMS[k]?.name ?? k;
@@ -24,31 +30,55 @@ export function createPanels(G, U) {
     },
   };
 
-  // ================================================================ research
-  const grid = el('div', 'tree'), links = svg('<svg class="links" aria-hidden="true"></svg>'), warn = el('p', 'labs'), rs = el('div', 'sci'), resEl = el('section', 'full research', el('header', '', el('h2', '', 'Research'), rs, closer()), warn, el('div', 'scroll', grid)); grid.append(links);
+  // ================================================================ research: the plan on top, six branches by five tiers, one project explained below
+  const DATA = ['sci_red', 'sci_blue', 'intel'], ICON = { match: 'aim', quickhands: 'up', magazines: 'book', ballistic1: 'ammo', ballistic2: 'ammo', piercing: 'arrow', vitals: 'heart', adrenal: 'bolt', demolition: 'grenade', secondwind: 'cross', revision: 'asset', plating1: 'defence', autoload: 'ammo', nanites: 'gear', logistics: 'logistics', drills: 'gear', overclock: 'clock', accounting: 'book', overtime: 'clock', listening: 'ear', leaflets: 'paper', boilers: 'power', informants: 'intel', broadcast: 'operation' };
+  const pic = (id, t) => t.unlock?.weapon ? gun(t.unlock.weapon) : t.unlock?.building && !t.fx && id !== 'broadcast' ? icon(G, t.unlock.building) : glyph(ICON[id] ?? 'info');
+  const plan = createPlan(G), grid = el('div', 'tree'), links = svg('<svg class="links" aria-hidden="true"></svg>'), warn = el('p', 'labs'), rs = el('div', 'sci'); grid.append(links);
+  C.TIERS.forEach(([name, needs], i) => { const h = el('div', 'tier', el('b', '', `${'I II III IV V'.split(' ')[i]}  ${name}`), el('span', '', needs)); h.style.gridColumn = i + 2; h.style.gridRow = 1; grid.append(h); });
+  C.BRANCHES.forEach(([id, name, about], i) => { const h = el('div', `branch${id === 'operation' ? ' goal' : ''}`, svg(glyph(id)), el('b', '', name), el('span', '', about)); h.style.gridRow = i + 2; grid.append(h); });
+  const dName = el('b'), dText = el('span', 'dt'), dNeed = el('span', 'dn'), dGo = btn('btn small', () => pickTech(look)), detail = el('div', 'detail', el('div', '', dName, dText, dNeed), dGo); let look = null;
+  const resEl = el('section', 'full research', el('header', '', el('h2', '', 'Research'), rs, closer()), plan.el, warn, el('div', 'scroll', grid), detail);
+  const pickTech = id => { if (id && !G.research.done.has(id)) { G.research.set(id); research.update(1); } };
   const nodes = Object.entries(T).map(([id, t]) => {
-    const st = el('span', 'st'), cost = el('div', 'nc'), fill = el('i', 'fill'), b = btn('node', () => { if (G.research.available(id)) { G.research.set(id); research.update(1); } }, el('span', 'nh', el('b', '', t.name), st), el('span', 'nd', t.desc), cost, el('i', 'bar thin', fill)); b.style.gridColumn = t.col + 1; b.style.gridRow = t.row + 1; b.dataset.id = id; grid.append(b); return { id, t, b, st, cost, fill };
+    const st = el('span', 'st'), cost = el('div', 'nc'), fill = el('i', 'fill'), b = btn('node', () => pickTech(id), el('span', 'np'), el('span', 'nb', el('b', '', t.name), el('span', 'nd', t.short)), st, cost, el('i', 'bar thin', fill)); b.style.gridColumn = t.col + 2; b.style.gridRow = t.row + 2; b.dataset.id = id; b.setAttribute('aria-label', `${t.name}. ${t.short}`); if (t.path) b.classList.add('path');
+    b.addEventListener('pointerenter', () => { look = id; show_(); }); b.addEventListener('focus', () => { look = id; show_(); }); grid.append(b); return { id, t, b, st, cost, fill, np: b.firstChild };
   });
+  // The project under the pointer: what it does, and what clicking it would line up.
+  function show_() {
+    const t = T[look]; show(detail, !!t); if (!t) return; const R = G.research, road = R.path(look), done = R.done.has(look), on = R.active === look, q = R.queue.indexOf(look); text(dName, t.name); text(dText, `${t.short}. ${t.desc}`);
+    const total = {}; for (const id of road) for (const n of R.need(id)) total[n.item] = (total[n.item] ?? 0) + n.n - n.have; const before = road.slice(0, -1);
+    html(dNeed, done ? 'Finished.' : `${before.length ? `Comes after ${before.map(id => T[id].name).join(', ')}. In all: ` : 'Needs '}${Object.entries(total).map(([k, n]) => `<span>${item(G, k)}${n}</span>`).join('')}${total.intel && !(N(F().stock?.intel) >= total.intel) ? ' <em>Intel comes from camps, veterans and Dredges.</em>' : ''}`);
+    show(dGo, !done && !on); text(dGo, before.length ? `Line up ${road.length} projects` : q >= 0 ? 'Study this first' : 'Study this');
+  }
   let drawn = '', acc = 1; const lines = () => {
-    const r = grid.getBoundingClientRect(), at = new Map(nodes.map(n => { const q = n.b.getBoundingClientRect(); return [n.id, { l: q.left - r.left, r: q.right - r.left, y: q.top - r.top + q.height / 2 }]; })); links.setAttribute('viewBox', `0 0 ${r.width} ${r.height}`); links.setAttribute('width', r.width); links.setAttribute('height', r.height);
-    links.innerHTML = nodes.flatMap(n => (n.t.req ?? []).map(q => { const a = at.get(q), b = at.get(n.id), m = (a.r + b.l) / 2; return `<path class="${G.research.done.has(q) ? 'lit' : ''}" d="M${a.r} ${a.y}H${m}V${b.y}H${b.l}"/>`; })).join('');
+    const r = grid.getBoundingClientRect(), at = new Map(nodes.map(n => { const q = n.b.getBoundingClientRect(); return [n.id, { l: q.left - r.left, r: q.right - r.left, y: q.top - r.top + q.height / 2, t: q.top - r.top }]; })); links.setAttribute('viewBox', `0 0 ${r.width} ${r.height}`); links.setAttribute('width', r.width); links.setAttribute('height', r.height);
+    links.innerHTML = nodes.flatMap(n => (n.t.req ?? []).map(q => { const a = at.get(q), b = at.get(n.id), road = n.t.path && T[q].path, far = n.t.col - T[q].col > 1, m = b.l - (far ? 9 : 14), lane = b.t - 4; return `<path class="${road ? 'road' : ''}${G.research.done.has(q) ? ' lit' : ''}" d="M${a.r} ${a.y}${far ? `H${a.r + 9}V${lane}H${m}V${b.y - 5}H${b.l}` : `H${m}V${b.y}H${b.l}`}"/>`; })).join('');
   };
   addEventListener('resize', () => { drawn = ''; });
   const research = {
-    el: resEl, open() { drawn = ''; research.update(1); (nodes.find(n => n.id === G.research.active) ?? nodes.find(n => G.research.available(n.id)) ?? nodes[0]).b.focus({ preventScroll: true }); },
+    el: resEl, open() { drawn = ''; look = G.research.active ?? nodes.find(n => n.t.path && G.research.available(n.id))?.id ?? nodes[0].id; research.update(1); nodes.find(n => n.id === look).b.focus({ preventScroll: true }); },
     key(e) { // arrows walk the grid
-      const d = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowDown: [0, 1], ArrowUp: [0, -1] }[e.code]; if (!d) return false; const c = T[document.activeElement?.dataset?.id]; if (!c) { nodes[0].b.focus(); return true; } const n = nodes.find(q => q.t.col === c.col + d[0] && q.t.row === c.row + d[1]); n?.b.focus(); return true; },
+      const d = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowDown: [0, 1], ArrowUp: [0, -1] }[e.code]; if (!d) return false; const c = T[document.activeElement?.dataset?.id]; if (!c) { nodes[0].b.focus(); return true; } nodes.find(q => q.t.col === c.col + d[0] && q.t.row === c.row + d[1])?.b.focus(); return true; },
     update(dt) {
-      if ((acc += dt) < .2) return; acc = 0; const R = G.research, labs = F().byType?.('lab') ?? [], on = labs.filter(l => l.sat > 0).length, stock = F().stock ?? {};
-      html(rs, ['sci_red', 'sci_blue'].map(k => `<span>${item(G, k)}<b>${num(stock[k])}</b> ${iname(k).toLowerCase()}</span>`).join(''));
-      const act = R.active && T[R.active]; cls(warn, 'bad', !labs.length || !on || !act); text(warn, !labs.length ? 'You have no field lab. Build one (Production) and feed it field data, or nothing here moves.' : !on ? 'Your lab has no power. Put a pole within 5 tiles of it.' : !act ? 'Pick something to study. Labs wait until you do.' : `${labs.length === 1 ? 'One lab is' : `${labs.length} labs are`} studying ${act.name}.`);
+      if ((acc += dt) < .2) return; acc = 0; const R = G.research, labs = F().byType?.('lab') ?? [], on = labs.filter(l => l.sat > 0).length, stock = F().stock ?? {}; plan.update();
+      html(rs, DATA.map(k => `<span>${item(G, k)}<b>${num(stock[k])}</b> ${iname(k).toLowerCase()}</span>`).join(''));
+      const act = R.active && T[R.active], lack = act && R.need(R.active).find(q => q.have < q.n && !(stock[q.item] >= 1) && !labs.some(l => l.inv?.[q.item] > 0 || l.cur === q.item)); cls(warn, 'bad', !labs.length || !on || !act || (lack && lack.item === 'intel'));
+      text(warn, !labs.length ? 'You have no field lab. Build one (Production) and feed it field data, or nothing here moves.' : !on ? 'Your lab has no power. Put a pole within 5 tiles of it.' : !act ? 'Pick something to study. Labs wait until you do.' : lack ? lack.item === 'intel' ? `${act.name} is waiting for intel. Clear a camp: it cannot be made.` : `${act.name} is waiting for ${iname(lack.item).toLowerCase()}. Set an assembler to make it.` : `${labs.length === 1 ? 'One lab is' : `${labs.length} labs are`} studying ${act.name}.${R.queue.length ? ` Then ${R.queue.map(id => T[id].name).join(', ')}.` : ''}`);
       for (const n of nodes) {
-        const done = R.done.has(n.id), av = R.available(n.id), is = R.active === n.id, need = (n.t.req ?? []).filter(q => !R.done.has(q)); cls(n.b, 'done', done); cls(n.b, 'open', av && !is); cls(n.b, 'active', is); cls(n.b, 'shut', !done && !av); n.b.setAttribute('aria-disabled', !av);
-        html(n.st, done ? glyph('check') + 'Done' : is ? 'Studying' : av ? '' : glyph('lock')); show(n.cost, !done); if (!done) html(n.cost, need.length ? `<span class="need">After ${need.map(q => T[q].name).join(', ')}</span>` + R.need(n.id).map(q => `<span>${item(G, q.item)}${q.n}</span>`).join('') : R.need(n.id).map(q => `<span>${item(G, q.item)}${q.have} / ${q.n}</span>`).join('')); tr(n.fill, `scaleX(${done ? 0 : R.frac(n.id).toFixed(3)})`);
+        const done = R.done.has(n.id), av = R.available(n.id), is = R.active === n.id, q = R.queue.indexOf(n.id); html(n.np, pic(n.id, n.t)); cls(n.b, 'done', done); cls(n.b, 'open', av && !is); cls(n.b, 'active', is); cls(n.b, 'shut', !done && !av); cls(n.b, 'queued', q >= 0);
+        html(n.st, done ? glyph('check') : is ? 'Studying' : q >= 0 ? `${q + 2}` : av ? '' : glyph('lock')); show(n.cost, !done); if (!done) html(n.cost, R.need(n.id).map(k => `<span>${item(G, k.item)}${is || k.have ? `${k.have}/` : ''}${k.n}</span>`).join('')); tr(n.fill, `scaleX(${done ? 0 : R.frac(n.id).toFixed(3)})`);
       }
-      const sig = [...R.done].join() + resEl.clientWidth; if (sig !== drawn) { drawn = sig; lines(); }
+      show_(); const sig = [...R.done].join() + resEl.clientWidth + resEl.clientHeight; if (sig !== drawn) { drawn = sig; lines(); }
     },
   };
+
+  // ================================================================ the transmitter's switch
+  const aText = el('p'), aFacts = el('dl', 'stats'), aGo = btn('btn main', () => { if (G.finale.start()) U.close(); }, 'Go on the air'), aNot = btn('btn', () => U.close(), 'Not yet'), aWhy = el('p', 'note2'), airEl = el('section', 'side air', el('header', '', el('h2', '', 'Go on the air'), closer()), aText, aFacts, aWhy, el('div', 'line', aGo, aNot)); aGo.dataset.focus = '';
+  const air = { el: airEl, open() { air.update(); }, update() {
+    const A = G.finale, r = G.story.regime, grip = Math.ceil(r.stability), why = A.why(), short = Math.max(0, C.BUILDINGS.transmitter.power - N(A.spare)), left = Math.round(A.left);
+    text(aText, `The country hears that ${r.short.replace(/^The /, 'the ')} has resigned, and starts to believe it. Everyone he has left comes to stop you, and they keep coming until it is over. Hold until he reaches 0%.`);
+    const rows = [['His grip now', `${grip}%`], ['Time on the air', `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`], ['Spare power', `${Math.max(0, Math.round(N(A.spare)))} of ${C.BUILDINGS.transmitter.power} kW`]]; const sig = JSON.stringify(rows); if (aFacts._s2 !== sig) { aFacts._s2 = sig; aFacts.replaceChildren(...rows.map(([k, v]) => el('div', '', el('dt', '', k), el('dd', '', v)))); }
+    text(aWhy, why || (short > 5 ? 'You are short of power. The broadcast slows down, and so does everything else. Add generators first.' : grip > C.FINALE.floor ? `Holding assaults and clearing camps still brings him down, to ${C.FINALE.floor}% at the lowest. That makes this shorter.` : 'He is as weak as he will get. This is the moment.')); cls(aWhy, 'bad', !!why || short > 5); aGo.disabled = !!why; } };
 
   // ================================================================ stock and hand crafting
   const cList = el('div', 'clist'), queue = el('div', 'queue'), table = el('div', 'table'), facEl = el('section', 'full fab', el('header', '', el('h2', '', 'Stock and hand crafting'), closer()), el('div', 'scroll halves', el('div', '', el('h3', '', 'Make by hand'), el('p', 'sub', 'The core makes these one at a time, with parts from stock.'), cList, el('h3', '', 'Queue'), queue), el('div', '', el('h3', '', 'Stock'), table)));
@@ -66,5 +96,5 @@ export function createPanels(G, U) {
       for (const k in cell) { const c = cell[k], r = ra[k], m = Math.round(N(r?.made)), u = Math.round(N(r?.used)), net = m - u; text(c.n, num(st[k])); text(c.a, m ? num(m) : ''); text(c.b, u ? num(u) : ''); text(c.t, m || u ? net ? `${net > 0 ? '+' : '−'}${Math.abs(net)}` : 'even' : ''); cls(c.t, 'neg', net < 0); cls(c.t, 'pos', net > 0); cls(c.r, 'zero', !N(st[k]) && !m && !u); }
     },
   };
-  return { recipe, research, fabricate: fab };
+  return { recipe, research, fabricate: fab, air };
 }

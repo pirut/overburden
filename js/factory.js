@@ -89,7 +89,7 @@ export function createFactory(G) {
   const short = k => `Not enough ${PLURAL[k] ?? ITEMS[k].name.toLowerCase()}`;
   function canPlace(type, gx, gz, rot = 0, free = false) {
     const def = BUILDINGS[type]; if (!def || def.hidden) return no('Locked'); if (!free && G.unlocked && !G.unlocked.has(type)) return no('Locked: needs research');
-    const [w, d] = def.size; let old = null;
+    const [w, d] = def.size; let old = null; if (def.single && types[type]?.length) return no('One is enough'); if (def.reach && F.core && Math.hypot(gx + w / 2 - F.core.cx, gz + d / 2 - F.core.cz) > def.reach) return no(`Has to stand within ${def.reach} m of the core`);
     for (let x = gx; x < gx + w; x++) for (let z = gz; z < gz + d; z++) {
       const e = grid.at(x, z);
       if (e) {
@@ -142,7 +142,7 @@ export function createFactory(G) {
   F.damage = (e, amount, src) => {
     if (!e || !(amount > 0) || !entities.has(e.id) || e.hp <= 0) return false;
     if (!S.auth()) { emit('ent:hurt', { ent: e, amount, src }); return false; }
-    e.hp = Math.max(0, e.hp - amount); if (!hurt.includes(e)) hurt.push(e); emit('ent:hurt', { ent: e, amount, src });
+    if (src === 'enemy' && e.def.frail) amount *= e.def.frail; e.hp = Math.max(0, e.hp - amount); if (!hurt.includes(e)) hurt.push(e); emit('ent:hurt', { ent: e, amount, src });
     if (e.type === 'core') { emit('core:hurt', { hp: e.hp }); if (e.hp <= 0 && !dead) { dead = true; emit('core:die'); } return dead; }
     if (e.hp > 0) return false;
     emit('ent:die', { ent: e, src }); if (entities.has(e.id)) { erase(e, { died: true }); empty(e); } return true;

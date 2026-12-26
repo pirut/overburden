@@ -16,7 +16,7 @@ import { buildItem } from './itemmodels.js';
 
 const PI = Math.PI, HP = PI / 2, clamp = THREE.MathUtils.clamp, lerp = THREE.MathUtils.lerp, smooth = x => x * x * (3 - 2 * x);
 const OFF = 0, GOOD = 1, LOW = 2, BAD = 3; // status light codes
-const FAR = { core: 60, belt: 15, beltL: 15, beltR: 15, splitter: 17, tunnel: 17, inserter: 19, chest: 19, pole: 24, wallcore: 22, wallarm: 22, locker: 18, lamp: 24 }; // metres at which the light model takes over (default 26)
+const FAR = { core: 60, belt: 15, beltL: 15, beltR: 15, splitter: 17, tunnel: 17, inserter: 19, chest: 19, pole: 24, wallcore: 22, wallarm: 22, bastcore: 22, bastarm: 22, bagcore: 20, bagarm: 20, razcore: 18, razarm: 18, locker: 18, lamp: 24 }; // metres at which the light model takes over (default 26)
 const HOLO = new THREE.Color(.42, .80, 1), LINE = new THREE.Color(.16, .60, 1), BADC = new THREE.Color(1, .13, .06);
 
 // ---- shaders ----------------------------------------------------------------------------------------------
@@ -144,7 +144,11 @@ export function createFactoryview(G) {
     const t = T[key] = { key, geo, far, mat, r: geo.boundingSphere.radius + geo.boundingSphere.center.length() * .15, cy: geo.boundingSphere.center.y, lod: FAR[key] ?? 26, insts: [], dirty: false, live: false, near: new Pool(root, geo, mat), dist: far ? new Pool(root, far, mat) : null, cast: lite ? new Pool(root, lite, mat, { shadow: depth }) : null };
     if (!far) t.near.mesh.renderOrder = 4; return t;
   }
-  const keyOf = e => e.type === 'belt' ? (e.from === 'left' ? 'beltL' : e.from === 'right' ? 'beltR' : 'belt') : e.type === 'wall' ? 'wallcore' : e.type;
+  // Barriers: a post in every cell and half a panel toward each neighbour of the same family.
+  const SEG = { wall: ['wallcore', 'wallarm'], bastion: ['bastcore', 'bastarm'], sandbag: ['bagcore', 'bagarm'], razor: ['razcore', 'razarm'] }, BD = G.cfg.BUILDINGS, kin = (type, e) => !!e && !!BD[type].links && BD[e.type]?.links === BD[type].links;
+  const joints = (type, rot, has) => { let m = 0, n = 0; for (let d = 0; d < 4; d++) if (has(d)) { m |= 1 << d; n++; } if (!n) m = rot % 2 ? 5 : 10; else if (n === 1) m |= m > 3 ? m >> 2 : m << 2; return m; };
+  const across = (type, gx, gz, rot, cells) => { const h = d => kin(type, F().at(gx + DIRS[d][0], gz + DIRS[d][1])) || cells?.some(q => q.gx === gx + DIRS[d][0] && q.gz === gz + DIRS[d][1]); return h(0) || h(2) ? 1 : h(1) || h(3) ? 0 : rot & 1 ? 0 : 1; }; // 1: a gate that runs east to west
+  const keyOf = e => e.type === 'belt' ? (e.from === 'left' ? 'beltL' : e.from === 'right' ? 'beltR' : 'belt') : SEG[e.type]?.[0] ?? e.type;
 
   function addInst(v, key) { const t = kind(key), i = { t, v, m: new Float32Array(16), x: 0, y: 0, z: 0, code: 0 }; t.insts.push(i); t.dirty = true; v.insts.push(i); return i; }
   function dropInsts(v) { for (const i of v.insts) { const l = i.t.insts, k = l.indexOf(i); if (k >= 0) { l[k] = l[l.length - 1]; l.pop(); } i.t.dirty = true; } v.insts.length = 0; }
@@ -157,14 +161,14 @@ export function createFactoryview(G) {
   }
   function shape(v) { // (re)create the instances of a building
     const e = v.e; dropInsts(v); v.rot = e.rot; v.from = e.from; v.end = e.end; v.topo = topo; v.key = keyOf(e); addInst(v, v.key); v.reach = null;
-    if (e.type === 'lab') addInst(v, 'labglass'); if (e.type === 'wall') { v.arms = armsOf(e); for (let d = 0; d < 4; d++) if (v.arms >> d & 1) addInst(v, 'wallarm').dir = d; }
+    if (e.type === 'lab') addInst(v, 'labglass'); if (SEG[e.type]) { v.arms = armsOf(e); for (let d = 0; d < 4; d++) if (v.arms >> d & 1) addInst(v, SEG[e.type][1]).dir = d; } if (e.type === 'gate') v.arms = across('gate', e.gx, e.gz, e.rot);
     place(v, 1);
   }
-  function armsOf(e) { let m = 0, n = 0; for (let d = 0; d < 4; d++) if (F().at(e.gx + DIRS[d][0], e.gz + DIRS[d][1])?.type === 'wall') { m |= 1 << d; n++; } if (!n) m = e.rot % 2 ? 5 : 10; else if (n === 1) m |= m > 3 ? m >> 2 : m << 2; return m; }
+  function armsOf(e) { return e.type === 'gate' ? across('gate', e.gx, e.gz, e.rot) : joints(e.type, e.rot, d => kin(e.type, F().at(e.gx + DIRS[d][0], e.gz + DIRS[d][1]))); }
   // k: 0 just placed .. 1 settled
   function place(v, k) {
     const e = v.e; let y = 0, sy = 1, sx = 1; if (k < 1) { const q = 1 - k, b = 1 + 2.2 * -(q ** 3) + 1.2 * q * q; y = -(1 - clamp(b, 0, 1.06)) * Math.max(.5, e.def.height * .75); sy = 1 + Math.sin(k * PI) * .05; sx = 1 - Math.sin(k * PI) * .025; }
-    const yaw = -e.rot * HP + (e.type === 'tunnel' && e.end === 'out' ? PI : 0); for (const i of v.insts) { setM(i, e.cx, y, e.cz, i.dir !== undefined ? -i.dir * HP : i.t.key === 'wallcore' ? 0 : yaw, sx, sy, sx); i.t.dirty = true; }
+    const yaw = -e.rot * HP + (e.type === 'tunnel' && e.end === 'out' ? PI : 0); for (const i of v.insts) { setM(i, e.cx, y, e.cz, i.dir !== undefined ? -i.dir * HP : SEG[e.type] || e.type === 'step' || e.type === 'mine' ? 0 : e.type === 'gate' ? (v.arms ? 0 : HP) : yaw, sx, sy, sx); i.t.dirty = true; }
   }
   function sync() { // match views to factory.entities, whatever happened to them
     const E = F().entities; if (!E) return;
@@ -192,6 +196,8 @@ export function createFactoryview(G) {
       const on = v.sp; v.ph = wrap(v.ph + dt * on * 2.6); const t = v.ph, dip = Math.max(0, Math.sin(t * 2.3)); a[0] = lerp(-.62, .05 + Math.sin(t) * .52, on); a[1] = lerp(0, Math.sin(t * 1.63 + 1) * .5, on); a[2] = lerp(.34, .22 - dip * .34, on); v.sn = wrap((v.sn ?? 0) + dt * on * 14); a[3] = v.sn; v.heat = on * (dip > .6 ? .5 + .5 * Math.sin(clock * 71) * Math.sin(clock * 43) : 0);
     },
     generator(v, e, a, dt) { v.ph = wrap(v.ph + dt * v.sp * 5.5); a[0] = v.ph; v.heat = tau(v.heat, e.active ? .45 + .55 * (e.load ?? 1) : 0, 2, dt); },
+    gate(v, e, a, dt) { a[0] = -1.72 * (v.op = tau(v.op ?? 0, e.ajar ? 1 : 0, 9, dt)); },
+    mine(v, e, a, dt) { v.heat = .4 + .6 * (Math.sin(clock * 3 + v.id) > .7); },
     lab(v, e, a, dt) { v.ph = wrap(v.ph + dt * (.08 + .5 * v.sp)); a[0] = v.ph; a[1] = -v.ph * .8 + Math.sin(clock * .7 + v.id) * .7 * v.sp; a[2] = Math.sin(clock * 1.9 + v.id) * .07 * v.sp; v.heat = v.sp * (.6 + .4 * Math.sin(clock * 6)); },
     turret(v, e, a, dt) { gunPose(v, e, a); const s = v.gs; a[2] = s ? s.recoil * (s.side || 1) * .2 : 0; a[3] = s ? s.spin : 0; },
     mortar(v, e, a) { gunPose(v, e, a); a[2] = v.gs ? v.gs.recoil * .3 : 0; },
@@ -295,11 +301,11 @@ export function createFactoryview(G) {
       const def = G.cfg.BUILDINGS[type], far = cells.length > 5, last = cells[cells.length - 1], me = fakeEnt(type, last), one = cells.length === 1, now = {};
       flatAdd(3, Math.floor(me.cx) + .5, .035, Math.floor(me.cz) + .5, 26, 26, 0, LINE, G.view === 'tactical' ? 1 : 1.25);
       for (const c of cells) {
-        const e = fakeEnt(type, c), col = c.ok ? LINE : BADC; let key = type === 'wall' ? 'wallcore' : type; if (type === 'belt') { e.from = beltFrom(c, cells); key = keyOf(e); } if (type === 'tunnel') e.end = F().tunnelEnd?.(c.gx, c.gz, c.rot)?.end ?? 'in';
+        const e = fakeEnt(type, c), col = c.ok ? LINE : BADC; let key = SEG[type]?.[0] ?? type; if (type === 'belt') { e.from = beltFrom(c, cells); key = keyOf(e); } if (type === 'tunnel') e.end = F().tunnelEnd?.(c.gx, c.gz, c.rot)?.end ?? 'in';
         const v = { e, type, a: new Float32Array(4), b: new Float32Array([c.ok ? 1 : 0, .6, 0, 1]), insts: [], sp: 0, ph: 0, heat: 0, pw: 1, idle: 0, hit: 0, id: 0, reach: null }; if (type === 'inserter') { v.reach = [armEnd(e, -1), armEnd(e, 1)]; e.arm = e.parm = .82; } POSE[type]?.(v, e, v.a, 0); if (type === 'drill') { v.a[1] = .2; v.a[3] = 0; }
         const add = (k, yaw) => { const p = ghostPool(k, far); ghosts[p.id] = p; now[p.id] = p; if (p.n >= p.cap) p.make(p.cap * 2); const i = { t: { cy: 0 }, m: p.M.array.subarray(p.n * 16, p.n * 16 + 16) }; setM(i, e.cx, .012, e.cz, yaw, 1.004, 1.004, 1.004); p.A.array.set(v.a, p.n * 4); p.B.array.set(v.b, p.n * 4); p.n++; };
-        const yaw = -c.rot * HP + (e.end === 'out' ? PI : 0); add(key, type === 'wall' ? 0 : yaw);
-        if (type === 'wall') { let m = 0, n = 0; for (let d = 0; d < 4; d++) { const x = c.gx + DIRS[d][0], z = c.gz + DIRS[d][1]; if (F().at(x, z)?.type === 'wall' || cells.some(q => q.gx === x && q.gz === z)) { m |= 1 << d; n++; } } if (!n) m = c.rot % 2 ? 5 : 10; else if (n === 1) m |= m > 3 ? m >> 2 : m << 2; for (let d = 0; d < 4; d++) if (m >> d & 1) add('wallarm', -d * HP); }
+        const yaw = -c.rot * HP + (e.end === 'out' ? PI : 0); add(key, SEG[type] || type === 'step' || type === 'mine' ? 0 : type === 'gate' ? (across('gate', c.gx, c.gz, c.rot, cells) ? 0 : HP) : yaw);
+        if (SEG[type]) { const m = joints(type, c.rot, d => { const x = c.gx + DIRS[d][0], z = c.gz + DIRS[d][1]; return kin(type, F().at(x, z)) || cells.some(q => q.gx === x && q.gz === z); }); for (let d = 0; d < 4; d++) if (m >> d & 1) add(SEG[type][1], -d * HP); }
         flatAdd(0, e.cx, .05, e.cz, e.w, e.d, 0, col, .9, c.ok ? .8 : 1);
         if (type === 'belt' || type === 'splitter' || type === 'tunnel') { if (one || cells.indexOf(c) % 2 === 0) flatAdd(2, e.cx, type === 'belt' ? .47 : .74, e.cz, .95, .5, -c.rot * HP, col, 1.6, 2); }
         else if (one) { const q = DIRS[c.rot]; if (type === 'inserter') { flatAdd(2, e.cx - q[0], .5, e.cz - q[1], .9, .45, -c.rot * HP, col, 1.2, 2); flatAdd(2, e.cx + q[0], .5, e.cz + q[1], .9, .45, -c.rot * HP, col, 1.6, 2); } else { const o = F().outCell?.(type, c.gx, c.gz, c.rot, [0, 0]) ?? null; if (o) flatAdd(2, o[0] + .5 + q[0] * .1, .2, o[1] + .5 + q[1] * .1, 1.15, .8, -c.rot * HP, col, 1.6, 2); else if (def.ammo || type === 'lamp' || type === 'locker') flatAdd(2, e.cx + q[0] * (e.w / 2 + .5), .1, e.cz + q[1] * (e.d / 2 + .5), .8, .6, -c.rot * HP, col, 1.1, 2); } }
@@ -397,7 +403,7 @@ export function createFactoryview(G) {
     try {
       const S = studio ?? openStudio(), R = G.renderer, bits = [], add = (key, yaw = 0, at = [0, 0, 0], pose) => { const t = kind(key), g = new THREE.BufferGeometry(); for (const k in t.geo.attributes) g.setAttribute(k, t.geo.attributes[k]); g.setIndex(t.geo.index); g.setAttribute('iA', new THREE.InstancedBufferAttribute(new Float32Array(pose ?? [0, 0, 0, 0]), 4)); g.setAttribute('iB', new THREE.InstancedBufferAttribute(new Float32Array([1, .8, 0, 1]), 4)); const m = new THREE.InstancedMesh(g, t.mat, 1); m.setMatrixAt(0, bm.makeRotationY(yaw).setPosition(...at)); m.box = t.geo.boundingBox; m.yaw = yaw; m.at = at; bits.push(m); };
       if (item) { const g = buildItem(type, 0); g.setAttribute('iA', REST); g.setAttribute('iB', RESTB); const m = new THREE.InstancedMesh(g, itemMat, 1); m.setMatrixAt(0, bm.identity()); m.box = g.boundingBox; m.at = [0, 0, 0]; m.yaw = 0; bits.push(m); }
-      else if (type === 'wall') { for (const x of [-1, 0, 1]) { add('wallcore', 0, [0, 0, x]); for (const s of [1, 3]) add('wallarm', -s * HP, [0, 0, x]); } } else if (type === 'belt') { add('belt', 0, [.5, 0, 0]); add('belt', 0, [-.5, 0, 0]); } else { let ps = POSES[type]; if (type === 'inserter') { const v = { e: { arm: 1, parm: 1, rot: 0, gx: 9e5, gz: 0 }, reach: [[1, tipY], [1, tipY]] }; ps = new Float32Array(4); armPose(v, v.e, ps); ps[0] = -.15; } add(type, 0, [0, 0, 0], ps); if (type === 'lab') add('labglass'); }
+      else if (SEG[type]) { for (const x of [-1, 0, 1]) { add(SEG[type][0], 0, [0, 0, x]); for (const s of [1, 3]) add(SEG[type][1], -s * HP, [0, 0, x]); } } else if (type === 'gate') add('gate', HP); else if (type === 'belt') { add('belt', 0, [.5, 0, 0]); add('belt', 0, [-.5, 0, 0]); } else { let ps = POSES[type]; if (type === 'inserter') { const v = { e: { arm: 1, parm: 1, rot: 0, gx: 9e5, gz: 0 }, reach: [[1, tipY], [1, tipY]] }; ps = new Float32Array(4); armPose(v, v.e, ps); ps[0] = -.15; } add(type, 0, [0, 0, 0], ps); if (type === 'lab') add('labglass'); }
       // three-quarter view from the front right, framed on the projected silhouette
       const dir = item ? tmp.set(.62, .78, .86) : tmp.set(.86, type === 'belt' ? .85 : .62, .8); dir.normalize(); S.cam.position.copy(dir).multiplyScalar(30); S.cam.lookAt(0, 0, 0); S.cam.updateMatrixWorld(); let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; const c = V3(); for (const m of bits) { S.sc.add(m); m.frustumCulled = false; const P = m.geometry.attributes.position, rg = item ? null : POSES[type]; m.getMatrixAt(0, bm); for (let i = 0; i < P.count; i += rg || type === 'inserter' ? 1 : 2) { c.fromBufferAttribute(P, i); if (!item) posed(type, c, m); c.applyMatrix4(bm).applyMatrix4(S.cam.matrixWorldInverse); x0 = Math.min(x0, c.x); x1 = Math.max(x1, c.x); y0 = Math.min(y0, c.y); y1 = Math.max(y1, c.y); } }
       if (type === 'pole' || type === 'lamp') y0 = y1 - (y1 - y0) * (type === 'pole' ? .47 : .42); const h = Math.max(x1 - x0, y1 - y0) * .53, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2; Object.assign(S.cam, { left: cx - h, right: cx + h, top: cy + h, bottom: cy - h }); S.cam.updateProjectionMatrix();
@@ -417,7 +423,7 @@ export function createFactoryview(G) {
     if (list.length !== fac.entities.size || --sweep < 0 || lastTopo !== topo) { sweep = 45; lastTopo = topo; sync(); }
     see();
     for (let n = 0; n < list.length; n++) {
-      const v = list[n], e = v.e; if (quiet.size && quiet.delete(v.id)) v.pop = -1; if (v.rot !== e.rot || v.end !== e.end || (e.type === 'belt' && v.from !== e.from)) shape(v); else if (v.topo !== topo) { v.topo = topo; v.reach = null; if (e.type === 'wall' && armsOf(e) !== v.arms) shape(v); }
+      const v = list[n], e = v.e; if (quiet.size && quiet.delete(v.id)) v.pop = -1; if (v.rot !== e.rot || v.end !== e.end || (e.type === 'belt' && v.from !== e.from)) shape(v); else if (v.topo !== topo) { v.topo = topo; v.reach = null; if ((SEG[e.type] || e.type === 'gate') && armsOf(e) !== v.arms) shape(v); }
       if (v.pop >= 0) { v.pop += dt / .42; if (v.pop >= 1) { v.pop = -1; place(v, 1); if (e.type === 'pole') wiresDirty = true; } else place(v, v.pop); }
       // Things out of sight keep their clocks running but only pose now and then.
       const c = v.insts[0].code; if (!c && (n + sweep) % 6) { v.lag += dt; continue; } if (pose(v, dt + v.lag)) for (const i of v.insts) i.t.live = true; v.lag = 0;
@@ -427,7 +433,7 @@ export function createFactoryview(G) {
   }
   let lastTopo = -1;
   function count() { let calls = 0, tris = 0; root.traverse(m => { if (!m.isMesh || !m.visible) return; const n = m.castShadow ? null : m.isInstancedMesh ? m.count : 1; if (n === 0) return; calls++; }); for (const k in T) for (const p of [T[k].near, T[k].dist, T[k].cast]) if (p?.n) tris += p.n * p.src.index.count / 3; for (const k in IT) for (const p of [IT[k].near, IT[k].far]) tris += p.n * p.src.index.count / 3; stats.calls = calls; stats.tris = tris; return stats; }
-  function preload() { for (const k of ['core', 'belt', 'beltL', 'beltR', 'splitter', 'tunnel', 'inserter', 'chest', 'drill', 'furnace', 'assembler', 'generator', 'pole', 'lab', 'labglass', 'wallcore', 'wallarm', 'turret', 'mortar', 'tesla', 'locker', 'lamp']) kind(k); for (const id of itemIds) itemKind(id); }
+  function preload() { for (const k of ['core', 'belt', 'beltL', 'beltR', 'splitter', 'tunnel', 'inserter', 'chest', 'drill', 'furnace', 'assembler', 'generator', 'pole', 'lab', 'labglass', 'wallcore', 'wallarm', 'bastcore', 'bastarm', 'bagcore', 'bagarm', 'razcore', 'razarm', 'gate', 'step', 'mine', 'turret', 'mortar', 'tesla', 'locker', 'lamp', 'transmitter']) kind(k); for (const id of itemIds) itemKind(id); }
   preload();
   return { update, icon, stats, count, preload, setNight: v => { forced = v; }, root };
 }

@@ -5,11 +5,11 @@ import * as THREE from 'three';
 import { peerTransport, tabTransport } from './transport.js';
 import { COLORS } from './players.js';
 
-const VERSION = 1, MAX = 4, LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ', LAG = 110; // ms behind for smooth motion
+const VERSION = 2, MAX = 4, LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ', LAG = 110; // ms behind for smooth motion
 const r2 = n => Math.round(n * 100) / 100, r3 = n => Math.round(n * 1000) / 1000, vec = v => [r2(v.x), r2(v.y), r2(v.z)], unvec = a => new THREE.Vector3(+a?.[0] || 0, +a?.[1] || 0, +a?.[2] || 0), num = (v, lo, hi) => Math.min(hi, Math.max(lo, +v || 0));
 const FLAGS = ['sprint', 'slide', 'crouch', 'ads', 'grounded'];
 const FACTORY_CALLS = ['place', 'remove', 'rotate', 'setRecipe', 'insertByHand', 'handCraft', 'cancelCraft', 'repair'];
-const RELAY = ['wave:warn', 'wave:start', 'wave:clear', 'phase', 'core:hurt', 'turret:empty', 'power:low', 'camp:clear', 'enemy:grenade', 'objective'];
+const RELAY = ['wave:warn', 'wave:start', 'wave:clear', 'phase', 'core:hurt', 'turret:empty', 'power:low', 'camp:clear', 'enemy:grenade', 'objective', 'finale:stage', 'finale:start', 'finale:off', 'set:clear', 'win'];
 
 export function createNet(G) {
   let tp = null, keys = new Map() /* transport key → player id */, clock = 0, tState = 0, tFoes = 0, tWorld = 0, tEnts = 0, tGlobals = 0, tPing = 0, cursor = 0, quiet = false, raw = null, lastResearch = '', nextId = 2; const hurtQ = new Map(), weaponIds = Object.keys(G.cfg.WEAPONS);
@@ -79,7 +79,7 @@ export function createNet(G) {
       let dy = q[4] - s[4]; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); p.yaw = s[4] + dy * k; p.pitch = mix(s[5], q[5]); const f = s[6]; FLAGS.forEach((n, j) => { p.st[n] = !!(f & 1 << j); }); p.alive = !!(f & 32); p.reloading = !!(f & 64); p.building = !!(f & 128); p.weapon = weaponIds[s[7]] ?? 'kestrel'; p.hp = s[8]; p.maxHp = s[9]; p.score = s[10]; p.kills = s[11]; p.adsT += ((p.st.ads ? 1 : 0) - p.adsT) * Math.min(1, real * 10);
     }
   };
-  const worldState = () => { const s = G.state, w = G.waves; return { phase: s.phase, wave: s.wave, timer: r2(s.timer), kills: s.kills, time: Math.round(s.time), next: w.next, left: w.remaining, core: r2(G.factory.core?.hp ?? 0), story: G.story?.state?.() }; };
+  const worldState = () => { const s = G.state, w = G.waves; return { phase: s.phase, wave: s.wave, timer: r2(s.timer), kills: s.kills, time: Math.round(s.time), next: w.next, left: w.remaining, core: r2(G.factory.core?.hp ?? 0), story: G.story?.state?.(), finale: G.finale?.state?.(), lost: G.rebuild?.n ?? 0, diff: s.diff, sets: w.sets }; };
   const snapshot = id => ({ id, seed: G.seed, world: G.world.serialize?.(), camps: G.enemies.campState?.(), state: worldState(), ents: [...G.factory.entities.values()].map(G.factory.packEnt), globals: G.factory.packGlobals(), research: G.research.serialize(), peers: N.peers });
   const roster = () => { for (const q of N.peers) { if (q.id === N.id) continue; const p = G.players.byId(q.id); p ? Object.assign(p, { name: q.name, color: q.color }) : G.players.addRemote(q.id, q.name, q.color); } for (const p of [...G.players.list]) if (!p.local && !N.peers.some(q => q.id === p.id)) G.players.remove(p.id); };
 
@@ -95,7 +95,7 @@ export function createNet(G) {
     pong(d, key) { const q = N.peers.find(p => p.id === keys.get(key)); if (q) { q.ping = Math.round(clock - d); if (Math.random() < .3) all('peers', N.peers); G.bus.emit('net:ping', {}); } },
     hit(d, key) { const e = G.enemies.byId(d[0]); if (e && !e.dead) G.enemies.damage(e, num(d[1], 0, 2500), { src: 'player', by: keys.get(key), weak: !!d[2], weapon: String(d[3]), point: d[4] ? unvec(d[4]) : undefined, dir: d[5] ? unvec(d[5]) : undefined }); },
     call(d) { if (!FACTORY_CALLS.includes(d?.m)) return; const f = G.factory, args = [...d.a]; if (!['place', 'handCraft', 'cancelCraft'].includes(d.m)) { args[0] = f.entities.get(args[0]); if (!args[0] || (d.m === 'remove' && args[0].type === 'core')) return; } if (d.m === 'place') args[4] = { recipe: args[4]?.recipe }; if (d.m === 'repair') { if (!(f.stock.iron_plate >= 1)) return; f.take('iron_plate', 1); args[1] = num(args[1], 0, 80); } const ent = f[d.m](...args); if (['rotate', 'setRecipe', 'insertByHand', 'repair'].includes(d.m)) all('f', [f.packEnt(args[0])], true); return ent; },
-    req(d, key) { if (d.what === 'supply' && d.kind in G.cfg.AMMO_PER_BOX) { const n = G.supply.draw(d.kind, num(d.n, 0, 3) | 0); if (n) sendTo(key, 'supply', [d.kind, n], true); } if (d.what === 'research' && G.cfg.TECH[d.id]) G.research.set(d.id); if (d.what === 'early') G.waves.callEarly(); if (d.what === 'gunship') { G.streaks.launch(); all('gunship', 0, true, key); } },
+    req(d, key) { if (d.what === 'supply' && d.kind in G.cfg.AMMO_PER_BOX) { const n = G.supply.draw(d.kind, num(d.n, 0, 3) | 0); if (n) sendTo(key, 'supply', [d.kind, n], true); } if (d.what === 'research' && G.cfg.TECH[d.id]) G.research.set(d.id); if (d.what === 'early') G.waves.callEarly(); if (d.what === 'air') G.finale.start(); if (d.what === 'rebuild') G.rebuild.all(); if (d.what === 'gunship') { G.streaks.launch(); all('gunship', 0, true, key); } },
     shot(d, key) { d = { ...d, by: keys.get(key) }; all('shot', d, false, key); remoteShot(d); }, proj(d, key) { d.by = keys.get(key); all('proj', d, true, key); remoteProjectile(d); }, mark(d, key) { d.by = keys.get(key); all('mark', d, true, key); mark(d); },
   };
   const asClient = {
@@ -104,8 +104,8 @@ export function createNet(G) {
     start(d) { wrap(); set('playing'); G.deploy(null, () => { const f = G.factory; for (const id of [...f.entities.keys()]) if (!d.ents.some(e => e.id === id)) f.dropEnt(id, true); quiet = true; for (const e of d.ents) f.applyEnt(e, true); f.applyGlobals(d.globals); quiet = false; asClient.research(d.research, true); asClient.s(d.state); G.world.load?.(d.world); G.enemies.loadCamps?.(d.camps); roster(); }, +d.seed >>> 0); },
     ps(list) { for (const s of list) takeState(s); }, e(d) { G.enemies.applyPack?.(d); }, g(d) { G.factory.applyGlobals(d); }, f(list) { for (const e of list) G.factory.applyEnt(e); },
     op(d) { d.del ? G.factory.dropEnt(d.del, !!d.q, !!d.die) : G.factory.applyEnt(d.e, !!d.q); }, hp(list) { for (const [id, hp] of list) { const e = G.factory.entities.get(id); if (e) { const amount = e.hp - hp; e.hp = hp; if (amount > 0) G.bus.emit('ent:hurt', { ent: e, amount }); } } },
-    s(d) { const s = G.state; s.phase = d.phase; s.wave = d.wave; s.timer = d.timer; s.kills = Math.max(s.kills, d.kills); G.waves.next = d.next; G.waves.remaining = d.left; if (G.factory.core) G.factory.core.hp = d.core; G.story?.apply?.(d.story); },
-    research(d, silent) { for (const id of d.done) if (!G.research.done.has(id) && G.cfg.TECH[id]) { G.research.finish(id); if (!silent) G.bus.emit('research:done', { id }); } G.research.progress = d.progress; G.research.active = d.active; },
+    s(d) { const s = G.state; s.phase = d.phase; s.wave = d.wave; s.timer = d.timer; s.kills = Math.max(s.kills, d.kills); G.waves.next = d.next; if (d.sets) G.waves.sets = d.sets; if (d.diff) s.diff = d.diff; G.waves.remaining = d.left; if (G.factory.core) G.factory.core.hp = d.core; G.story?.apply?.(d.story); G.finale?.apply?.(d.finale); if ((d.lost | 0) !== G.rebuild?.n) G.rebuild?.count?.(d.lost); },
+    research(d, silent) { for (const id of d.done) if (!G.research.done.has(id) && G.cfg.TECH[id]) { G.research.finish(id); if (!silent) G.bus.emit('research:done', { id }); } G.research.progress = d.progress; G.research.active = d.active; G.research.queue = Array.isArray(d.queue) ? d.queue.filter(id => G.cfg.TECH[id]) : []; },
     ev([name, d]) { if (!RELAY.includes(name) && name !== 'core:die') return; if (d.ent) d.ent = G.factory.entities.get(d.ent); if (d.pos) d.pos = unvec(d.pos); G.bus.emit(name, { ...d, net: true }); },
     kill(d) { G.enemies.kill?.(d.id, { ...d, pos: unvec(d.pos) }); }, blow(d) { G.bus.emit('enemy:hit', { enemy: G.enemies.byId(d[0]), amount: d[1], weak: !!d[2], killed: !!d[3], src: 'player', by: N.id, explosive: true, net: true }); },
     hurt(d) { G.player.damage(num(d[0], 0, 400), d[1] ? unvec(d[1]) : null, d[2]); }, supply(d) { G.supply.give(d[0], num(d[1], 0, 3)); }, gunship() { G.streaks.launch(); },
@@ -137,6 +137,6 @@ export function createNet(G) {
   G.bus.on('enemy:kill', d => { if (hosting()) all('kill', { id: d.enemy.id, src: d.src, weapon: d.weapon, weak: d.weak, by: d.by ?? N.id, pos: vec(d.pos ?? d.enemy.pos) }, true); });
   G.bus.on('enemy:hit', d => { if (hosting() && d.explosive && d.by && d.by !== N.id) { const k = keyOf(d.by); if (k) sendTo(k, 'blow', [d.enemy.id, r2(d.amount), d.weak ? 1 : 0, d.killed ? 1 : 0], true); } });
   G.bus.on('shot', d => { if (N.online && N.status === 'playing') up('shot', { w: d.weapon, d: [r3(d.dir.x), r3(d.dir.y), r3(d.dir.z)], by: N.id }, false); });
-  for (const name of [...RELAY, 'core:die']) G.bus.on(name, d => { if (hosting() && !d.net) all('ev', [name, { ...d, ent: d.ent?.id, pos: d.pos ? vec(d.pos) : undefined }], true); });
+  for (const name of [...RELAY, 'core:die']) G.bus.on(name, d => { if (hosting() && !d.net) all('ev', [name, { ...d, ent: d.ent?.id, enemy: undefined, pos: d.pos ? vec(d.pos) : undefined }], true); }); // an enemy knows his squad and the squad knows him, so he never travels whole
   return N;
 }

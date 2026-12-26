@@ -151,7 +151,7 @@ export const RIGS = {
   mortar: [J('rot', [0, 0, 0], [0, 1, 0], [1, 0, 0, 0]), J('rot', [-.1, GUN.mortar.y, 0], [0, 0, 1], [0, 1, 0, 0], 1), J('push', [0, 0, 0], [-1, 0, 0], [0, 0, 1, 0], 2)],
   tesla: [J('rot', [0, 0, 0], [0, 1, 0], [1, 0, 0, 0]), J('rot', [0, 0, 0], [0, 1, 0], [-1.6, 0, 0, 0])],
   splitter: [J('rot', [0, 0, 0], [0, 1, 0], [0, 1, 0, 0])],
-  chest: [], locker: [J('rot', [.4, 0, .4], [0, 1, 0], [-1, 0, 0, 0]), J('rot', [.4, 0, -.4], [0, 1, 0], [1, 0, 0, 0])],
+  gate: [J('slide', [0, 0, 0], [0, 1, 0], [1, 0, 0, 0])], chest: [], locker: [J('rot', [.4, 0, .4], [0, 1, 0], [-1, 0, 0, 0]), J('rot', [.4, 0, -.4], [0, 1, 0], [1, 0, 0, 0])],
   core: [J('rot', [-1.05, 0, 1.05], [0, 1, 0], [1, 0, 0, 0]), J('rot', [0, 0, 0], [0, 1, 0], [0, 1, 0, 0]), J('rot', [0, 0, 0], [0, 1, 0], [0, -.7, 0, 0])],
 };
 export function rigUniforms(type) {
@@ -323,6 +323,33 @@ function wallarm(k) {
   for (const s of [-1, 1]) { k.extrude([[.19, .34], [.07, .34], [.04, 1.8], [.09, 1.8]], .5, { ...bone([0, 0, 0], [0, s * HP, 0]), b: 0 }); k.push([0, .92, s * .155], [s * -.066, s > 0 ? 0 : PI, 0]); if (!k.lod) { k.box(.4, .5, .03, bone([0, .12, .01], undefined, { b: .012 })); k.box(.42, .05, .04, steel([0, -.3, .02], undefined, { flat: 1 })); } k.hazard(.5, .14, { at: [0, .56, .0] }); k.pop(); }
   k.box(.5, .12, .24, orange([0, 1.86, 0], undefined, { b: .02 })); k.box(.5, .04, .1, steel([0, 1.94, 0], undefined, { flat: 1 })); k.pop();
 }
+// Reinforced wall: thicker, taller, steel ribs, the same post and panel idea.
+function bastcore(k) {
+  k.prism(oct(.42, .42, .12), 0, .4, conc(), { bv: .05 }); k.loft([{ p: oct(.32, .32, .08), y: .36 }, { p: oct(.26, .26, .07), y: 2.24 }, { p: oct(.24, .24, .06), y: 2.3, edge: 1 }], { ...gun(), c: 0x3d444a }); k.prism(oct(.3, .3, .08), 1.96, 2.4, orange()); k.prism(oct(.35, .35, .09), .4, .56, orange()); k.bolts([[.28, .56, .28], [-.28, .56, .28], [.28, .56, -.28], [-.28, .56, -.28]], .035);
+}
+function bastarm(k) {
+  k.push([.25, 0, 0]); k.extrude([[-.4, 0], [.4, 0], [.32, .4], [-.32, .4]], .5, { ...conc([0, 0, 0], [0, HP, 0]), b: 0 });
+  for (const s of [-1, 1]) { k.extrude([[.29, .4], [.1, .4], [.06, 2.2], [.2, 2.2]], .5, { ...steel([0, 0, 0], [0, s * HP, 0]), c: 0x8b9298, b: 0 }); k.push([0, 1.1, s * .255], [s * -.05, s > 0 ? 0 : PI, 0]); if (!k.lod) { k.box(.06, 1.5, .07, gun([-.13, .1, .02])); k.box(.06, 1.5, .07, gun([.13, .1, .02])); k.bolts([[-.13, .7, .07], [.13, .7, .07], [-.13, -.5, .07], [.13, -.5, .07]], .022, { rot: [HP, 0, 0] }); } k.hazard(.5, .16, { at: [0, .82, .03] }); k.pop(); }
+  k.box(.5, .14, .46, orange([0, 2.26, 0], undefined, { b: .02 })); k.box(.5, .05, .2, steel([0, 2.36, 0], undefined, { flat: 1 })); k.pop();
+}
+const bagAt = (k, x, y, z, yaw, s = 1) => k.box(.46 * s, .2, .3, { c: [0xa99470, 0x9c8762, 0xb29d79][(Math.abs(x * 37 + y * 91 + z * 53) | 0) % 3], r: .95, m: 0, w: 0, b: k.lod ? 0 : .07, keep: 1, at: [x, y, z], rot: [0, yaw, 0] });
+function bagcore(k) { for (let r = 0; r < 5; r++) { bagAt(k, 0, .1 + r * .19, .13 - r * .012, r % 2 ? HP : .06, .98); bagAt(k, 0, .1 + r * .19, -.13 + r * .012, r % 2 ? HP : -.05, .98); } }
+function bagarm(k) { for (let r = 0; r < 5; r++) for (const z of [-1, 1]) { if (r === 4 && z < 0) continue; bagAt(k, .3 + (r % 2) * .04, .1 + r * .19, z * (.15 - r * .012), (r * 7 % 5 - 2) * .04); } }
+function razcore(k) { for (const s of [-1, 1]) k.push([0, .4, 0], [0, 0, s * .5]).box(.05, .95, .05, gun(undefined, undefined, { flat: 1, keep: 1 })).pop(); k.box(.3, .04, .3, gun([0, .02, 0], undefined, { flat: 1 })); }
+function razarm(k) {
+  const n = k.lod ? 2 : 4; for (let i = 0; i < n; i++) { const x = (i + .5) / n * .5; k.torus(.33, .011, { ...steel([x, .37, 0], [0, HP + (i % 2 ? .22 : -.22), 0]), seg: 16, tseg: 4, keep: 1 }); if (!k.lod) for (let j = 0; j < 6; j++) { const a = j / 6 * PI * 2 + i; k.box(.012, .09, .012, steel([x, .37 + sin2(a) * .33, cos2(a) * .33], [a, .4, 0], { flat: 1, keep: 1 })); } }
+  k.tube([[0, .72, 0], [.25, .69, .02], [.5, .72, 0]], .009, steel(undefined, undefined, { keep: 1 }));
+}
+const sin2 = Math.sin, cos2 = Math.cos;
+// Gate: runs along X, a leaf that drops into the ground.
+function gate(k) {
+  for (const s of [-1, 1]) { k.push([s * .43, 0, 0]); k.prism(oct(.12, .34, .05), 0, .3, conc()); k.box(.16, 1.9, .42, gun([0, 1.05, 0], undefined, { b: .02 })); k.box(.18, .16, .46, orange([0, 1.92, 0], undefined, { b: .02 })); k.box(.02, .34, .05, status([-s * .085, 1.5, .16])); k.box(.02, .34, .05, status([-s * .085, 1.5, -.16])); k.pop(); }
+  k.box(.74, .05, .4, dark([0, .02, 0], undefined, { flat: 1, keep: 1 })); k.on(1); k.box(.72, 1.72, .12, bone([0, .9, 0], undefined, { b: .02, keep: 1 })); for (const s of [-1, 1]) { k.push([0, .9, s * .066], [0, s > 0 ? 0 : PI, 0]); k.hazard(.7, .16, { at: [0, .66, .004] }); k.box(.5, .08, .03, orange([0, .1, .01], undefined, { flat: 1 })); if (!k.lod) k.vent(.44, .5, 5, { at: [0, -.4, 0], frame: gun }); k.pop(); } k.on(0);
+}
+function step(k) {
+  for (const x of [-.4, .4]) for (const z of [-.4, .4]) k.box(.09, .74, .09, gun([x, .37, z], undefined, { flat: 1, keep: 1 })); k.box(1, .08, 1, orange([0, .74, 0], undefined, { b: .015 })); k.box(.96, .03, .96, steel([0, .785, 0], undefined, { flat: 1 })); for (const z of [-.3, -.1, .1, .3]) k.box(.94, .012, .04, dark([0, .803, z], undefined, { flat: 1 })); for (const s of [-1, 1]) { k.box(.8, .05, .05, steel([0, .38, s * .42], [0, 0, s * .5], { flat: 1 })); k.box(.05, .05, .8, steel([s * .42, .38, 0], [s * .5, 0, 0], { flat: 1 })); }
+}
+function mine(k) { k.cyl(.3, .34, .08, { ...gun([0, .04, 0]), seg: 14, keep: 1 }); k.cyl(.2, .22, .05, { ...orange([0, .095, 0]), seg: 12, keep: 1 }); k.cyl(.05, .05, .03, { ...heat([0, .13, 0]), seg: 8 }); for (let i = 0; i < 4; i++) k.box(.06, .03, .14, steel([Math.cos(i * HP) * .3, .05, Math.sin(i * HP) * .3], [0, -i * HP + HP, 0], { flat: 1 })); }
 function turret(k) {
   // plinth
   k.prism(oct(.96, .96, .3), 0, .16, dark()); k.loft([{ p: oct(.9, .9, .28), y: .14 }, { p: oct(.72, .72, .24), y: .78 }, { p: oct(.68, .68, .22), y: .83, edge: 1 }], bone()); for (let i = 0; i < 4; i++) { k.push([0, 0, 0], [0, i * HP, 0]); k.push([.835, .46, 0], [0, 0, .27]); k.box(.05, .42, .74, i === 2 ? gun() : bone(), {}); k.pop(); k.pop(); }
@@ -354,6 +381,19 @@ function tesla(k) {
   // crown
   k.lathe([[.2, 4.3], [.42, 4.36], [.44, 4.42], [.2, 4.48]], { ...bone(), seg: 18 }); k.push([0, 4.86, 0]); k.torus(.5, .115, { c: 0xb9c2c8, m: 1, r: .2, w: .1, rot: [HP, 0, 0], seg: 24, tseg: 8 }); k.sphere(.2, { ...charge(undefined, undefined, { e: 6 }), seg: 14 }); for (let i = 0; i < 4; i++) k.box(.36, .03, .03, steel([Math.cos(i * HP) * .3, 0, Math.sin(i * HP) * .3], [0, -i * HP, 0], { flat: 1, keep: 1 })); k.cyl(.025, .07, .3, { ...steel([0, .24, 0]), seg: 8, b: 0 }); k.sphere(.045, { ...charge([0, .4, 0]), seg: 8 }); k.pop(); k.cyl(.1, .13, .3, { ...ceram([0, 4.6, 0]), seg: 10 });
   k.on(1); for (let i = 0; i < 3; i++) { const a = i / 3 * PI * 2; k.box(.16, .11, .2, orange([Math.cos(a) * .66, 2.02, Math.sin(a) * .66], [0, -a, 0])); } k.torus(.66, .022, { ...steel([0, 2.02, 0], [HP, 0, 0]), seg: 22, tseg: 5, keep: 1 }); k.on(2); for (let i = 0; i < 2; i++) { const a = i * PI; k.box(.13, .1, .17, orange([Math.cos(a) * .55, 3.24, Math.sin(a) * .55], [0, -a, 0])); } k.torus(.55, .02, { ...steel([0, 3.24, 0], [HP, 0, 0]), seg: 20, tseg: 5, keep: 1 }); k.on(0);
+}
+// The foot of the transmitter: slab, plinth, equipment hut and feeder drums. The mast itself is raised by finale.js.
+function transmitter(k) {
+  k.prism(oct(2.46, 2.46, .5), 0, .2, conc()); k.prism(oct(2.05, 2.05, .42), .2, .5, dark()); k.loft([{ p: oct(1.98, 1.98, .4), y: .48 }, { p: oct(1.86, 1.86, .38), y: 1.5 }, { p: oct(1.8, 1.8, .36), y: 1.58, edge: 1 }], bone());
+  for (let i = 0; i < 4; i++) { const a = i * HP; k.push([0, 0, 0], [0, -a, 0]);
+    k.push([1.95, .98, 0], [0, HP, 0]); k.hazard(2.4, .13, { at: [0, -.36, .03] }); if (i % 2) k.vent(1.5, .5, 7, { at: [0, .08, .02], frame: gun }); else { k.box(1.6, .5, .05, gun([0, .1, .02])); k.stencil('11', .34, { at: [-.5, .1, .06] }); k.box(.62, .1, .03, core([.36, .18, .06])); k.box(.62, .05, .03, status([.36, .02, .06])); } k.pop();
+    k.push([1.78, 1.5, 1.78]); k.box(.62, .32, .62, orange([0, .05, 0], undefined, { b: .04 })); k.box(.36, 1.7, .36, gun([0, .95, 0], undefined, { b: .03 })); k.box(.46, .12, .46, orange([0, 1.66, 0])); k.bolts([[.24, .22, .24], [-.24, .22, .24], [.24, .22, -.24], [-.24, .22, -.24]], .035); k.pop();
+    k.box(.14, .14, 3.2, steel([1.78, 2.9, 0], undefined, { b: .02 })); k.pop(); }
+  // hut, transformer and feeder on the deck
+  k.box(1.5, 1.05, 1.1, bone([-.5, 2.1, .5], undefined, { b: .05 })); k.box(1.56, .12, 1.16, orange([-.5, 2.66, .5])); k.push([.26, 2.1, .5], [0, HP, 0]).vent(.7, .5, 5, { frame: dark }).pop(); k.box(.03, .3, .5, cool([-1.265, 2.15, .5]));
+  for (const z of [-.95, -.35]) { k.cyl(.3, .3, .95, { ...orange([.75, 2.05, z]), seg: 14 }); k.lathe([[.08, 0], [.17, .02], [.17, .07], [.09, .1], [.15, .13], [.15, .18], [.06, .24]], { ...ceram([.75, 2.52, z]), seg: 12 }); }
+  k.push([-.7, 1.95, -.85], [HP, 0, 0]); k.cyl(.42, .42, .5, { ...copper(), seg: 18 }); for (const s of [-1, 1]) k.cyl(.56, .56, .06, { ...gun([0, s * .29, 0]), seg: 18 }); k.pop(); k.tube([[-.7, 2.35, -.85], [-.2, 2.9, -.6], [.1, 2.5, -.2], [.1, 3.3, .1]], .05, rubber(undefined, undefined, { keep: 1 }));
+  k.ladder(1.5, { at: [-2.04, .1, 1.2], rot: [0, 0, 0] });
 }
 function locker(k) {
   k.box(.92, .1, .9, dark([0, .05, 0])); k.box(.5, 1.36, .84, bone([-.16, .78, 0], undefined, { b: .03 })); for (const s of [-1, 1]) k.box(.4, 1.36, .05, bone([.2, .78, s * .4])); k.box(.42, .05, .84, bone([.2, .125, 0])); k.box(.9, .1, .9, orange([0, 1.5, 0], undefined, { b: .025 })); k.box(.5, .05, .6, gun([-.1, 1.57, 0]));
@@ -393,7 +433,7 @@ function coreModel(k) {
 }
 
 export const MODELS = {
-  belt, beltL: k => curve(k, -1), beltR: k => curve(k, 1), splitter, tunnel, inserter, chest, drill, furnace, assembler, generator, pole, lab, wallcore, wallarm, turret, mortar, tesla, locker, lamp, core: coreModel,
+  belt, beltL: k => curve(k, -1), beltR: k => curve(k, 1), splitter, tunnel, inserter, chest, drill, furnace, assembler, generator, pole, lab, wallcore, wallarm, bastcore, bastarm, bagcore, bagarm, razcore, razarm, gate, step, mine, turret, mortar, tesla, locker, lamp, transmitter, core: coreModel,
 };
 export function buildModel(key, lod = 0) { const k = new BKit(lod); MODELS[key](k); return k.geometry(); }
 // Which rig drives a model key

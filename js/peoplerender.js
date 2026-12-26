@@ -61,7 +61,7 @@ export function createPeople(G, { rows = 96 } = {}) {
   // One look: a bone table with a row per wearer, and per level of detail a list of the rows drawn with it. The coarsest list
   // goes on to name everybody else as well: its mesh draws the far ones, then casts the shadows of all.
   function build(id, person) {
-    const data = new Float32Array(TEXELS * 4 * rows), tex = new THREE.DataTexture(data, TEXELS, rows, THREE.RGBAFormat, THREE.FloatType); tex.magFilter = tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false; tex.needsUpdate = true;
+    const data = new Float32Array(TEXELS * 4 * rows), tex = new THREE.DataTexture(data, TEXELS, rows, THREE.RGBAFormat, THREE.FloatType); tex.magFilter = tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false; tex.needsUpdate = true; tex.onUpdate = () => { k.full = false; }; // the first trip to the card has to be the whole table
     const uBones = { value: tex }, lodOf = m => clamp(m.lod | 0, 0, 2), lods = [...new Set(person.meshes.map(lodOf))].sort(), top = lods.at(-1), lists = lods.map(l => ({ l, rows: new THREE.InstancedBufferAttribute(new Float32Array(rows), 1).setUsage(THREE.DynamicDrawUsage), n: 0, meshes: [] }));
     const k = { id, person, data, tex, n: 0, lod: new Uint8Array(rows), lists, casters: [], ghosts: [], tris: [0, 0, 0], full: true, warm: 2 };
     const inst = (g, row) => { const q = new THREE.InstancedBufferGeometry(); for (const n in g.attributes) q.setAttribute(n, g.attributes[n]); q.index = g.index; q.setAttribute('aRow', row); q.instanceCount = 0; q.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e5); return q; };
@@ -111,7 +111,7 @@ export function createPeople(G, { rows = 96 } = {}) {
           const L = k.lists[i], a = L.rows.array, lo = i ? k.lists[i - 1].l : -1; let c = 0; for (let r = 0; r < n; r++) if (warm || (k.lod[r] > lo && (k.lod[r] <= L.l || i === last))) a[c++] = r; L.n = c;
           if (i === last && c < n) for (let r = 0; r < n; r++) if (k.lod[r] <= lo) a[c++] = r; if (n) L.rows.needsUpdate = true; for (const m of L.meshes) { m.geometry.instanceCount = L.n; m.visible = L.n > 0 || (n > 0 && m.castShadow); }
         }
-        for (const m of k.ghosts) { m.geometry.instanceCount = n; m.visible = on && n > 0; } if (n) { k.tex.image.height = k.full ? rows : n; k.full = false; k.tex.needsUpdate = true; } // only the rows in use travel to the card
+        for (const m of k.ghosts) { m.geometry.instanceCount = n; m.visible = on && n > 0; } if (n) { k.tex.image.height = k.full ? rows : n; k.tex.needsUpdate = true; } // only the rows in use travel to the card
       }
     },
   };

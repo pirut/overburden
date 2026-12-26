@@ -34,7 +34,7 @@ export function enlist(teams, n) {
 }
 const MUZZLE = { runner: 'enemy_smg', sapper: 'enemy_smg', rifleman: 'enemy', grenadier: 'enemy', marksman: 'enemy_sniper', heavy: 'enemy_lmg' };
 export const FRAG_SPLASH = 5.01; // a thrown grenade travels as a shell; this odd radius tells joined clients which it is
-const WANT = { turret: .5, mortar: .5, tesla: .55, generator: .7, core: .9, assembler: .8, lab: .85, chest: 1.3 };
+const WANT = { transmitter: .42, turret: .5, mortar: .5, tesla: .55, generator: .7, core: .9, assembler: .8, lab: .85, chest: 1.3 };
 
 export function createSquads(X) {
   const { G, C, nav, list, now, rnd, emit, fx, state, over, shake } = X, V = () => new THREE.Vector3(), v1 = V(), v2 = V(), v3 = V(), out = { x: 0, z: 0, ent: null, ok: false, vault: false }, found = [], squads = [], charges = [], shooters = new Map(), camps = new Map(), cleared = new Set();
@@ -226,7 +226,7 @@ export function createSquads(X) {
 
   return {
     remove: e => X.remove(e), squads, charges, camps, cleared, ROLES, brief, watch, guard, gunner, alarm, bark, defuse, tickCharges, makeSquad, inView, shooters, trigger, track, aimAt, turn, yawTo, follow, travel, steer, toward, reach, ease, faceMove, entY, chestY,
-    pickBuilding(e, range) { let best = null, bs = 1e9; for (const t of nav.worthy) { if (t.hp <= 0 || t.type === 'wall') continue; const d = hypot(t.cx - e.pos.x, t.cz - e.pos.z); if (d > range) continue; const s = d * (WANT[t.type] ?? 1) * (t === e.te ? .7 : 1); if (s < bs) { bs = s; best = t; } } return best; },
+    pickBuilding(e, range) { let best = null, bs = 1e9; for (const t of nav.worthy) { if (t.hp <= 0 || t.def.barrier) continue; const d = hypot(t.cx - e.pos.x, t.cz - e.pos.z); if (d > range) continue; const s = d * (WANT[t.type] ?? 1) * (t === e.te ? .7 : 1); if (s < bs) { bs = s; best = t; } } return best; },
     begin() { coverBudget = 3; shooters.clear(); for (const e of list) if (e.tp && (e.fs > 0)) shooters.set(e.tp, count(e.tp) + 1); },
     prune() { for (let i = squads.length - 1; i >= 0; i--) if (!squads[i].members.length) squads.splice(i, 1); },
     reset() { squads.length = charges.length = 0; camps.clear(); cleared.clear(); shooters.clear(); barkAt = -9; }, mat4, BOSS,

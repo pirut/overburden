@@ -5,9 +5,10 @@ const FCAP = { iron_ore: 3, copper_ore: 3, scrap: 6, iron_plate: 9 }; // three c
 const SMELT = ['iron_plate', 'copper_plate', 'recycle', 'steel'];     // tried in this order when the current one runs dry
 const CRAFTS = 3, OUT_CAP = 6, SLACK = 16, COAL_CAP = 8, LAB_CAP = 2, DRILL_OUT = 2;
 const CORE_KEEP = 40;   // loader arms leave this many iron plates in the core rather than turn your last ones into steel
+export const PLENTY = 300; // the core stops feeding an assembler once this much of what it makes is on the shelf
 const SCRAP_TIME = .6, CLEAR_AFTER = 45;
 const GIVES = new Set(['core', 'chest', 'drill', 'furnace', 'assembler']);
-const SCI = id => id === 'sci_red' || id === 'sci_blue';
+const DATA = ['sci_red', 'sci_blue', 'intel'], SCI = id => DATA.includes(id);
 
 // strict: no overfilling of any kind (used when the source is a store that could pour in without end).
 export function accepts(S, D, id, strict) {
@@ -60,6 +61,7 @@ export function createMachines(S) {
       if (m.progress >= 1) {
         const o = ROUT[m.cur], over = (m.progress - 1) * RECIPES[m.cur].time;
         for (let i = 0; i < o.length; i++) { m.out[o[i][0]] = (m.out[o[i][0]] ?? 0) + o[i][1]; m.outN += o[i][1]; S.note(o[i][0], o[i][1], 0); G.bus.emit('craft', { ent: m, item: o[i][0] }); }
+        if (G.mods.productivity > 0) { m.extra = (m.extra ?? 0) + G.mods.productivity; if (m.extra >= 1 - 1e-6) { m.extra -= 1; const [id, n] = o[0]; m.out[id] += n; m.outN += n; S.note(id, n, 0); } } // the one that is not on the books
         m.cur = null; m.progress = start(m) ? over / RECIPES[m.cur].time : 0;
       }
     }
@@ -107,14 +109,15 @@ export function createMachines(S) {
     if (D.type === 'furnace') { if (!best && id !== 'scrap' && !(id === 'iron_plate' && S.F.stock[id] <= CORE_KEEP)) best = id; return; }
     const q = (D.inv[id] ?? 0) / (D.need?.[id] ?? 1); if (q < low) { low = q; best = id; }
   }
+  const stocked = m => { const o = m.recipe && ROUT[m.recipe]?.[0]; return !!o && S.F.stock[o[0]] >= PLENTY; };
   function fromCore(D) {
     best = null; low = 9e9;
     switch (D.type) {
-      case 'assembler': for (const id in D.need) look(D, id); break;
+      case 'assembler': if (stocked(D)) return null; for (const id in D.need) look(D, id); break;
       case 'furnace': for (let i = 0; i < FEED.length; i++) look(D, FEED[i]); break;
       case 'turret': case 'mortar': look(D, D.def.ammo); break;
       case 'generator': look(D, 'coal'); break;
-      case 'lab': look(D, 'sci_red'); look(D, 'sci_blue');
+      case 'lab': for (let i = 0; i < DATA.length; i++) look(D, DATA[i]);
     }
     if (best && S.auth()) S.F.stock[best]--; return best;
   }
@@ -189,19 +192,20 @@ export function createMachines(S) {
 
   // ---- words for the UI -------------------------------------------------------------------------------------
   function statusOf(m) {
+    if (m.type === 'transmitter') return G.finale?.status?.() ?? '';
     if (m.def.power > 0 && m.type !== 'core') { if (!m.net) return 'No power: needs a pole nearby'; if (m.sat < .02) return 'No power'; }
     const low = m.def.power > 0 && m.sat < .9 ? 'Low power' : '';
     switch (m.type) {
       case 'drill': return !m.ore ? 'Ore exhausted' : m.outN >= DRILL_OUT ? (m.outTo ? 'Output blocked' : 'Nothing takes its ore') : low || 'Digging';
       case 'assembler': if (!m.recipe) return 'Pick a recipe'; // falls through
-      case 'furnace': if (m.cur) return low || 'Working'; if (m.outN >= OUT_CAP - 1) return 'Output blocked'; if (m.type === 'assembler') for (const k in m.need) if ((m.inv[k] ?? 0) < m.need[k]) return `Waiting for ${G.cfg.ITEMS[k].name.toLowerCase()}`; return 'Waiting for ore';
+      case 'furnace': if (m.cur) return low || 'Working'; if (m.outN >= OUT_CAP - 1) return 'Output blocked'; if (m.type === 'assembler' && stocked(m)) return `Resting: ${PLENTY} in stock`; if (m.type === 'assembler') for (const k in m.need) if ((m.inv[k] ?? 0) < m.need[k]) return `Waiting for ${G.cfg.ITEMS[k].name.toLowerCase()}`; return 'Waiting for ore';
       case 'lab': return m.cur ? low || 'Analysing' : G.research?.active ? 'Waiting for data' : 'Pick a research project';
       case 'generator': return !m.net ? 'Not connected to a pole' : !(m.fuel > 0 || m.inv.coal > 0) ? 'Needs coal' : m.load > 0 ? `Running at ${Math.round(m.load * 100)}%` : 'Standing by';
       case 'turret': case 'mortar': return m.ammo <= 0 ? 'Out of ammo' : m.ammo < S.perBox(m.def.ammo) * 2 ? 'Low ammo' : 'Armed';
       case 'inserter': return !m.src ? 'Nothing behind it to take from' : !m.dst ? 'Nothing in front to load' : m.held && m.wait > 8 ? 'Target is full' : low || (m.active ? 'Working' : 'Waiting');
       case 'tunnel': return m.pair ? 'Connected' : m.end === 'in' ? 'Needs an exit ahead' : 'Needs an entrance behind';
       case 'pole': return m.net?.cap > 0 ? 'Live' : 'No power source'; case 'chest': return `${m.count} / ${m.def.capacity}`;
-      case 'belt': case 'splitter': case 'wall': case 'locker': return ''; default: return low;
+      case 'belt': case 'splitter': case 'wall': case 'bastion': case 'sandbag': case 'razor': case 'step': case 'locker': return ''; case 'gate': return m.ajar ? 'Open' : 'Shut'; case 'mine': return 'Armed'; default: return low;
     }
   }
   return {

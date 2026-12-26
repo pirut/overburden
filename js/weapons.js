@@ -22,17 +22,20 @@ export function createWeapons(G) {
 
   let swap = null, swapT = 0, raise = 0, cool = 0, queued = 0, burst = 0, rest = 9, bloom = 0, reload = null, meleeT = -1, meleeDone = false, nadeT = -1, nadeOut = false, nadeRegen = 0, autoT = 0, workT = -1, ejected = true, last = null, toolOn = false, scoped = 0, seated = false, beat = 0, dryLock = false, run = 0, hot = false;
 
+  // What a magazine holds and how long things take, with research counted in.
+  const magOf = w => w.mag > 1 ? Math.round(w.mag * (G.mods?.mag ?? 1)) : w.mag, quick = () => G.mods?.reload ?? 1;
   const cfg = () => CFG[W.cur], has = id => W.owned.includes(id), cost = w => w.cost ?? 1, unlimited = w => !w.ammo;
   const live = () => G.state.mode === 'play' && G.view === 'fps' && !G.ui?.blocking && G.player.alive;
   const reserveShots = w => unlimited(w) ? Infinity : Math.floor((W.reserve[w.ammo] ?? 0) / cost(w));
-  const canReload = () => { const w = cfg(); return W.mag[W.cur] < w.mag && reserveShots(w) > 0; };
+  const canReload = () => { const w = cfg(); return W.mag[W.cur] < magOf(w) && reserveShots(w) > 0; };
 
   const W = {
     owned: [], cur: 'kestrel', slots: [], mag: {}, reserve: { rounds: 0, shells: 0, rockets: 0 }, reloading: null, spread: 2, grenades: G.cfg.GRENADE.max, heat: 0, spin: 0, busy: false, firing: false, view, anim: A,
     get last() { return last; }, get nadeFrac() { return W.grenades >= maxNades() ? 1 : nadeRegen / G.cfg.GRENADE.regen; },
-    reserveMax(kind) { let m = 0; for (const id of W.owned) { const w = CFG[id]; if (w.ammo === kind) m = Math.max(m, w.reserve * cost(w)); } return m; },
+    magOf: id => magOf(CFG[id]),
+    reserveMax(kind) { let m = 0; for (const id of W.owned) { const w = CFG[id]; if (w.ammo === kind) m = Math.max(m, Math.round(w.reserve * (G.mods?.mag ?? 1)) * cost(w)); } return m; },
     addAmmo(kind, n) { if (!(kind in W.reserve)) return 0; const q = Math.max(0, Math.min(n, W.reserveMax(kind) - W.reserve[kind])); W.reserve[kind] += q; return q; },
-    give(id) { if (!CFG[id] || has(id)) return; W.owned.push(id); W.owned.sort((a, b) => CFG[a].slot - CFG[b].slot); W.mag[id] = CFG[id].mag; slots(); },
+    give(id) { if (!CFG[id] || has(id)) return; W.owned.push(id); W.owned.sort((a, b) => CFG[a].slot - CFG[b].slot); W.mag[id] = magOf(CFG[id]); slots(); },
     // Swaps with animation in play, instantly otherwise (loading a save, tests).
     equip(id, instant = G.state.mode !== 'play') {
       if (!has(id) || (id === W.cur && !swap)) return false; if (instant) { take(id); swap = null; A.lower = 0; return true; }
@@ -40,7 +43,7 @@ export function createWeapons(G) {
     },
     canAds: () => !swap && !reload && A.lower < .5 && meleeT < 0 && nadeT < 0 && !toolOn && raise <= .05,
     reset() {
-      W.owned.length = 0; for (const id of ORDER) if (CFG[id].start) { W.owned.push(id); } for (const k in W.mag) delete W.mag[k]; for (const id of W.owned) W.mag[id] = CFG[id].mag; for (const k in W.reserve) W.reserve[k] = W.reserveMax(k); slots();
+      W.owned.length = 0; for (const id of ORDER) if (CFG[id].start) { W.owned.push(id); } for (const k in W.mag) delete W.mag[k]; for (const id of W.owned) W.mag[id] = magOf(CFG[id]); for (const k in W.reserve) W.reserve[k] = W.reserveMax(k); slots();
       W.grenades = maxNades(); nadeRegen = 0; swap = null; last = W.owned[0]; raise = cool = queued = burst = bloom = autoT = 0; rest = 9; reload = null; meleeT = nadeT = workT = -1; toolOn = false; Object.assign(A, { lower: 0, reload: null, shell: null, since: 9, work: null, melee: null, nade: null, tool: 0, heat: 0 }); run = 0; hot = false; W.heat = 0; W.reloading = null; view.reset(); take(W.owned.at(-1) ?? 'kestrel', true);
     },
     update,
@@ -52,15 +55,15 @@ export function createWeapons(G) {
   // ---- reload ------------------------------------------------------------------------------
   function startReload() {
     const w = cfg(); if (reload || swap || !canReload() || meleeT >= 0 || nadeT >= 0) return; const empty = W.mag[W.cur] <= 0; autoT = 0; beat = 0; seated = false; workT = -1;
-    if (w.perShell) { reload = { shell: true, t: 0, phase: 'in', empty, stop: false }; G.bus.emit('reload:start', { weapon: W.cur, time: w.reload * Math.min(w.mag - W.mag[W.cur], reserveShots(w)) + .5, empty }); return; }
-    reload = { t: 0, len: empty ? w.reloadEmpty ?? w.reload : w.reload, empty }; G.bus.emit('reload:start', { weapon: W.cur, time: reload.len, empty });
+    if (w.perShell) { reload = { shell: true, t: 0, phase: 'in', empty, stop: false }; G.bus.emit('reload:start', { weapon: W.cur, time: w.reload * quick() * Math.min(magOf(w) - W.mag[W.cur], reserveShots(w)) + .5, empty }); return; }
+    reload = { t: 0, len: (empty ? w.reloadEmpty ?? w.reload : w.reload) * quick(), empty }; G.bus.emit('reload:start', { weapon: W.cur, time: reload.len, empty });
   }
   function cancelReload() { if (!reload) return; reload = null; A.reload = A.shell = null; W.reloading = null; G.bus.emit('reload:cancel', { weapon: W.cur }); }
-  function fill(n) { const w = cfg(), q = Math.min(n, w.mag - W.mag[W.cur], reserveShots(w)); W.mag[W.cur] += q; if (!unlimited(w)) W.reserve[w.ammo] -= q * cost(w); return q; }
+  function fill(n) { const w = cfg(), q = Math.min(n, magOf(w) - W.mag[W.cur], reserveShots(w)); W.mag[W.cur] += q; if (!unlimited(w)) W.reserve[w.ammo] -= q * cost(w); return q; }
   function stepReload(dt) {
     const w = cfg(), r = reload, T = VIEW[W.cur]; r.t += dt;
     if (r.shell) {
-      const len = r.phase === 'load' ? w.reload : r.phase === 'in' ? .26 : .28, k = Math.min(1, r.t / len); sh.phase = r.phase; sh.k = k; A.shell = sh; W.reloading = clamp((W.mag[W.cur] + (r.phase === 'load' && !seated ? k * .9 : 0)) / w.mag, 0, .999);
+      const len = r.phase === 'load' ? w.reload * quick() : r.phase === 'in' ? .26 : .28, k = Math.min(1, r.t / len); sh.phase = r.phase; sh.k = k; A.shell = sh; W.reloading = clamp((W.mag[W.cur] + (r.phase === 'load' && !seated ? k * .9 : 0)) / magOf(w), 0, .999);
       if (r.phase === 'load' && !seated && k >= T.shell.seat) { seated = true; fill(1); view.bump(-2, .35); G.bus.emit('reload:shell', { weapon: W.cur, mag: W.mag[W.cur] }); }
       if (k < 1) return; r.t -= len; seated = false;
       if (r.phase === 'in') r.phase = 'load'; else if (r.phase === 'load') { if (r.stop || !canReload()) r.phase = 'out'; } else { const e = r.empty; endReload(); if (e) { workT = 0; ejected = true; cool = Math.max(cool, .5); G.bus.emit('reload:beat', { weapon: W.cur, name: 'pump' }); } }
@@ -68,7 +71,7 @@ export function createWeapons(G) {
     }
     const k = Math.min(1, r.t / r.len), tr = r.empty && T.empty ? T.empty : T.tac; rl.k = k; rl.empty = r.empty; A.reload = rl; W.reloading = Math.min(.999, k);
     while (beat < tr.s.length && k >= tr.s[beat][0]) { const name = tr.s[beat++][1]; view.bump(name === 'magin' ? -3 : name === 'boltfwd' || name === 'slide' ? 2.6 : 1.2, name === 'magin' ? 1 : -.5); G.bus.emit('reload:beat', { weapon: W.cur, name }); }
-    if (!seated && k >= tr.seat) { seated = true; fill(w.mag); }
+    if (!seated && k >= tr.seat) { seated = true; fill(magOf(w)); }
     if (k >= 1) endReload();
   }
   function endReload() { reload = null; A.reload = A.shell = null; W.reloading = null; seated = false; burst = 0; bloom = 0; G.bus.emit('reload:end', { weapon: W.cur }); }
@@ -86,10 +89,10 @@ export function createWeapons(G) {
     place(muzzle, view.muzzle); if (scoped > .9) muzzle.copy(eye).addScaledVector(dir, .7).addScaledVector(up, -.09).addScaledVector(right, .02); const first = burst === 0;
     if (w.projectile) { const d = scatter(W.spread * .5); tmp.copy(eye).addScaledVector(d, 160); const hit = G.combat.ray(eye, d, 160); if (hit) tmp.copy(hit.point); vel.copy(tmp).sub(muzzle).normalize(); if (vel.dot(d) < .9) vel.copy(d); G.combat.rocket({ pos: muzzle, vel: vel.multiplyScalar(w.speed), dmg: w.dmg, splash: w.splash, src: 'player', kind: w.projectile }); }
     else if (w.pellets) for (let i = 0; i < w.pellets; i++) { // even pattern: one in the middle, the rest in two rings, jittered
-      const ring = i === 0 ? .12 : i < 4 ? .5 : .92, t = i * 2.399 + burst, r = Math.tan(W.spread * RAD) * ring * (.85 + G.rng() * .25), o = dirs[di = (di + 1) % dirs.length]; o.copy(dir).addScaledVector(right, Math.cos(t) * r).addScaledVector(up, Math.sin(t) * r).normalize(); G.combat.bullet({ o: eye, d: o, dmg: w.dmg, range: w.range, falloff: w.falloff, crit: w.crit, pierce: 1, src: 'player', weapon: id, from: muzzle }); }
-    else G.combat.bullet({ o: eye, d: scatter(W.spread), dmg: w.dmg, range: w.range, falloff: w.falloff, crit: w.crit, pierce: w.pierce ?? 1, src: 'player', weapon: id, from: muzzle });
+      const ring = i === 0 ? .12 : i < 4 ? .5 : .92, t = i * 2.399 + burst, r = Math.tan(W.spread * RAD) * ring * (.85 + G.rng() * .25), o = dirs[di = (di + 1) % dirs.length]; o.copy(dir).addScaledVector(right, Math.cos(t) * r).addScaledVector(up, Math.sin(t) * r).normalize(); G.combat.bullet({ o: eye, d: o, dmg: w.dmg, range: w.range, falloff: w.falloff, crit: w.crit * (G.mods?.crit ?? 1), pierce: 1, src: 'player', weapon: id, from: muzzle }); }
+    else G.combat.bullet({ o: eye, d: scatter(W.spread), dmg: w.dmg, range: w.range, falloff: w.falloff, crit: w.crit * (G.mods?.crit ?? 1), pierce: (w.pierce ?? 1) + (G.mods?.pierce ?? 0), src: 'player', weapon: id, from: muzzle });
     // recoil: the first shots of a burst climb hardest, long bursts wander sideways
-    const i = burst++, climb = w.auto ? (i < 3 ? 1.25 : i < 10 ? 1 : i < 18 ? .72 : .5) : 1, k = (a > .5 ? .88 : 1) * (st.crouch ? .82 : 1); P.kick((w.recoil[0] * climb * (.9 + G.rng() * .2)) * k, (DRIFT[i % DRIFT.length] * 1.15 + (G.rng() - .5) * .7) * w.recoil[1] * k); P.punch?.(clamp(w.recoil[0] * .32, .1, 1.3), (G.rng() - .5) * w.recoil[0] * .035);
+    const i = burst++, climb = w.auto ? (i < 3 ? 1.25 : i < 10 ? 1 : i < 18 ? .72 : .5) : 1, k = (a > .5 ? .88 : 1) * (st.crouch ? .82 : 1) * (G.mods?.recoil ?? 1); P.kick((w.recoil[0] * climb * (.9 + G.rng() * .2)) * k, (DRIFT[i % DRIFT.length] * 1.15 + (G.rng() - .5) * .7) * w.recoil[1] * k); P.punch?.(clamp(w.recoil[0] * .32, .1, 1.3), (G.rng() - .5) * w.recoil[0] * .035);
     bloom = Math.min(w.hip * 1.1, bloom + w.hip * (w.auto ? .13 : .4)); A.heat = Math.min(1, A.heat + (w.spin ? .009 : w.auto ? .012 : w.pellets ? .14 : .06));
     G.fx.muzzle?.(muzzle, dir, FLASH[id] ?? 'rifle', { vm: true }); view.fire(first); if (w.recoil[0] > 2) G.director?.shake?.(Math.min(.34, w.recoil[0] * .06));
     if (w.pump || w.bolt) { workT = 0; ejected = false; } else if (!w.projectile) eject();
@@ -172,6 +175,6 @@ export function createWeapons(G) {
     const w = cfg(); scoped = w.scope && A.visible && !toolOn ? smoothstep(P.adsT ?? 0, .8, .97) : 0; A.scoped = scoped; G.post.set?.('scope', scoped);
     view.update(dt, A);
   }
-  G.bus.on('player:spawn', () => { cancelReload(); meleeT = nadeT = -1; swap = null; A.lower = 1; A.raising = true; for (const id of W.owned) { const w = CFG[id]; W.mag[id] = w.mag; if (w.ammo) W.reserve[w.ammo] = Math.max(W.reserve[w.ammo] ?? 0, Math.min(W.reserveMax(w.ammo), w.mag * cost(w) * 2)); } W.grenades = Math.max(W.grenades, 1); });
+  G.bus.on('player:spawn', () => { cancelReload(); meleeT = nadeT = -1; swap = null; A.lower = 1; A.raising = true; for (const id of W.owned) { const w = CFG[id]; W.mag[id] = magOf(w); if (w.ammo) W.reserve[w.ammo] = Math.max(W.reserve[w.ammo] ?? 0, Math.min(W.reserveMax(w.ammo), magOf(w) * cost(w) * 2)); } W.grenades = Math.max(W.grenades, 1); });
   W.reset(); return W;
 }

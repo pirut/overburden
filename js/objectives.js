@@ -84,16 +84,28 @@ export function createObjectives(G) {
   // ---- after that: whichever long-term goal is open ----------------------------------------------------------------------
   const made = (item, k = 'made') => F().rates?.[item]?.[k] ?? 0;
   const wave = w => ({ id: `wave${w}`, text: `Survive assault ${w}`, goal: w, progress: held, hint: () => w % G.cfg.WAVES.bossEvery === 0 ? 'They are bringing a Dredge. Shoot its vents when they glow.' : 'The bigger your factory, the more they send. Clearing camps holds them back.', done: () => held() >= w });
-  const tech = k => ({ id: `tech${k}`, text: `Finish ${k} research projects`, goal: k, progress: () => G.research?.done?.size ?? 0, hint: () => G.research?.active ? `${techName(G.research.active)} is in progress.` : 'Press T to pick the next one.', done: () => (G.research?.done?.size ?? 0) >= k });
-  const camps = (id, k) => ({ id, get text() { return k() === total() ? 'Clear every enemy camp' : `Clear ${k()} enemy camps`; }, get goal() { return k(); }, progress: raids, hint: () => { const c = camp(); return c ? `The next one is ${Math.round(Math.hypot(c.x, c.z) / 10) * 10} m from the core.` : 'None left.'; }, done: () => raids() >= k(), marker: () => at(camp(), 1.5) });
   const total = () => G.world.camps?.length ?? 0;
+  const T = G.cfg.TECH, R = () => G.research, Z = () => G.finale, FN = G.cfg.FINALE, grip = () => G.story?.regime?.stability ?? 100, his = () => (G.story?.regime?.short ?? 'Vant').replace(/^The /, 'the ');
+  // One project on the marked road to the transmitter.
+  const study = id => ({ id: `t_${id}`, text: id === 'broadcast' ? 'Research the transmitter' : `Research ${T[id].name.toLowerCase()}`, goal: 100, progress: () => R().frac(id) * 100, done: () => R().done.has(id), marker: () => null, hint: () => {
+    const a = R().active; if (a !== id && !R().queue?.includes(id)) return 'Press T. It is on the marked road to the transmitter.'; if (a !== id) return `After ${techName(a)}.`; const q = R().need(id).find(k => k.have < k.n && !(stock(k.item) >= 1)); return q?.item === 'intel' ? 'It needs intel. Clear a camp: it cannot be made.' : q ? `The lab is waiting for ${G.cfg.ITEMS[q.item].name.toLowerCase()}.` : T[id].short + '.'; } });
+  const BARS = Object.keys(G.cfg.BUILDINGS).filter(k => G.cfg.BUILDINGS[k].barrier), bars = () => BARS.reduce((a, k) => a + (F().byType?.(k)?.length ?? 0), 0);
   const LONG = [
-    wave(5), camps('camps3', () => Math.min(3, total())),
-    { id: 'blue', text: 'Make combat data', goal: 10, progress: () => n('made:sci_blue'), hint: () => 'It takes a circuit and a steel plate. Put iron plates through a second furnace to get steel.', done: () => n('made:sci_blue') >= 10, marker: () => at(making('sci_blue'), 2) },
-    { id: 'rate', text: 'Make 100 iron plates a minute', goal: 100, progress: () => made('iron_plate'), hint: () => 'Add drills and furnaces. Watch the power readout as you go.', done: () => made('iron_plate') >= 100 },
-    { id: 'dredge', text: 'Bring down a Dredge', hint: () => (G.enemies?.list ?? []).some(e => e.type === 'dredge') ? 'Its vents light up before it fires. That is where it hurts.' : `They bring the first one in assault ${G.cfg.WAVES.bossEvery}.`, done: () => n('dredge') > 0, marker: () => { for (const e of G.enemies?.list ?? []) if (e.type === 'dredge') return mark.copy(e.pos).setY(e.pos.y + 6); return null; } },
-    tech(8), camps('campsAll', total), wave(15), tech(Object.keys(G.cfg.TECH).length),
+    { id: 'walls', text: 'Put up some walls', goal: 12, progress: bars, hint: () => `${building() ? 'Turn' : 'Press B, then turn'} the wheel to Walls. They walk round to any gap or gate, so leave one where your autogun can see it.`, done: () => bars() >= 12 || held() >= 6, marker: core },
+    wave(3), study('listening'), study('leaflets'), study('logistics'), study('drills'),
+    { id: 'blue', text: 'Make combat data', goal: 10, progress: () => n('made:sci_blue'), hint: () => 'It takes a circuit and a steel plate. Put iron plates through a second furnace to get steel.', done: () => n('made:sci_blue') >= 10 || R().done.has('boilers'), marker: () => at(making('sci_blue'), 2) },
+    study('boilers'), study('overclock'),
+    { id: 'intel', get text() { return `Take ${T.informants.cost.intel} intel`; }, goal: T.informants.cost.intel, progress: () => stock('intel') + (R().progress.informants?.intel ?? 0), done: () => stock('intel') + (R().progress.informants?.intel ?? 0) >= T.informants.cost.intel || R().done.has('informants'), hint: () => { const c = camp(); return c ? `Camps have the most. The next one is ${Math.round(Math.hypot(c.x, c.z) / 10) * 10} m from the core.` : 'Veterans and Dredges carry it.'; }, marker: () => at(camp(), 1.5) },
+    study('informants'), study('broadcast'),
+    { id: 'mast', text: 'Place the transmitter', hint: () => `${building() ? '' : 'Press B, then turn'}${building() ? 'Turn' : ''} the wheel to the end of the bar. It has to stand within ${G.cfg.BUILDINGS.transmitter.reach} m of the core.`, done: () => !!Z()?.ent, marker: core },
+    { id: 'parts', text: 'Supply the transmitter', goal: 100, progress: () => (Z().stage + Z().done) / 3 * 100, hint: () => Z().lacks ? `Waiting for ${G.cfg.ITEMS[Z().lacks].name.toLowerCase()}. It draws from stock at the core.` : Z().stage < 3 ? `${FN.stages[Z().stage].name}: ${Z().parts.map(p => `${p.have} of ${p.n} ${G.cfg.ITEMS[p.item].name.toLowerCase()}`).join(', ')}.` : '', done: () => Z()?.stage >= 3 && !!Z().ent, marker: () => at(Z().ent, 4) },
+    { id: 'grip', get text() { return `Get ${his()} down to ${FN.floor}%`; }, hint: () => `He is at ${Math.ceil(grip())}%. Hold assaults and clear camps. You can go on the air sooner, but the last stand gets longer.`, done: () => grip() <= FN.floor, marker: () => at(camp(), 1.5) },
+    { id: 'guard', text: 'Beat the Presidential Guard', hint: () => G.waves.next?.set === 'guard' ? 'They come next, on every road, with a Dredge. Get the walls up and fill the autoguns.' : `They come once ${his()} is down to ${G.cfg.SETS.at(-1).at}% and his own staff are talking, or when the transmitter starts going up.`, done: () => G.waves.beaten('guard'), marker: core },
+    { id: 'watts', get text() { return 'Power the transmitter'; }, goal: G.cfg.BUILDINGS.transmitter.power, progress: () => Math.max(0, Z().spare), hint: () => !Z().ent?.net ? 'Put a power pole within 5 tiles of it.' : 'Add coal generators until this much is spare.', done: () => Z().on || Z().spare >= G.cfg.BUILDINGS.transmitter.power * .97, marker: () => at(Z().ent, 4) },
+    { id: 'air', text: 'Go on the air', hint: () => Z().why() || 'Fill up on ammunition, then press E at the transmitter. There is no pausing the last assault.', done: () => false, marker: () => at(Z().ent, 2) },
   ];
+  const AGAIN = ['parts', 'grip', 'guard', 'watts', 'air', 'mast']; // to do over with every new government
+  const HOLD = { id: 'hold', text: 'Protect the transmitter', hint: () => Z().weak ? 'It is short of power, so the broadcast is slow. Repair the generators.' : `${Math.ceil(grip())}% left. Hold E on it to repair it. If it falls, you have to build it again.`, marker: () => at(Z().ent, 4), done: () => false };
   const endless = () => wave(Math.max(20, (Math.floor(held() / 5) + 1) * 5));
   // While attackers are at the door the lesson waits.
   const DEFEND = { id: 'defend', text: 'Defend the embassy', hint: () => 'Use your walls as cover. Stop anyone who gets to your buildings first.', marker: core, done: () => false };
@@ -101,7 +113,7 @@ export function createObjectives(G) {
   // Things that can't wait for their turn: an assault with no gun standing, or one already at the door.
   const GUN = STEPS.find(s => s.id === 'turret');
   function urgent() {
-    if (i >= STEPS.length) return null; const id = STEPS[i].id, S = G.state; if (S.phase === 'assault') return id === 'wave1' ? null : DEFEND;
+    if (Z()?.on) return HOLD; if (i >= STEPS.length) return null; const id = STEPS[i].id, S = G.state; if (S.phase === 'assault') return id === 'wave1' ? null : DEFEND;
     return id !== 'turret' && !seen.turret && !skipped.turret && held() === 0 && S.timer > 0 && S.timer < 80 ? GUN : null;
   }
 
@@ -110,7 +122,7 @@ export function createObjectives(G) {
   const str = v => typeof v === 'function' ? v() : v ?? '';
   const shown = () => over ?? step();
   function emit(s, done, quiet) { G.bus.emit('objective', { id: s.id, text: quiet ? '' : s.text, done, quiet: !!quiet, state: O.serialize() }); }
-  function nextLong() { long = LONG.find(g => !longDone[g.id] && !g.done()) ?? endless(); }
+  function nextLong() { long = LONG.find(g => !longDone[g.id] && !g.done()) ?? endless(); } // the road to a win, one thing at a time
   function advance(quiet) { // the current step is over: tick it, then run past everything already done
     const was = step(); if (i < STEPS.length) { seen[was.id] = true; i++; while (i < STEPS.length && (seen[STEPS[i].id] || skipped[STEPS[i].id])) i++; } else longDone[was.id] = true;
     if (i >= STEPS.length) nextLong(); over = urgent(); emit(was, true, quiet); fill(); emit(shown(), false);
@@ -148,6 +160,7 @@ export function createObjectives(G) {
   G.bus.on('wave:clear', ({ wave: w }) => { if (playing()) cleared = Math.max(cleared, w ?? G.state.wave ?? 0); });
   G.bus.on('camp:clear', ({ id }) => { if (playing()) razed[id ?? `c${Object.keys(razed).length}`] = true; });
   G.bus.on('enemy:kill', ({ enemy }) => { if (enemy?.type === 'dredge') add('dredge'); });
+  G.bus.on('win', () => { for (const id of AGAIN) delete longDone[id]; long = null; over = null; if (i >= STEPS.length) nextLong(); });
   G.bus.on('mode', ({ mode, prev }) => { if (mode === 'play' && prev === 'infil') { fill(); G.bus.emit('objective', { id: current.id, text: current.text, done: false }); } });
   G.bus.on('objective', e => { if (e.net && !G.auth && e.state) { const c = count; O.load(e.state); for (const k in c) count[k] = Math.max(count[k] ?? 0, c[k]); synced = true; } });
   O.reset(); return O;

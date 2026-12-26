@@ -54,7 +54,7 @@ const FROST = {
   storm: { key: [.86, .86, .82], keyI: 2.1, moon: 0, hemiUp: [.27, .375, .43], hemiDn: [.14, .155, .165], hemiI: 1.35, env: 1.0,
     zenith: [.040, .068, .086], mid: [.085, .125, .148], horizon: [.20, .25, .27], warm: [.34, .22, .12], disc: 0, cloudLit: [.36, .385, .38], cloudDark: [.022, .036, .047], cloud: [.74, .34, 1], stars: 0, aurora: 0,
     fog: [.150, .200, .225], fogSun: [.16, .11, .06], fogD: .0125, fogK: .020, fogMax: .96, snow: 1, wind: 13, drift: 1, cover: .07, shafts: 0, haze: 1.35, lamps: .9, frost: .8 },
-  night: { key: [.50, .70, 1], keyI: 2.7, moon: 1, hemiUp: [.105, .215, .275], hemiDn: [.06, .085, .10], hemiI: 1.75, env: 1.0,
+  night: { key: [.55, .74, 1], keyI: 5.2, moon: 1, hemiUp: [.105, .215, .275], hemiDn: [.06, .085, .10], hemiI: 2.7, env: 1.0,
     zenith: [.0055, .017, .034], mid: [.016, .044, .066], horizon: [.045, .088, .108], warm: [.05, .07, .09], disc: 1, cloudLit: [.12, .165, .20], cloudDark: [.012, .022, .032], cloud: [.36, .22, .7], stars: 1, aurora: 1,
     fog: [.034, .066, .084], fogSun: [.055, .085, .11], fogD: .0068, fogK: .028, fogMax: .92, snow: .35, wind: 3.5, drift: .5, cover: .04, shafts: 0, haze: .7, lamps: 1.15, frost: .65 },
 };
@@ -66,7 +66,7 @@ const CANYON = over(FROST, {
   night: { key: [.56, .72, 1], hemiUp: [.135, .20, .265], hemiDn: [.095, .080, .075], zenith: [.0065, .015, .034], mid: [.024, .042, .066], horizon: [.070, .086, .100], cloud: [.22, .22, .6], fog: [.050, .060, .072], aurora: .18, frost: 0 },
 });
 const SLATE = over(FROST, {
-  dawn: { key: [1, .82, .62], keyI: 7.6, hemiUp: [.27, .365, .365], hemiDn: [.105, .135, .10], hemiI: 1.6, zenith: [.070, .125, .150], mid: [.20, .275, .285], horizon: [.42, .465, .425], warm: [1.15, .68, .32], cloudLit: [1.0, .82, .62], cloudDark: [.10, .138, .150], cloud: [.62, .26, 1], fog: [.220, .280, .275], fogSun: [.88, .53, .26], fogD: .0066, snow: .30, wind: 3, drift: .10, haze: 1.15, lamps: .35, shafts: .9, frost: 0 },
+  dawn: { key: [1, .82, .62], keyI: 7.6, hemiUp: [.27, .365, .365], hemiDn: [.13, .16, .12], hemiI: 1.9, zenith: [.070, .125, .150], mid: [.20, .275, .285], horizon: [.42, .465, .425], warm: [1.15, .68, .32], cloudLit: [1.0, .82, .62], cloudDark: [.10, .138, .150], cloud: [.62, .26, 1], fog: [.220, .280, .275], fogSun: [.88, .53, .26], fogD: .0066, snow: .30, wind: 3, drift: .10, haze: 1.15, lamps: .35, shafts: .9, frost: 0 },
   overcast: { key: [.92, .92, .84], keyI: 2.4, hemiUp: [.37, .46, .45], hemiDn: [.13, .16, .12], hemiI: 1.45, zenith: [.105, .150, .165], mid: [.21, .27, .27], horizon: [.36, .42, .39], warm: [.34, .28, .18], cloudLit: [.52, .56, .52], cloudDark: [.085, .118, .125], cloud: [.74, .34, 1], fog: [.255, .315, .305], fogSun: [.20, .16, .09], fogD: .0088, snow: .6, drift: .12, haze: 1.2, frost: 0 },
   storm: { key: [.80, .88, .86], keyI: 1.9, hemiUp: [.25, .34, .345], hemiDn: [.09, .12, .09], hemiI: 1.45, zenith: [.030, .054, .062], mid: [.070, .108, .115], horizon: [.165, .212, .205], warm: [.22, .20, .12], cloudLit: [.30, .35, .335], cloudDark: [.018, .032, .036], fog: [.128, .172, .170], fogSun: [.10, .09, .05], fogD: .0125, wind: 10, drift: .16, haze: 1.5, frost: 0 },
   night: { hemiUp: [.095, .195, .215], hemiDn: [.045, .075, .065], zenith: [.005, .017, .028], mid: [.014, .042, .052], horizon: [.040, .084, .088], cloud: [.46, .24, .7], fog: [.030, .062, .066], aurora: .35, drift: .12, snow: .4, frost: 0 },

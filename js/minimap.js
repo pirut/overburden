@@ -51,7 +51,7 @@ function createGround(G, V, fogN) {
 function createPainter(G, V) {
   const rects = {}; let dirty = true, rectT = 0, seenUntil = -1; for (const e of ['place', 'remove', 'ent:die', 'mode', 'world:ready']) G.bus.on(e, () => { dirty = true; });
   G.bus.on('streak:use', ({ id }) => { if (id === 'sweep') seenUntil = N(G.time.now) + 20; }); G.bus.on('mode', () => { seenUntil = -1; });
-  function collect() { for (const k in rects) rects[k].length = 0; for (const e of G.factory.entities?.values?.() ?? []) { const k = e.type === 'core' ? 'core' : e.def?.cat ?? 'production'; (rects[k] ??= []).push(e.gx, e.gz, e.w, e.d, e.def?.cat === 'defence' && e.type !== 'wall' ? 1 : 0); } }
+  function collect() { for (const k in rects) rects[k].length = 0; for (const e of G.factory.entities?.values?.() ?? []) { const k = e.type === 'core' ? 'core' : e.def?.cat ?? 'production'; (rects[k] ??= []).push(e.gx, e.gz, e.w, e.d, e.def?.cat === 'defence' ? 1 : 0); } }
   return (c, ground, v, coming, pings, alarm) => {
     const { w, h, cx, cz, k, rot, u, t, big, tac } = v, p = G.player, cs = Math.cos(rot), sn = Math.sin(rot), home = V.home(), reach = Math.hypot(w, h) / 2 / k;
     if (dirty && t > rectT) { dirty = false; rectT = t + .25; collect(); }
