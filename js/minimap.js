@@ -1,0 +1,161 @@
+// Both maps. The small one sits in the HUD: in first person it covers 90 m each way and turns with you; overhead it is
+// larger, north-up and zoomable. The big one (M) covers as much of the endless world as you want: pan, zoom, waypoint.
+// They share one painter. Everything read from G.world is optional here: a missing piece just isn't drawn.
+import { el, svg, glyph, glyphPath, show, text, clamp, metres, compassWord, N, O, S } from './ui-kit.js';
+const TAU = Math.PI * 2, CAT = { logistics: '#9aa0a4', production: '#e4dfd2', power: '#f0b400', defence: '#ff7a2e' }, DARK = 'rgba(10,12,14,.85)', RED = '#ff3b2f', BONE = '#e4dfd2', FPS_SPAN = 180;
+
+// ---------------------------------------------------------------- safe views of the world
+export function createSurvey(G) {
+  const cleared = new Set(), buf = [], call = (name, ...a) => { const f = G.world?.[name]; if (typeof f !== 'function') return undefined; try { return f.apply(G.world, a); } catch { return undefined; } }, list = v => Array.isArray(v) ? v : [];
+  G.bus.on('camp:clear', ({ id }) => cleared.add(id)); G.bus.on('world:ready', () => cleared.clear());
+  // Whether a camp is cleared: its own flag, the event, or what the enemies module says after a load or a join.
+  const isClear = (q, st) => { if (q.cleared === true || cleared.has(q.id)) return true; if (!st) return false; if (st instanceof Set) return st.has(q.id); if (Array.isArray(st)) return st.some(s => s === q.id || (O(s) && (s.id ?? s[0]) === q.id && !!(s.cleared ?? s.done ?? s[1]))); const s = O(st.cleared) ?? st; if (Array.isArray(s)) return s.includes(q.id); const v = s[q.id]; return v === true || v === 'cleared' || !!(O(v) && (v.cleared ?? v.done)); };
+  const near = (fn, all, x, z, r) => { buf.length = 0; const got = call(fn, x, z, r, buf); return Array.isArray(got) ? got : buf.length ? buf : list(all).filter(q => O(q) && Math.hypot(q.x - x, q.z - z) < r); };
+  const V = {
+    home: () => O(G.world?.corePos) ?? { x: .5, y: 0, z: .5 }, gates: () => list(G.world?.gates).filter(g => O(g) && isFinite(g.x)), known: (x, z) => call('explored', x, z) !== false,
+    biome: (x, z) => S(O(call('biomeAt', x, z))?.name), here: () => S(O(G.world?.biome)?.name),
+    camps(x, z, r) { const st = (() => { try { return O(G.enemies.campState?.()); } catch { return null; } })(); return near('campsNear', G.world?.camps, x, z, r).map(q => ({ id: q.id, x: q.x, z: q.z, r: N(q.r, 20), level: N(q.level, 1), cleared: isClear(q, st) })); },
+    ore: (x, z, r) => near('patchesNear', G.world?.patches, x, z, r).map(q => ({ item: q.item, x: q.x, z: q.z, r: N(q.r, 5) })),
+    basins: () => list(G.world?.basins).filter(q => O(q) && isFinite(q.x) && N(q.r ?? q.rMax) > 0),
+    waypoint: null,
+    // "1.2 km north-east of home"
+    whereabouts(x, z) { const h = V.home(), d = Math.hypot(x - h.x, z - h.z); return d < 40 ? 'At home' : `${metres(d)} ${compassWord(x - h.x, z - h.z)} of home`; },
+  };
+  G.bus.on('world:ready', () => { V.waypoint = null; });
+  return V;
+}
+
+// Terrain for a window, copied out of world.mapCanvas with some margin so panning and walking rarely ask again.
+function createGround(G, V, fogN) {
+  const cv = document.createElement('canvas'), c = cv.getContext('2d'), fog = document.createElement('canvas'), f = fog.getContext('2d'); fog.width = fog.height = fogN; const im = f.createImageData(fogN, fogN), L = { cx: 0, cz: 0, span: 0, ver: null, t: 0, ok: false };
+  G.bus.on('world:ready', () => { L.ok = false; }); for (let i = 0; i < fogN * fogN; i++) { im.data[i * 4] = 16; im.data[i * 4 + 1] = 18; im.data[i * 4 + 2] = 20; }
+  return {
+    // need = metres that must be covered, px = pixels they will fill
+    draw(to, cx, cz, need, px, t) {
+      const w = G.world, off = Math.max(Math.abs(cx - L.cx), Math.abs(cz - L.cz)), stale = !L.ok || off > (L.span - need) / 2 || L.span > need * 2.6 || (t > L.t && (w?.mapVersion !== L.ver || t > L.t + 1.5));
+      if (stale && typeof w?.mapCanvas === 'function') {
+        const span = need * 1.45, size = clamp(Math.round(px * 1.45), 64, 1400); let src = null; try { src = w.mapCanvas(cx, cz, span, size); } catch { /* drawn plain */ }
+        L.t = t + .25; L.ver = w.mapVersion;
+        if (O(src) && src.width > 1) {
+          if (cv.width !== src.width || cv.height !== src.height) { cv.width = src.width; cv.height = src.height; } else c.clearRect(0, 0, cv.width, cv.height); c.drawImage(src, 0, 0); Object.assign(L, { cx, cz, span, ok: true });
+          if (typeof w.explored === 'function' && w.mapFogged !== true) { for (let j = 0; j < fogN; j++) for (let i = 0; i < fogN; i++) im.data[(j * fogN + i) * 4 + 3] = V.known(cx + ((i + .5) / fogN - .5) * span, cz + ((j + .5) / fogN - .5) * span) ? 0 : 206; f.putImageData(im, 0, 0); c.drawImage(fog, 0, 0, cv.width, cv.height); }
+        }
+      }
+      if (L.ok) to.drawImage(cv, L.cx - L.span / 2, L.cz - L.span / 2, L.span, L.span); return L.ok;
+    },
+  };
+}
+
+// ---------------------------------------------------------------- the painter
+// v: { w, h px, cx, cz centre in metres, k px per metre, rot, u size of one interface pixel, t clock, big, tac }
+function createPainter(G, V) {
+  const rects = {}; let dirty = true, rectT = 0, seenUntil = -1; for (const e of ['place', 'remove', 'ent:die', 'mode', 'world:ready']) G.bus.on(e, () => { dirty = true; });
+  G.bus.on('streak:use', ({ id }) => { if (id === 'sweep') seenUntil = N(G.time.now) + 20; }); G.bus.on('mode', () => { seenUntil = -1; });
+  function collect() { for (const k in rects) rects[k].length = 0; for (const e of G.factory.entities?.values?.() ?? []) { const k = e.type === 'core' ? 'core' : e.def?.cat ?? 'production'; (rects[k] ??= []).push(e.gx, e.gz, e.w, e.d, e.def?.cat === 'defence' && e.type !== 'wall' ? 1 : 0); } }
+  return (c, ground, v, coming, pings, alarm) => {
+    const { w, h, cx, cz, k, rot, u, t, big, tac } = v, p = G.player, cs = Math.cos(rot), sn = Math.sin(rot), home = V.home(), reach = Math.hypot(w, h) / 2 / k;
+    if (dirty && t > rectT) { dirty = false; rectT = t + .25; collect(); }
+    c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = '#15191c'; c.fillRect(0, 0, w, h); c.save(); c.translate(w / 2, h / 2); c.rotate(rot); c.scale(k, k); c.translate(-cx, -cz);
+    const has = ground.draw(c, cx, cz, Math.max(w, h) / k * (tac || big ? 1 : 1.42), Math.max(w, h) * (tac || big ? 1 : 1.42), t); // a turning map needs its corners too 
+    if (has) { c.fillStyle = 'rgba(12,14,16,.16)'; c.fillRect(cx - reach, cz - reach, reach * 2, reach * 2); }
+    if (big) { // a quiet grid so distance can be judged
+      const step = [50, 100, 250, 500, 1000, 2500].find(s => s * k > 90 * u) ?? 5000; c.lineWidth = 1 / k; c.strokeStyle = 'rgba(228,223,210,.09)'; c.beginPath(); const x0 = cx - w / 2 / k, x1 = cx + w / 2 / k, z0 = cz - h / 2 / k, z1 = cz + h / 2 / k; for (let x = Math.ceil(x0 / step) * step; x < x1; x += step) { c.moveTo(x, z0); c.lineTo(x, z1); } for (let z = Math.ceil(z0 / step) * step; z < z1; z += step) { c.moveTo(x0, z); c.lineTo(x1, z); } c.stroke(); v.step = step;
+      c.setLineDash([7 / k * u, 6 / k * u]); c.lineWidth = 1.5 * u / k; c.strokeStyle = 'rgba(228,223,210,.38)'; for (const b of V.basins()) { const r = N(b.r ?? b.rMax); if (Math.hypot(b.x - cx, b.z - cz) < reach + r && V.known(b.x, b.z)) { c.beginPath(); c.arc(b.x, b.z, r, 0, TAU); c.stroke(); } } c.setLineDash([]); // flat ground you have found
+    }
+    const inset = Math.min(.12, .5 / k); // buildings, one colour at a time
+    for (const cat in rects) { const l = rects[cat]; c.fillStyle = CAT[cat] ?? BONE; for (let i = 0; i < l.length; i += 5) if (Math.abs(l[i] - cx) < reach && Math.abs(l[i + 1] - cz) < reach) c.fillRect(l[i] + inset, l[i + 1] + inset, l[i + 2] - inset * 2, l[i + 3] - inset * 2); if (cat === 'defence' && k > .7) { c.fillStyle = '#101214'; for (let i = 0; i < l.length; i += 5) if (l[i + 4]) c.fillRect(l[i] + l[i + 2] * .34, l[i + 1] + l[i + 3] * .34, l[i + 2] * .32, l[i + 3] * .32); } }
+    c.restore();
+    let X = 0, Y = 0; const at = (x, z) => { const a = (x - cx) * k, d = (z - cz) * k; X = w / 2 + a * cs - d * sn; Y = h / 2 + a * sn + d * cs; return X > 0 && Y > 0 && X < w && Y < h; }, rimmed = m => { const rx = w / 2 - m, ry = h / 2 - m, dx = X - w / 2, dy = Y - h / 2, q = Math.max(Math.abs(dx) / rx, Math.abs(dy) / ry); if (q > 1) { X = w / 2 + dx / q; Y = h / 2 + dy / q; } return q > 1; };
+    const mark = (name, r, fill) => { c.save(); c.translate(X - r, Y - r); c.scale(r / 12, r / 12); c.lineWidth = 3 * u * 12 / r * .8; c.strokeStyle = DARK; c.lineJoin = 'round'; const q = glyphPath(name); c.stroke(q); c.fillStyle = fill; c.fill(q, 'evenodd'); c.restore(); };
+    const tri = (r, fill) => { c.beginPath(); c.moveTo(0, -r); c.lineTo(r * .8, r * .8); c.lineTo(0, r * .35); c.lineTo(-r * .8, r * .8); c.closePath(); c.fillStyle = fill; c.fill(); c.stroke(); }, facing = (a, r, fill) => { c.save(); c.translate(X, Y); c.rotate(a); tri(r, fill); c.restore(); };
+    const label = (s, dy, col = BONE) => { c.font = `650 ${13 * u}px Archivo,Arial,sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineWidth = 3.5 * u; c.strokeStyle = 'rgba(10,12,14,.9)'; c.lineJoin = 'round'; c.strokeText(s, X, Y + dy); c.fillStyle = col; c.fillText(s, X, Y + dy); };
+    c.lineWidth = 1.2 * u; c.strokeStyle = DARK;
+    // ore you have found
+    if (big || tac) for (const q of V.ore(cx, cz, reach)) if (V.known(q.x, q.z) && at(q.x, q.z)) { const s = G.cfg.ITEMS[q.item]; if (s) mark(q.item, (big ? 9 : 6.5) * u, s.hud); }
+    // home
+    at(home.x, home.z); rimmed((big ? 13 : 7) * u); if (big) { mark('core', 12 * u, '#fff'); if (k < 2) label('Home', 20 * u); } else { const r = Math.max(4 * u, 2.5 * k); c.fillStyle = BONE; c.fillRect(X - r, Y - r, r * 2, r * 2); c.strokeRect(X - r, Y - r, r * 2, r * 2); c.fillStyle = '#e8590c'; c.fillRect(X - r * .45, Y - r * .45, r * .9, r * .9); }
+    if (tac) { const f = G.director.focus; at(f.x, f.z); c.strokeStyle = 'rgba(228,223,210,.9)'; const vw = Math.max(9 * u, 20 * k); c.strokeRect(X - vw, Y - vw * .6, vw * 2, vw * 1.2); c.strokeStyle = DARK; }
+    // camps: a tent with a dot per level, struck through once cleared
+    for (const q of V.camps(cx, cz, reach)) {
+      if (!V.known(q.x, q.z) || !at(q.x, q.z)) continue; const r = (big ? 11 : 6.5) * u; mark('camp', r, q.cleared ? '#9aa0a4' : RED);
+      if (q.cleared) { c.lineCap = 'round'; for (const [lw, col] of [[4.5 * u, DARK], [2.4 * u, BONE]]) { c.lineWidth = lw; c.strokeStyle = col; c.beginPath(); c.moveTo(X - r, Y + r * .9); c.lineTo(X + r, Y - r * .9); c.stroke(); } c.lineCap = 'butt'; } else { const n = Math.min(5, q.level), d = (big ? 5 : 3.4) * u; c.fillStyle = RED; for (let i = 0; i < n; i++) c.fillRect(X + (i - (n - 1) / 2) * d - d * .3, Y + r * 1.12, d * .62, d * .62); } c.lineWidth = 1.2 * u; c.strokeStyle = DARK;
+    }
+    // roads into home: outlines, and solid and pulsing where the next assault comes from
+    const gate = (g, r, fill) => { c.save(); c.translate(X, Y); c.rotate(rot + Math.atan2(g.z - home.z, g.x - home.x) - Math.PI / 2); c.beginPath(); c.moveTo(0, -r); c.lineTo(r, r * .7); c.lineTo(-r, r * .7); c.closePath(); if (fill) { c.fillStyle = fill; c.fill(); c.strokeStyle = DARK; } else c.strokeStyle = BONE; c.stroke(); c.restore(); };
+    if (tac || big) for (const g of V.gates()) if (!coming.includes(g) && at(g.x, g.z)) { gate(g, 5 * u); if (big && k > .7) label(S(g.name), 14 * u, 'rgba(228,223,210,.75)'); }
+    const pulse = .5 + .5 * Math.sin(t * 5); for (const g of coming) { at(g.x, g.z); const out = rimmed(9 * u); gate(g, (6 + pulse * 1.8) * u * (big ? 1.25 : 1), G.state.phase === 'assault' ? RED : '#ff7a2e'); if (big && !out) label(S(g.name), 17 * u); }
+    // hostiles: near you, near home, firing, or marked by a sweep
+    const all = N(G.enemies.revealing) > 0 || N(G.time.now) < seenUntil, mine = p.pos;
+    for (const e of G.enemies.list ?? []) {
+      if (e.dead || !e.pos) continue; const dx = e.pos.x - mine.x, dz = e.pos.z - mine.z, qx = e.pos.x - home.x, qz = e.pos.z - home.z; if (!all && dx * dx + dz * dz > (tac ? 0 : 1225) && qx * qx + qz * qz > (tac ? 8100 : 2025) && t - N(e._shot, -9) > 1.5) continue;
+      if (!at(e.pos.x, e.pos.z)) continue; c.fillStyle = RED; c.beginPath(); c.arc(X, Y, (e.def?.boss ? 7 : e.elite || N(e.def?.budget) > 7 ? 4.4 : 3.2) * u, 0, TAU); c.fill(); c.stroke();
+    }
+    const o = O(O(G.objectives.current)?.marker); if (o) { at(o.x, o.z); rimmed(8 * u); mark('mark', (big ? 10 : 7) * u, '#f0b400'); }
+    const wp = V.waypoint; if (wp) { at(wp.x, wp.z); rimmed(9 * u); mark('flag', (big ? 12 : 8) * u, '#fff'); if (big) label(metres(Math.hypot(wp.x - mine.x, wp.z - mine.z)), 20 * u); }
+    for (const q of pings) { at(q.pos.x, q.pos.z); rimmed(8 * u); c.strokeStyle = q.color; c.lineWidth = 2 * u; c.beginPath(); c.arc(X, Y, (4 + (t * 14 % 9)) * u, 0, TAU); c.stroke(); }
+    if (alarm) { at(home.x, home.z); rimmed(8 * u); c.strokeStyle = RED; c.lineWidth = 2.4 * u; c.beginPath(); c.arc(X, Y, (8 + (t * 26 % 14)) * u, 0, TAU); c.stroke(); } c.lineWidth = 1.2 * u; c.strokeStyle = DARK;
+    for (const q of G.players.list) { if (q.local || !q.alive) continue; at(q.pos.x, q.pos.z); rimmed(7 * u); facing(rot - q.yaw, (big ? 9 : 6) * u, q.color); if (big) label(q.name, 18 * u, q.color); c.lineWidth = 1.2 * u; c.strokeStyle = DARK; }
+    at(mine.x, mine.z); if (tac || big) rimmed(9 * u); facing(rot - N(p.yaw), (big ? 10 : 7) * u, '#fff');
+  };
+}
+
+// ---------------------------------------------------------------- the small map
+export function createMinimap(G, U, V, paint) {
+  const cv = el('canvas'), c = cv.getContext('2d'), tools = el('div', 'mz'), box = el('div', 'map', cv, el('i', 'c1'), el('i', 'c2'), tools), ground = createGround(G, V, 36);
+  let size = 0, dpr = 1, span = FPS_SPAN, want = 260, pan = null, drag = null, lx = 0, lz = 0;
+  const measure = () => { size = cv.clientWidth; dpr = Math.min(2, devicePixelRatio || 1); cv.width = cv.height = Math.max(2, Math.round(size * dpr)); };
+  addEventListener('resize', () => { size = 0; }); G.bus.on('view', () => { size = 0; pan = null; }); G.bus.on('world:ready', () => { pan = null; });
+  const zoom = k => { want = clamp(want * k, 90, 1200); };
+  for (const [label, name, fn] of [['−', 'Zoom out', () => zoom(1.5)], ['+', 'Zoom in', () => zoom(1 / 1.5)], ['Map', 'Open the full map', () => U.open('map')]]) { const b = el('button', '', label); b.type = 'button'; b.tabIndex = -1; b.title = name; b.setAttribute('aria-label', name); b.addEventListener('click', fn); tools.append(b); }
+  cv.addEventListener('wheel', e => { if (!U.tactical) return; e.preventDefault(); zoom(e.deltaY > 0 ? 1.25 : 1 / 1.25); }, { passive: false });
+  cv.addEventListener('pointerdown', e => { cv.setPointerCapture?.(e.pointerId); drag = { x: e.clientX, y: e.clientY, far: false }; });
+  cv.addEventListener('pointermove', e => { if (!drag || !U.tactical) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (!drag.far && Math.hypot(dx, dy) < 5) return; drag.far = true; drag.x = e.clientX; drag.y = e.clientY; pan ??= { x: lx, z: lz }; pan.x -= dx / size * span; pan.z -= dy / size * span; });
+  // A click moves the overhead camera there when the director can do that; otherwise it opens the full map.
+  cv.addEventListener('pointerup', e => { if (drag && !drag.far) { const r = cv.getBoundingClientRect(); if (U.tactical && typeof G.director.panTo === 'function') { pan = null; G.director.panTo(lx + ((e.clientX - r.left) / r.width - .5) * span, lz + ((e.clientY - r.top) / r.height - .5) * span); } else U.open('map'); } drag = null; });
+  return {
+    el: box,
+    draw(t, coming, pings, alarm) {
+      if (!size) { measure(); show(tools, U.tactical); } if (!size) return; const tac = U.tactical, p = G.player.pos, px = size * dpr; span += ((tac ? want : FPS_SPAN) - span) * .3; const a = tac ? pan ?? G.director.focus : p; lx = a.x; lz = a.z;
+      paint(c, ground, { w: px, h: px, cx: lx, cz: lz, k: px / span, rot: tac ? 0 : N(G.player.yaw), u: dpr * (tac ? 1.15 : 1) * Math.max(.8, size / 190), t, tac }, coming, pings, alarm);
+    },
+  };
+}
+
+// ---------------------------------------------------------------- the full map (M)
+export function createBigMap(G, U, V, paint, feedOf) {
+  const cv = el('canvas'), c = cv.getContext('2d'), ground = createGround(G, V, 72), where = el('b'), what = el('span'), scaleT = el('span'), scaleB = el('i'), wpT = el('span'), clear = el('button', 'btn small', 'Clear waypoint'), close = el('button', 'x', svg(glyph('cross')), el('span', '', 'Close')), stage = el('div', 'stage', cv);
+  const btn = (label, name, fn) => { const b = el('button', '', label); b.type = 'button'; b.title = name; b.setAttribute('aria-label', name); b.addEventListener('click', fn); return b; }, key = (g, s, col) => el('span', '', svg(`<span class="it" style="color:${col}">${glyph(g)}</span>`), s);
+  const el_ = el('section', 'full bigmap', el('header', '', el('h2', '', 'Map'), el('div', 'spot', where, what), wpT, clear, close), stage);
+  stage.append(el('div', 'legend', key('core', 'Home', '#fff'), key('camp', 'Camp, one dot per level', RED), key('iron_ore', 'Ore', '#8fa6ba'), key('mark', 'Objective', '#f0b400'), key('flag', 'Waypoint', '#fff'), key('gate', 'Next assault', '#ff7a2e')), el('div', 'mz big', btn('−', 'Zoom out', () => zoom(1.5)), btn('+', 'Zoom in', () => zoom(1 / 1.5)), btn('Me', 'Centre on me', () => go(G.player.pos)), btn('Home', 'Centre on home', () => go(V.home()))), el('div', 'scale', scaleB, scaleT), el('p', 'maphelp', G.input.touch ? 'Tap to set a waypoint. Drag to move, pinch to zoom.' : 'Click to set a waypoint, right click to clear it. Drag to move, wheel to zoom.'));
+  for (const b of [close, clear]) b.type = 'button'; close.addEventListener('click', U.close); clear.addEventListener('click', () => { V.waypoint = null; });
+  let w = 0, h = 0, dpr = 1, cx = 0, cz = 0, span = 900, wantSpan = 900, to = null, clock = 0, mx = -1, my = -1, pinch = 0; const fingers = new Map(), held = new Set();
+  const measure = () => { w = stage.clientWidth; h = stage.clientHeight; dpr = Math.min(1.75, devicePixelRatio || 1); cv.width = Math.max(2, Math.round(w * dpr)); cv.height = Math.max(2, Math.round(h * dpr)); }, at = (x, y) => ({ x: cx + (x - w / 2) / w * span, z: cz + (y - h / 2) / w * span }), local = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  const go = p => { to = { x: p.x, z: p.z }; }, zoom = (k, x = w / 2, y = h / 2) => { const a = at(x, y), s = clamp(span * k, 160, 6000), q = s / span; cx = a.x + (cx - a.x) * q; cz = a.z + (cz - a.z) * q; span = s; to = null; };
+  addEventListener('resize', () => { w = 0; });
+  cv.addEventListener('wheel', e => { e.preventDefault(); zoom(e.deltaY > 0 ? 1.2 : 1 / 1.2, ...local(e)); }, { passive: false });
+  cv.addEventListener('pointerdown', e => { cv.setPointerCapture?.(e.pointerId); fingers.set(e.pointerId, { x: e.clientX, y: e.clientY, far: false, b: e.button }); pinch = 0; });
+  cv.addEventListener('pointermove', e => {
+    [mx, my] = local(e); const f = fingers.get(e.pointerId); if (!f) return; const dx = e.clientX - f.x, dy = e.clientY - f.y; if (!f.far && Math.hypot(dx, dy) < (e.pointerType === 'touch' ? 10 : 4)) return; f.far = true; f.x = e.clientX; f.y = e.clientY;
+    if (fingers.size > 1) { const [a, b] = [...fingers.values()], d = Math.hypot(a.x - b.x, a.y - b.y); a.far = b.far = true; if (pinch) zoom(pinch / Math.max(20, d)); pinch = d; } else { cx -= dx / w * span; cz -= dy / w * span; to = null; }
+  });
+  cv.addEventListener('pointerleave', () => { mx = -1; });
+  cv.addEventListener('pointerup', e => { const f = fingers.get(e.pointerId); fingers.delete(e.pointerId); pinch = 0; if (!f || f.far) return; const p = at(...local(e)); if (f.b === 2) V.waypoint = null; else if (f.b === 1) { if (G.net.online) G.net.ping(G.player.pos.clone().set(p.x, ground0(p), p.z)); } else setPoint(p); G.bus.emit('ui:click', {}); });
+  cv.addEventListener('pointercancel', e => fingers.delete(e.pointerId));
+  const ground0 = p => { try { return N(G.world.heightAt?.(p.x, p.z)); } catch { return 0; } }, setPoint = p => { const q = V.waypoint; V.waypoint = q && Math.hypot(q.x - p.x, q.z - p.z) / span * w < 14 ? null : { x: p.x, y: ground0(p), z: p.z }; };
+  addEventListener('keyup', e => held.delete(e.code));
+  const DIR = { KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0] };
+  return {
+    el: el_,
+    open() { w = 0; to = null; cx = G.player.pos.x; cz = G.player.pos.z; const far = Math.hypot(cx - V.home().x, cz - V.home().z); span = clamp(far * 2.6, 700, 2600); mx = -1; held.clear(); fingers.clear(); el_.tabIndex = -1; el_.focus({ preventScroll: true }); }, // arrows pan, so no button is preselected
+    close() { held.clear(); fingers.clear(); },
+    key(e) { if (DIR[e.code]) { held.add(e.code); return true; } if (e.code === 'Equal' || e.code === 'NumpadAdd') { zoom(1 / 1.3); return true; } if (e.code === 'Minus' || e.code === 'NumpadSubtract') { zoom(1.3); return true; } if (e.code === 'KeyH') { go(V.home()); return true; } return false; },
+    update(real) {
+      clock += real; if (!w) measure(); if (!w) return; for (const k of held) { cx += DIR[k][0] * span * real * .7; cz += DIR[k][1] * span * real * .7; to = null; }
+      if (to) { const q = 1 - Math.exp(-real * 10); cx += (to.x - cx) * q; cz += (to.z - cz) * q; if (Math.hypot(to.x - cx, to.z - cz) < span * .001) to = null; }
+      const v = { w: cv.width, h: cv.height, cx, cz, k: cv.width / span, rot: 0, u: dpr * (h < 460 ? .95 : 1.12), t: clock, big: true }, f = feedOf(); paint(c, ground, v, f.coming, f.pings, f.alarm);
+      const m = mx >= 0 ? at(mx, my) : G.player.pos, seen = V.known(m.x, m.z); text(where, seen ? V.biome(m.x, m.z) || (mx < 0 ? V.here() : '') || 'Open ground' : 'Unexplored'); text(what, V.whereabouts(m.x, m.z));
+      const step = v.step, px = step / span * w; scaleB.style.width = `${px.toFixed(0)}px`; text(scaleT, metres(step)); show(clear, V.waypoint); show(wpT, V.waypoint); if (V.waypoint) text(wpT, `Waypoint ${metres(Math.hypot(V.waypoint.x - G.player.pos.x, V.waypoint.z - G.player.pos.z))} away`);
+    },
+  };
+}
+export { createPainter };

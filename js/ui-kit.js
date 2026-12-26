@@ -1,0 +1,130 @@
+// Shared pieces for the interface: tiny DOM helpers that skip redundant writes, number formatting,
+// key labels, and every flat glyph (items, machines, guns). Shapes differ, never colour alone.
+
+export function el(tag, cls, ...kids) {
+  const n = document.createElement(tag); if (cls) n.className = cls;
+  for (const k of kids) if (k != null && k !== false) n.append(k);
+  return n;
+}
+export const svg = markup => { const t = document.createElement('template'); t.innerHTML = markup.trim(); return t.content.firstChild; };
+export const text = (n, v) => { if (n._t !== v) { n._t = v; n.textContent = v; } };
+export const tr = (n, v) => { if (n._m !== v) { n._m = v; n.style.transform = v; } };
+export const css = (n, k, v) => { const c = n._s ??= {}; if (c[k] !== v) { c[k] = v; n.style.setProperty(k, v); } };
+export const cls = (n, k, on) => { const c = n._c ??= {}; on = !!on; if (c[k] !== on) { c[k] = on; n.classList.toggle(k, on); } };
+export const attr = (n, k, v) => { const c = n._a ??= {}; if (c[k] !== v) { c[k] = v; v == null ? n.removeAttribute(k) : n.setAttribute(k, v); } };
+export const show = (n, on) => { on = !!on; if (n._v !== on) { n._v = on; n.hidden = !on; } };
+export const html = (n, v) => { if (n._h !== v) { n._h = v; n.innerHTML = v; } }; // trusted markup only
+export const pool = (n, make) => Array.from({ length: n }, (_, i) => make(i));
+export const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+export const num = n => Math.round(n || 0).toLocaleString('en-US');
+export const clock = s => { s = Math.max(0, Math.ceil(s || 0)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+export const metres = d => d < 1000 ? `${Math.round(d / (d < 200 ? 1 : 10)) * (d < 200 ? 1 : 10)} m` : `${(d / 1000).toFixed(1)} km`;
+export const compassWord = (x, z) => ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'][Math.round((Math.atan2(x, -z) / Math.PI * 4 + 8)) % 8];
+export const plural = (n, one, many = one + 's') => `${num(n)} ${n === 1 ? one : many}`;
+// Contract values that may be missing or a test proxy: read them as a plain type or a fallback.
+export const N = (v, d = 0) => typeof v === 'number' && isFinite(v) ? v : d;
+export const S = (v, d = '') => typeof v === 'string' ? v : d;
+export const O = v => v && typeof v === 'object' ? v : null;
+export const still = matchMedia('(prefers-reduced-motion: reduce)');
+
+const KEYS = { Digit0: '0', Escape: 'Esc', ShiftLeft: 'Shift', Space: 'Space', Tab: 'Tab', LMB: 'lmb', RMB: 'rmb', MMB: 'mmb' };
+export const keyName = c => KEYS[c] ?? c.replace(/^(Key|Digit)/, '');
+export function key(code) {
+  const k = keyName(code);
+  if (k === 'lmb' || k === 'rmb' || k === 'mmb') {
+    const n = el('span', 'key mouse', svg(`<svg viewBox="0 0 16 20" aria-hidden="true"><path d="M1 7a7 6 0 0 1 14 0v6a7 6.5 0 0 1-14 0z" fill="none" stroke="currentColor" stroke-width="1.5"/>${k === 'lmb' ? '<path d="M1.5 8V7A6.5 5.5 0 0 1 7.5 1.4V8z" fill="currentColor"/>' : k === 'rmb' ? '<path d="M14.5 8V7A6.5 5.5 0 0 0 8.500 1.4V8z" fill="currentColor"/>' : '<path d="M6.500 3h3v6h-3z" fill="currentColor"/>'}</svg>`));
+    n.title = { lmb: 'Left mouse button', rmb: 'Right mouse button', mmb: 'Middle mouse button' }[k]; return n;
+  }
+  return el('kbd', 'key', k);
+}
+
+// ---------------------------------------------------------------- glyphs
+const teeth = (n, r0, r1, w, cx = 12, cy = 12) => { let d = ''; for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, s = Math.PI / n; for (const [r, o] of [[r0, -s * w], [r1, -s * w * .62], [r1, s * w * .62], [r0, s * w]]) d += `${d ? 'L' : 'M'}${(cx + Math.cos(a + o) * r).toFixed(1)} ${(cy + Math.sin(a + o) * r).toFixed(1)}`; } return d + 'Z'; };
+const saw = (n, r0, r1) => { let d = ''; for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; d += `${d ? 'L' : 'M'}${(12 + Math.cos(a) * r1).toFixed(1)} ${(12 + Math.sin(a) * r1).toFixed(1)}L${(12 + Math.cos(a + .1) * r0).toFixed(1)} ${(12 + Math.sin(a + .1) * r0).toFixed(1)}`; } return d + 'Z'; };
+const hole = (r, cx = 12, cy = 12) => `M${cx - r} ${cy}a${r} ${r} 0 1 0 ${r * 2} 0a${r} ${r} 0 1 0 ${-r * 2} 0Z`;
+const f = (d, shade) => `<path fill-rule="evenodd" d="${d}"/>${shade ? `<path d="${shade}" fill="#000" fill-opacity=".34"/>` : ''}`;
+const l = (d, w = 2) => `<path d="${d}" fill="none" stroke="currentColor" stroke-width="${w}"/>`;
+const round = x => `M${x} 10q0-5 2-7.500 2 2.500 2 7.500v1h-4zM${x} 12.500h4V21h-4z`;
+const GLYPH = {
+  iron_ore: f('M3 15 6 7l7-3 7 5 1 7-5 4H7z', 'M3 15 6 7l5 5-1 8H7z'),
+  copper_ore: f('M2 17l3-6 6-1 3 5-2 5H5zM13 9l2-5h5l2 5-3 4-5-1z', 'M2 17l3-6 3 4-1 5H5zM13 9l2-5 1 5-2 3z'),
+  coal: f('M3 20l1-5 5-1 3 3-1 3zM13 20v-4l4-2 4 2-1 4zM8 12l2-6 5-1 3 4-3 4z', 'M8 12l2-6 2 3-1 3z'),
+  scrap: f('M3 7l5-3 3 6-2 3 5 7-4 1-6-8 1-3zM14 4h7v5h-2v7l-2 2V9h-3z'),
+  iron_plate: f('M2 13l7-7h13l-7 7zM2 14.500h13V18H2zM16.500 18l5.500-5.500V8.700l-5.500 5.500z', 'M2 14.500h13V18H2zM16.500 18l5.500-5.500V8.700l-5.500 5.500z'),
+  copper_plate: f('M2 9.500l6-6h14l-6 6zM2 11h14v3H2zM17.500 14l4.500-4.500V6l-4.500 4.500zM2 16h14v3.500H2zM17.500 19.500L22 15v-3.500L17.500 16z', 'M2 11h14v3H2zM2 16h14v3.500H2z'),
+  steel: f('M4 4h16v5h-5.500v6H20v5H4v-5h5.500V9H4z'),
+  gear: f(teeth(8, 7.200, 10.500, .62) + hole(3.200)),
+  wire: f('M4 3h16v3.500H4zM4 17.500h16V21H4zM7 7.700h10v2.200H7zM7 11h10v2.200H7zM7 14.200h10v2.200H7z'),
+  circuit: f('M6 6h12v12H6zM8 1.500h2.200V5H8zM13.800 1.500H16V5h-2.200zM8 19h2.200v3.500H8zM13.800 19H16v3.500h-2.200zM1.500 8H5v2.200H1.500zM1.500 13.800H5V16H1.500zM19 8h3.500v2.200H19zM19 13.800h3.500V16H19z', 'M9.500 9.500h5v5h-5z'),
+  rounds: f(round(4) + round(10) + round(16)),
+  shells: f('M4 3h6.500v11H4zM3.500 15.500H11V21H3.500zM13.500 3H20v11h-6.500zM13 15.500h7.500V21H13z'),
+  rockets: f('M12 1q4 4 4 9v6H8v-6q0-5 4-9zM3.500 20 7 13.500V20zM20.500 20 17 13.500V20zM9 17.500h6V22H9z'),
+  sci_red: f('M8.500 2h7v2.500H14V9l6.500 10.500V22h-17v-2.500L10 9V4.500H8.500z', 'M7 14.500h10L20.500 20v2h-17v-2z'),
+  sci_blue: f('M9 2h6v2.500h-1v4a7 7 0 1 1-4 0v-4H9z', 'M5.200 14h13.600a7 7 0 1 1-13.600 0z'),
+  // hostile roles, drawn like site pictograms: one figure, one tool. Unknown roles fall back to `soldier`.
+  soldier: f('M6 9a6 6 0 0 1 12 0v1.500h1.500V13h-15v-2.500H6zM7.500 14h9v2a4.500 4 0 0 1-9 0zM2 23q.8-5 5.500-5.500L12 20l4.500-2.500Q21.200 18 22 23z'),
+  runner: f(hole(2.600, 15.800, 4)) + l('M13.800 8 10.500 14.200', 3.600) + l('M10.800 14 15 16.800 13.600 22.500M10 14.500 7.500 18.800H2.500M14 8.600l3.800 3.600 3.700-1.600M13 8.200 8.600 8.800 6.200 12.800', 2.300),
+  rifleman: f(hole(2.600, 8.500, 4.200) + 'M10 8.200h13.500v2H19v1.600h-3l-.8 3h-2.400l.6-3H10z') + l('M8.300 8v7', 4) + l('M7.600 14.500 5.500 22.500M9 14.500l3.500 3.700v4.300', 2.400),
+  sapper: f(hole(2.600, 8, 5) + 'M14 11.500h8.500v9.500H14zM16 9h1.600v2.500H16zM19 9h1.600v2.500H19z', 'M15.500 13.500h5.500v2.500h-5.500z') + l('M7.800 9.300v6', 4) + l('M7.200 15.500 5 18.500l.6 4M8.500 15.300l3.300 2.400v4.800M8.500 10.500l5.500 3.200', 2.300),
+  marksman: f(hole(2.500, 6.800, 8.500) + 'M9 11h14.500v1.700H15v1.500H9zM11.500 7.300h5.500v2.200h-5.500z') + l('M7.200 13.200 1 18.500', 4) + l('M16.500 13l-2 5.500M17.500 13l2 5.500', 1.500) + l('M1 21.500h22', 1.800),
+  grenadier: f('M14.200 6.300l5-2.300 1.400 3-6 12.700-4.300-2zM8 20.500h11V23H8z') + f(hole(2.400, 5, 8.500)) + l('M5 12.500v6', 3.800) + l('M4.500 18 3.500 22.800M18.500 9.500l4 13', 1.900) + l('M5.500 13l5.500-3.500', 2),
+  heavy: f('M8 6a4 4 0 0 1 8 0v1.500H8zM5.500 8.500h13V20l-3 3h-7l-3-3zM1.500 10h3v8.500h-3zM19.500 10h3v8.500h-3z', 'M8 11h8v3H8z'),
+  dredge: f(teeth(7, 6.200, 9.800, .7, 9.500, 10) + hole(2.600, 9.500, 10)) + l('M9.500 10 21 17M14 23h9M18.500 16v7', 2.400),
+  head: f('M5 10a7 7 0 0 1 14 0v2h1.500v2.800h-17V12H5zM7 16h10v1.500a5 5 0 0 1-10 0z'),
+  camp: f('M12 3 23 21h-7.500L12 13.500 8.500 21H1zM11 .5h2v4h-2z'),
+  // killstreaks
+  sweep: l('M12 21.500A9.500 9.500 0 1 1 21.500 12M12 16.500A4.500 4.500 0 1 1 16.500 12', 2.200) + l('M12 12l8-8', 2.400) + f(hole(1.900) + hole(1.500, 18, 18)),
+  hammer: f('M12 23 8.500 16V8.500h7V16z', 'M8.500 8.500H12V23L8.500 16z') + l('M8.500 3v3.500M12 .5v6M15.500 3v3.500', 1.800),
+  gunship: f('M12 1l1.800 5.500L23 12v2.200l-9-1.700-.4 6 3.400 2.200V22.500l-5-1.200-5 1.200v-1.800l3.400-2.200-.4-6-9 1.700V12l9.200-5.500z'),
+  // general
+  core: f('M12 1l9.500 5.500v11L12 23l-9.500-5.500v-11zM12 5.500 6.500 8.700v6.600L12 18.500l5.500-3.200V8.700zM12 9l2.800 1.600v2.800L12 15l-2.800-1.600v-2.800z'),
+  gate: f('M12 21 2 5h20z'), flag: f('M4 22V2h15l-3 5 3 5H7v10z'),
+  mark: f('M12 22 3.500 12 12 2l8.500 10zM12 7.500 8 12l4 4.500 4-4.500z'),
+  ping: f('M12 23 5 13a8 8 0 1 1 14 0zM12 5.500a3.300 3.300 0 1 0 0 6.600 3.300 3.300 0 0 0 0-6.600z'),
+  flag: f('M5 1.500h3V3h12.500l-3.500 4.500 3.500 4.500H8v10.500H5z'),
+  chev: f('M12 5 22 16l-3 2.500-7-7.700-7 7.700L2 16z'),
+  arrow: f('M3 10h10V4l9 8-9 8v-6H3z'),
+  check: f('M9.500 19.500 2 12l3-3 4.500 4.500L19 4l3 3z'),
+  cross: f('M5.500 3 12 9.500 18.500 3 21 5.500 14.500 12l6.500 6.500-2.500 2.500-6.500-6.500L5.500 21 3 18.500 9.500 12 3 5.500z'),
+  warn: f('M12 2 23 21.500H1zM10.700 9v6h2.600V9zM10.700 16.600v2.400h2.600v-2.400z'),
+  lock: f('M6 10V7.500a6 6 0 0 1 12 0V10h1.500v11.500h-15V10zM9 10h6V7.500a3 3 0 0 0-6 0z'),
+  bolt: f('M14 1 4 14h6.500L9 23l11-13.500h-6.500z'),
+  grenade: f('M9 2h6v3l4 1.500-1 2.500-3-.8v1A7 7 0 1 1 9 9.100z'),
+  heart: f('M9 3h6v6h6v6h-6v6H9v-6H3V9h6z'),
+  info: f('M10.500 3h3v3.500h-3zM10.500 9h3v12h-3z'),
+  logistics: f('M2 14h20v4H2zM5 6h6v6H5zM14 8h5v4h-5z'), production: f(teeth(8, 7.200, 10.500, .62) + hole(3.200)), power: f('M14 1 4 14h6.500L9 23l11-13.500h-6.500z'), defence: f('M12 1.500 21 5v8q-2 6.500-9 9.500-7-3-9-9.500V5z'),
+};
+const GUNS = {
+  sidekick: 'M14 5h35v7H31l-2 2.500h-5L20 22h-9l4-10-1.500-2z',
+  kestrel: 'M2 9h10l2-2h10l1-3.500h9L35 7h13v2h14v2.200H47v2H34l2.500 8.300H31L28 13.200h-4L20 20h-5l3-6.800h-8L6 17H2z',
+  brute: 'M1 11l13-4h36V5.500h12V9H50v3H38v2.500H26V12h-4l-3 2-5 7.500H8.500L12 14 1 17z',
+  longbow: 'M1 9.500h13l3-2h11V5h-3V2h16v3h-3v2.500h10V9h15v2H48v2H34l1 6h-5.500L28 13h-5l-4 6h-5l3-6H8l-3 4H1z',
+  hailstorm: 'M4 8h20l2-2.500h10V7h26v2H37v1.200h25v2H37v1.200h25v2H36V17H25l-2 5h-6l2-5H4z',
+  anvil: 'M1 7h45l4-2.500h11v12H50L46 14H34l-2 7.500h-5.500L28 14H1z',
+};
+// The same shapes for canvas drawing.
+const paths = new Map(); export const glyphPath = name => { let p = paths.get(name); if (!p) { p = new Path2D(); for (const m of (GLYPH[name] ?? GLYPH.info).matchAll(/fill-rule="evenodd" d="([^"]+)"/g)) p.addPath(new Path2D(m[1])); paths.set(name, p); } return p; };
+const memo = new Map(); // built once each: these strings are compared every frame
+export const glyph = (name, c = '') => { const k = `${name}|${c}`; let s = memo.get(k); if (!s) memo.set(k, s = drawGlyph(name, c)); return s; };
+const drawGlyph = (name, c) => `<svg class="g ${c}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${GLYPH[name] ?? GLYPH.info}</svg>`;
+export const gun = (id, c = '') => GUNS[id] ? `<svg class="gun ${c}" viewBox="0 0 64 24" fill="currentColor" aria-hidden="true"><path d="${GUNS[id]}"/></svg>` : `<svg class="gun ${c}" viewBox="-20 0 64 24" fill="currentColor" aria-hidden="true">${GLYPH[{ grenade: 'grenade', melee: 'cross', rocket: 'rockets', turret: 'defence', mortar: 'rockets', orbital: 'hammer', gunship: 'gunship', tesla: 'bolt', shell: 'rockets' }[id] ?? 'cross']}</svg>`;
+export const hasGlyph = name => name in GLYPH;
+
+// Item glyph in the item's own colour.
+export const item = (G, id, c = '') => `<span class="it ${c}" style="color:${G.cfg.ITEMS[id]?.hud ?? '#ccc'}">${glyph(hasGlyph(id) ? id : 'scrap')}</span>`;
+// Rendered icon of a building or item from factoryview; the flat glyph stands in until it is ready.
+const cache = new Map();
+export function icon(G, type) {
+  let url = cache.get(type);
+  if (!url) { try { url = S(G.factoryview?.icon?.(type)); } catch { url = ''; } if (url) cache.set(type, url); }
+  if (url) return `<img class="ic" src="${url}" alt="" draggable="false">`;
+  const b = G.cfg.BUILDINGS[type]; return b ? `<span class="ic flat">${glyph(type === 'core' ? 'core' : b.cat)}</span>` : `<span class="ic flat">${item(G, type)}</span>`;
+}
+export const foe = type => hasGlyph(type) && type in ROLES ? type : 'soldier';
+const ROLES = { runner: 1, rifleman: 1, sapper: 1, marksman: 1, grenadier: 1, heavy: 1, dredge: 1 };
+// Clipboard with a fallback for pages that may not use the async API.
+export async function copy(s) {
+  try { await navigator.clipboard.writeText(s); return true; } catch { /* try the old way */ }
+  const t = document.createElement('textarea'); t.value = s; t.style.cssText = 'position:fixed;opacity:0'; document.body.append(t); const had = document.activeElement; t.select(); let ok = false; try { ok = document.execCommand('copy'); } catch { /* not allowed */ } t.remove(); had?.focus?.(); return ok;
+}
+export const names = (G, obj) => Object.keys(obj ?? {}).map(k => (G.cfg.ITEMS[k]?.name ?? k).toLowerCase()).join(', ');

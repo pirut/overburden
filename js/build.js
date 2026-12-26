@@ -1,0 +1,162 @@
+// The placement controller. It turns pointer and keys into factory calls and describes what would happen in
+// `ghost` for the view; it draws nothing. Works the same through the crosshair and the tactical cursor,
+// because both arrive as G.director.pointerRay.
+import * as THREE from 'three';
+
+const REACH = 14, USE = 4, CORE_NEAR = 3, REMOVE = .35, REMOVE_NEXT = .12, TAP = .25, MAX_LINE = 80;
+const REPAIR_HP = 60, REPAIR_EVERY = .3; // one iron plate each time
+
+export function createBuild(G) {
+  const { BUILDINGS, DIRS, ITEMS } = G.cfg, o = new THREE.Vector3(), d = new THREE.Vector3(), rots = {}, pool = [];
+  let last = 'belt', lastRecipe = null, fpsActive = false, wasOn = false, drag = null, paint = null, key = '', age = 0;
+  let rHeld = 0, rCount = 0, rEnt = null, rDead = false, eEnt = null, eHeld = 0, ePending = false, eTick = 0, down = null;
+  const at = { ok: false, far: false, x: 0, z: 0 };
+  const ghost = { type: null, rot: 0, cells: [], ok: false, reason: '', out: null, powered: true, needsPower: false, end: null, pair: null, links: [], ore: 0, line: false, count: 0, cost: 0 };
+  const outBuf = [0, 0];
+  const B = {
+    active: false, sel: null, rot: 0, mode: 'place', hover: null, ghost: null, openable: null, prompt: '', status: '', removeT: 0, repairing: false, escUsed: false, reach: REACH,
+    get types() { return list(); }, get lastRecipe() { return lastRecipe; },
+    select(type) {
+      const def = BUILDINGS[type]; if (!def || def.hidden) return false; if (!open(type)) { deny('Locked: needs research'); return false; }
+      if (B.sel) rots[B.sel] = B.rot; B.sel = last = type; B.rot = rots[type] ?? B.rot; B.active = true; if (G.view === 'fps') fpsActive = true; drag = paint = null; key = ''; return true;
+    },
+    cancel() { if (B.sel) rots[B.sel] = B.rot; B.sel = null; B.active = false; fpsActive = false; B.ghost = null; B.mode = 'place'; B.removeT = 0; drag = paint = null; },
+    toggle() { B.active ? B.cancel() : B.select(open(last) ? last : 'belt'); },
+    turn(by = 1) { if (!B.sel) return; if (drag) drag.flip = !drag.flip; else rots[B.sel] = B.rot = (B.rot + by + 4) & 3; key = ''; },
+    pick(e) { // copy what a building is and how it faces
+      if (!e || e.def.hidden || !B.select(e.type)) return false; rots[e.type] = B.rot = e.rot; if (e.type === 'assembler' && e.recipe) lastRecipe = e.recipe; key = ''; return true;
+    },
+    reset() { B.cancel(); quiet(); for (const k in rots) delete rots[k]; B.rot = 0; last = 'belt'; lastRecipe = null; sync(); },
+    update,
+  };
+  const open = type => !G.unlocked || G.unlocked.has(type);
+  const list = () => Object.keys(BUILDINGS).filter(t => !BUILDINGS[t].hidden && open(t));
+  const deny = reason => G.bus.emit('build:deny', { reason });
+  const sync = () => { if (B.active !== wasOn) { wasOn = B.active; G.bus.emit('build:toggle', { on: B.active }); } };
+  function quiet() { B.ghost = B.hover = B.openable = null; B.prompt = B.status = ''; B.removeT = 0; B.mode = 'place'; B.repairing = false; drag = paint = down = rEnt = eEnt = null; ePending = false; rHeld = rCount = 0; key = ''; }
+  G.bus.on('recipe:set', ({ ent, net }) => { if (!net && ent.recipe) lastRecipe = ent.recipe; });
+  // A selection made overhead ends when you drop back into first person, unless the build tool was already out there.
+  G.bus.on('view', ({ view }) => { drag = paint = null; if (view === 'fps' && !fpsActive) B.cancel(); sync(); });
+
+  function update(dt) {
+    const I = G.input, tac = G.view === 'tactical', P = G.player; B.escUsed = false;
+    if (G.state.mode !== 'play' || G.ui.blocking || (!tac && !P.alive)) { if (B.ghost || B.hover || B.openable || drag || B.removeT) quiet(); sync(); return; }
+    if (tac && G.ui.overHud) { B.ghost = null; keys(I, tac); sync(); return; }
+    keys(I, tac); aim(tac, P);
+    if (B.active || tac) { remove(I, dt, tac); if (B.sel) place(I, dt); else { B.ghost = null; if (tac) click(I); } } else { B.ghost = null; B.removeT = 0; B.mode = 'place'; }
+    use(I, dt, tac, P); sync();
+  }
+
+  function keys(I, tac) {
+    if (I.pressed('KeyB')) B.toggle();
+    if (I.pressed('Escape') && (B.sel || drag)) { B.cancel(); B.escUsed = true; }
+    if (!B.active && !tac) return;
+    for (const t in BUILDINGS) { const k = BUILDINGS[t].key; if (k && I.pressed('Digit' + k)) B.select(t); }
+    if (B.sel && !tac && I.mouse.wheel) { const l = list(), i = l.indexOf(B.sel); B.select(l[(i + Math.sign(I.mouse.wheel) + l.length) % l.length]); }
+    if (I.pressed('KeyR')) { const by = I.down('ShiftLeft') ? -1 : 1; if (B.sel) B.turn(by); else if (B.hover) G.factory.rotate(B.hover, by); }
+    if (I.pressed('KeyQ') && B.hover) B.pick(B.hover);
+  }
+
+  // Where the pointer is: the building under it, and the spot on the ground a new one would be centred on.
+  function aim(tac, P) {
+    const F = G.factory, def = B.sel && BUILDINGS[B.sel], w = def ? def.size[0] : 1; G.director.pointerRay(o, d);
+    const h = F.pick(o, d, tac ? 400 : B.active ? REACH + 6 : USE + 1), tg = d.y < -1e-4 ? -o.y / d.y : Infinity; let e = h && h.dist < tg + .01 ? h.ent : null;
+    at.ok = at.far = false; let x = 0, z = 0;
+    if (e && !tac) { // aiming at the side of a machine means "next to it"; at a belt or a top, "here"
+      x = o.x + d.x * h.dist; z = o.z + d.z * h.dist; const side = h.ny === 0; if (side && e.def.solid) { x += h.nx * w / 2; z += h.nz * w / 2; } else { x -= h.nx * .02; z -= h.nz * .02; } at.ok = true;
+    } else if (tg < 400) { x = o.x + d.x * tg; z = o.z + d.z * tg; at.ok = true; }
+    if (!tac) { if (at.ok && Math.hypot(x - P.pos.x, z - P.pos.z) > REACH + w / 2) at.far = true; if (e) { const dx = Math.max(0, Math.abs(P.pos.x - e.cx) - e.w / 2), dz = Math.max(0, Math.abs(P.pos.z - e.cz) - e.d / 2); if (Math.hypot(dx, dz) > (B.active ? REACH : USE)) e = null; } }
+    at.x = Math.round(x - w / 2); at.z = Math.round(z - w / 2); B.hover = e;
+  }
+
+  // ---- placing -------------------------------------------------------------------------------------------
+  function cell(i) { return ghost.cells[i] ?? (ghost.cells[i] = pool.pop() ?? { gx: 0, gz: 0, rot: 0, ok: false, reason: '', same: false, replace: null, powered: true }); }
+  function trim(n) { while (ghost.cells.length > n) pool.push(ghost.cells.pop()); }
+  function plan() { // an L from the drag start to the pointer, long leg first; R swaps the legs
+    if (!drag) { const c = cell(0); c.gx = at.x; c.gz = at.z; c.rot = B.rot; trim(1); return; }
+    const dx = drag.x1 - drag.x0, dz = drag.z1 - drag.z0; if (!dx && !dz) drag.axis = -1; else if (drag.axis < 0) drag.axis = Math.abs(dx) >= Math.abs(dz) ? 0 : 1;
+    const first = drag.flip ? 1 - drag.axis : drag.axis, flow = BUILDINGS[B.sel].speed > 0; let x = drag.x0, z = drag.z0, n = 0; const total = Math.min(MAX_LINE, Math.abs(dx) + Math.abs(dz) + 1);
+    const rx = dx > 0 ? 0 : 2, rz = dz > 0 ? 1 : 3; let r = B.rot;
+    while (n < total) {
+      const c = cell(n++); c.gx = x; c.gz = z; const goX = x !== drag.x1 && (first === 0 || z === drag.z1), goZ = !goX && z !== drag.z1; if (goX) r = rx; else if (goZ) r = rz;
+      c.rot = flow ? r : B.rot; x += goX ? DIRS[rx][0] : 0; z += goZ ? DIRS[rz][1] : 0;
+    }
+    trim(n);
+  }
+  function judge() {
+    const F = G.factory, type = B.sel, def = BUILDINGS[type]; let budget = 1e9; for (const k in def.cost) budget = Math.min(budget, Math.floor((F.stock[k] ?? 0) / def.cost[k]));
+    ghost.type = type; ghost.line = !!drag; ghost.reason = ''; ghost.ok = false; ghost.cost = 0; let good = 0, todo = 0;
+    for (const c of ghost.cells) {
+      const q = F.canPlace(type, c.gx, c.gz, c.rot); c.ok = q.ok || !!q.same; c.same = !!q.same; c.reason = q.reason; c.replace = q.replace ?? null;
+      if (at.far && !drag) { c.ok = false; c.reason = 'Too far away'; }
+      if (c.ok && !c.same && !q.turn) { if (budget-- <= 0 && !c.replace) { c.ok = false; c.reason = 'Not enough materials'; const k = Object.keys(def.cost).find(i => !(F.stock[i] >= def.cost[i] * (ghost.cost + 1))); if (k) c.reason = `Not enough ${ITEMS[k].name.toLowerCase()}${/plate|gear|circuit/.test(k) ? 's' : ''}`; } else ghost.cost++; }
+      c.powered = !(def.power > 0) || !!F.covers(c.gx, c.gz, def.size[0], def.size[1]); if (!c.same) todo++; if (c.ok && !c.same) good++; if (!c.ok && !ghost.reason) ghost.reason = c.reason;
+    }
+    const c = ghost.cells[ghost.cells.length - 1]; ghost.rot = c.rot; ghost.count = good; ghost.ok = good > 0 || !todo; if (!todo) ghost.reason = 'Already here';
+    ghost.out = F.outCell(type, c.gx, c.gz, c.rot, outBuf); ghost.needsPower = def.power > 0; ghost.links = type === 'pole' ? F.poleLinks(c.gx, c.gz) : NONE;
+    ghost.powered = type === 'pole' ? ghost.links.length > 0 : def.power ? !!F.covers(c.gx, c.gz, def.size[0], def.size[1]) : true;
+    if (type === 'tunnel') { const t = F.tunnelEnd(c.gx, c.gz, c.rot); ghost.end = t.end; ghost.pair = t.pair; } else ghost.end = ghost.pair = null;
+    ghost.ore = 0; if (type === 'drill') for (let i = 0; i < 4; i++) if (G.world.oreAt(c.gx + (i & 1), c.gz + (i >> 1))?.left > 0) ghost.ore++;
+  }
+  const NONE = [];
+  function commit(loud) {
+    const type = B.sel, opts = type === 'assembler' && lastRecipe ? { recipe: lastRecipe } : {}; let n = 0, lack = '';
+    judge(); for (const c of ghost.cells) { if (c.ok && !c.same) { if (G.factory.place(type, c.gx, c.gz, c.rot, opts)) n++; } else if (/^Not enough/.test(c.reason)) lack = c.reason; }
+    if (drag && BUILDINGS[type].speed > 0 && ghost.cells.length > 1) rots[type] = B.rot = ghost.rot; if (loud && (!n || lack)) { const why = lack || ghost.reason; if (why) deny(why); } key = ''; return n;
+  }
+  function place(I, dt) {
+    const m = I.mouse, def = BUILDINGS[B.sel];
+    if (!at.ok && !drag) { B.ghost = null; paint = null; return; }
+    if (m.lp && B.mode === 'place' && at.ok) { if (def.drag) { if (at.far) deny('Too far away'); else drag = { x0: at.x, z0: at.z, x1: at.x, z1: at.z, axis: -1, flip: false }; } else paint = { x: 0, z: 0, loud: true }; key = ''; }
+    if (drag && at.ok && !at.far) { drag.x1 = at.x; drag.z1 = at.z; }
+    const k = `${B.sel},${at.x},${at.z},${at.far},${B.rot},${G.factory.version},${drag ? [drag.x0, drag.z0, drag.x1, drag.z1, drag.flip] : ''}`; age += dt; if (k !== key || age > .1) { key = k; age = 0; plan(); judge(); } B.ghost = ghost;
+    if (paint?.loud) { commit(true); paint = G.view === 'tactical' ? { x: at.x, z: at.z, loud: false } : null; }
+    // Overhead, keep holding and sweep to lay a row of machines. Not in first person: what you just placed is now
+    // under the crosshair, and "next to it" would stack another one towards you on every frame of the click.
+    else if (paint) { if (!m.l) paint = null; else if ((paint.x !== at.x || paint.z !== at.z) && ghost.ok) { commit(false); paint.x = at.x; paint.z = at.z; } }
+    if (drag && (m.lr || !m.l)) { commit(true); drag = null; key = ''; }
+  }
+
+  // ---- removing: hold right mouse; a tap cancels -------------------------------------------------------------
+  function remove(I, dt, tac) {
+    const m = I.mouse; if (m.rp) { rHeld = rCount = 0; rEnt = null; rDead = !!(drag || paint); if (rDead) { drag = paint = null; key = ''; } }
+    if (m.r && !rDead) {
+      rHeld += dt; const e = B.hover && B.hover.type !== 'core' ? B.hover : null; if (e !== rEnt) { rEnt = e; B.removeT = 0; } if (rHeld > .1) B.mode = 'remove';
+      if (e) { B.removeT = Math.min(1, B.removeT + dt / (rCount ? REMOVE_NEXT : REMOVE)); if (B.removeT >= 1) { G.factory.remove(e); rCount++; rEnt = B.hover = null; B.removeT = 0; } } else if (B.hover && rHeld > REMOVE && !rCount) { rCount++; deny('The core stays where it is'); }
+    }
+    if (m.rr || !m.r) { if (m.rr && !rDead && !rCount && rHeld < TAP && B.sel) B.cancel(); B.mode = 'place'; B.removeT = 0; rEnt = null; if (!m.r) rDead = false; }
+  }
+
+  // ---- using: E, or a click on something overhead ---------------------------------------------------------------
+  // What a tap would do with this building, as [words, action], or null.
+  function deed(e) {
+    const F = G.factory, name = id => ITEMS[id].name.toLowerCase();
+    switch (e.type) {
+      case 'core': return ['Fabricate', () => G.ui.open('fabricate')];
+      case 'assembler': return [e.recipe ? `Change recipe: ${name(Object.keys(G.cfg.RECIPES[e.recipe].out)[0])}` : 'Pick a recipe', () => G.ui.open('recipe', e)];
+      case 'lab': return ['Research', () => G.ui.open('research')];
+      case 'turret': case 'mortar': case 'generator': {
+        const id = e.def.ammo ?? 'coal', per = G.cfg.AMMO_PER_BOX[id] ?? 1, have = e.def.ammo ? Math.ceil(e.ammo / per) : e.inv.coal ?? 0, cap = e.def.ammoCap ?? 8;
+        if (!F.accepts(e, id)) return [`Full: ${have}/${cap} ${name(id)}`, null]; if (!(F.stock[id] >= 1)) return [`No ${name(id)} in stock`, null];
+        return [`Load ${name(id)} (${have}/${cap})`, () => { const n = F.insertByHand(e, id, 99); if (n) G.bus.emit('hand:load', { ent: e, item: id, n: +n || 1 }); }];
+      }
+    }
+    return null;
+  }
+  function use(I, dt, tac, P) {
+    const F = G.factory, c = F.core; let e = B.hover;
+    if (!e && !tac && c && P.alive) { const dx = Math.max(0, Math.abs(P.pos.x - c.cx) - c.w / 2), dz = Math.max(0, Math.abs(P.pos.z - c.cz) - c.d / 2); if (Math.hypot(dx, dz) < CORE_NEAR) e = c; }
+    const act = e && deed(e), hurt = !!e && e.hp < e.maxHp - 1; B.openable = e && (act || hurt) ? e : null; B.status = e ? F.statusOf(e) : ''; B.repairing = false;
+    B.prompt = !B.openable ? '' : [act ? `${act[1] ? '[E] ' : ''}${act[0]}` : '', hurt ? `Hold [E] repair ${Math.floor(e.hp / e.maxHp * 100)}%` : ''].filter(Boolean).join('  ·  ');
+    if (I.pressed('KeyE') && e) { eEnt = e; eHeld = 0; eTick = REPAIR_EVERY; ePending = false; if (hurt) { ePending = true; B.openable = null; } else tap(act); } // the UI opens `openable` on the same key press: a damaged one waits to see if this is a hold
+    if (eEnt && I.down('KeyE') && e === eEnt) {
+      eHeld += dt;
+      if (hurt && eHeld > TAP) { ePending = false; B.repairing = true; eTick += dt; if (eTick >= REPAIR_EVERY) { eTick = 0; if (F.stock.iron_plate >= 1) { if (G.auth !== false) F.take('iron_plate', 1); F.repair(e, REPAIR_HP); } else { deny('Not enough iron plates'); eEnt = null; } } } // on a client the host takes the plate
+    } else if (eEnt) { if (ePending && eHeld < TAP && e === eEnt) tap(act); eEnt = null; ePending = false; }
+  }
+  const tap = act => { if (act?.[1]) act[1](); else if (act) deny(act[0]); };
+  function click(I) { // overhead, empty hand: a click without a drag opens what is under it
+    const m = I.mouse; if (m.lp) down = { x: m.px, y: m.py, e: B.hover }; if (down && m.lr) { if (B.hover && B.hover === down.e && Math.hypot(m.px - down.x, m.py - down.y) < 6 && ['core', 'assembler', 'lab'].includes(B.hover.type)) tap(deed(B.hover)); down = null; }
+  }
+  return B;
+}

@@ -1,0 +1,16 @@
+// Footprints, solids and names of every placed prop. Plain data shared by placement (tiles.js) and modelling (props.js).
+// ---------------------------------------------------------------- props: solids per kind, in local metres
+// [x, z, halfX, halfZ, y0, y1, stand] boxes or {x, z, r, y0, y1, stand} posts. rad = footprint used for spacing.
+const post = (x, z, r, y0, y1, stand = 0) => ({ x, z, r, y0, y1, stand });
+export const PROPS = {
+  truck: { rad: 5.6, solids: [[-.2, 0, 4.7, 2.6, 0, 3.7], [2.8, -1.1, 1.1, 1.1, 3.4, 5.1]] }, container: { rad: 3.4, solids: [[0, 0, 3.05, 1.22, 0, 2.65, 1]] }, crate: { rad: .8, solids: [[0, 0, .52, .52, 0, .82, 1]] }, drum: { rad: .4, solids: [post(0, 0, .32, 0, .9)] },
+  reel: { rad: 1.3, solids: [[0, 0, 1.18, .58, 0, 2.4]] }, reelflat: { rad: 1.3, solids: [[0, 0, 1.05, 1.05, 0, 1.1, 1]] }, pipe: { rad: 3.6, solids: [[-2.4, 0, 1.2, .72, -1, 1.12, 1], [0, 0, 1.2, .72, -1, 1.06, 1], [2.4, 0, 1.2, .72, -1, 1, 1]] }, mast: { rad: 1.2, solids: [[0, 0, .75, .75, 0, .62, 1], [0, 0, .32, .32, .6, 12.5]] },
+  portal: { rad: 0, solids: [[0, -6.1, .42, .6, -1, 7.4], [0, 6.1, .42, .6, -1, 7.4]] }, barrier: { rad: 1.1, solids: [[0, 0, .95, .3, 0, .85, 1]] }, sign0: { rad: .3, solids: [] }, sign1: { rad: .3, solids: [] }, sign2: { rad: .3, solids: [] },
+  gantry: { rad: 10.4, solids: [-1, 1].flatMap(s => [-2.4, 2.4].map(z => [s * 7.4, z, .65, .5, 0, 9])) }, crusher: { rad: 7, solids: [...[-2.2, 2.2].flatMap(x => [-2, 2].map(z => [x, z, .25, .25, 0, 5])), [0, 0, 1, 1.1, 3.3, 8.4], [9, 0, .3, 1.3, 0, 6.5]] },
+  tent: { rad: 2.9, solids: [[0, 0, 2.35, 1.6, 0, 2.05]] }, bags: { rad: 1.7, solids: [[0, 0, 1.62, .42, 0, 1.02, 1]] }, hesco: { rad: 1.9, solids: [[0, 0, 1.7, .56, 0, 1.3, 1]] }, tower: { rad: 2.3, solids: [...[-1.25, 1.25].flatMap(x => [-1.25, 1.25].map(z => post(x, z, .14, 0, 4.6))), [0, 0, 1.55, 1.55, 4.55, 4.8, 1], [0, -1.5, 1.55, .08, 4.8, 5.75], [0, 1.5, 1.55, .08, 4.8, 5.75], [1.5, 0, .08, 1.55, 4.8, 5.75]] },
+  comms: { rad: 1.1, solids: [[0, 0, .55, .55, 0, 1.2], [0, 0, .16, .16, 1.2, 11]] }, lamp: { rad: .6, solids: [post(0, 0, .16, 0, 3.2)] }, ammo: { rad: 1, solids: [[0, 0, .72, .46, 0, .78, 1]] }, genset: { rad: 1.4, solids: [[0, 0, 1.15, .62, 0, 1.35, 1]] }, brazier: { rad: .5, solids: [post(0, 0, .34, 0, .9)] }, net: { rad: 3.2, solids: [] },
+  headframe: { rad: 9, solids: [...[-4, 4].flatMap(x => [-3.2, 3.2].map(z => [x, z, .55, .55, 0, 14])), [0, 0, 2, 2, 0, 3.4], [-11, 0, 3.2, 2.7, 0, 4.6]] }, stacks: { rad: 9, solids: [post(-4, 0, 2.4, 0, 30), post(4.4, 1, 2.1, 0, 26), [0, -5, 6.5, 2.2, 0, 5]] }, radio: { rad: 2.4, solids: [[0, 0, 1.2, 1.2, 0, 1, 1], [0, 0, .5, .5, 1, 40], [3.4, 1.5, 1.6, 1.2, 0, 2.5]] }, dish: { rad: 6, solids: [post(0, 0, 2.3, 0, 5.4), [5, 3, 1.6, 1.3, 0, 2.5]] },
+  excavator: { rad: 0, solids: [] },
+};
+export const LANDMARK_NAMES = { headframe: 'Shaft headframe', stacks: 'Smelter stacks', radio: 'Relay mast', dish: 'Listening dish', excavator: 'Bucket-wheel excavator', truck: 'Haul truck wreck', gantry: 'Gantry crane', crusher: 'Ore crusher', lake: 'Frozen lake' };
+export const LAKE_NAMES = { frost: 'Frozen lake', canyon: 'Salt pan', forest: 'Forest lake', dunes: 'Dry lake', steppe: 'Reed pond', slate: 'Black tarn', ash: 'Glass flat' };

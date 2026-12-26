@@ -1,0 +1,109 @@
+// The assault director: how long you get to build, what comes next, from where, and when it is over.
+//
+// Every wave has a theme (never the same twice running) that turns the budget into a mix of roles, then into
+// fireteams of 3-5 that arrive together. The mix is previewed in W.next during the build phase and re-costed as your
+// factory's power draw grows and as cleared camps lower G.state.pressure.
+// Runs only where G.auth is true; joined clients receive next / remaining / phase from the host.
+import { enlist } from './squads.js';
+
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+
+// mix = share of the budget per role; from = first wave it can appear; gates = [min, max] roads used
+const THEMES = {
+  probe:     { name: 'Probe',        mix: { rifleman: 2, runner: 1 }, from: 1, gates: [1, 1] },
+  rush:      { name: 'Rush',         mix: { runner: 6, rifleman: 3 }, from: 2, gates: [1, 3] },
+  assault:   { name: 'Assault',      mix: { rifleman: 6, runner: 2, heavy: 2, marksman: 1 }, from: 2, gates: [1, 3] },
+  breach:    { name: 'Demolition',   mix: { sapper: 4, rifleman: 4, runner: 2 }, from: 3, gates: [1, 2] },
+  overwatch: { name: 'Sharpshooters', mix: { marksman: 4, rifleman: 5, runner: 1.5 }, from: 5, gates: [2, 3] },
+  siege:     { name: 'Siege',        mix: { grenadier: 4, rifleman: 4, marksman: 1, runner: 1 }, from: 6, gates: [1, 2] },
+  gunline:   { name: 'Machine guns', mix: { heavy: 5, rifleman: 4, sapper: 2 }, from: 7, gates: [1, 3] },
+  boss:      { name: 'Dredge',       mix: { rifleman: 4, runner: 2, sapper: 2, heavy: 2, marksman: 1 }, from: 10, gates: [2, 3] },
+};
+// Most of one role in a single wave. What the budget cannot place becomes veterans.
+const CAP = { runner: w => 5 + w * .6, rifleman: w => 6 + w * .8, sapper: w => 1.5 + w * .25, marksman: w => 1 + w * .22, grenadier: w => 1 + w * .2, heavy: w => 1 + w * .28 };
+const EASE = [0, 1, .85, .92]; // the first waves teach before they test
+const RUSH_AFTER = 40, VANISH_AFTER = 92; // seconds after the last arrival
+
+export function createWaves(G) {
+  const C = G.cfg.WAVES, D = G.cfg.ENEMIES, S = G.state, rnd = () => G.rng(), spot = { x: 0, z: 0 }, crew = () => Math.max(1, G.players?.list.length ?? 1);
+  let queue = [], last = '', warned = false, elapsed = 0, tail = 0, rushed = false, replan = 0, seeds = [0, 0, 0, 0], plan = null;
+
+  const gatesOf = () => G.world.gates?.length ? G.world.gates : [{ x: 0, z: -90, name: 'North road', yaw: Math.PI }];
+  // Pick what does not change while you prepare: theme, roads and the small dice.
+  function choose(wave) {
+    const boss = wave % C.bossEvery === 0; let theme = 'boss';
+    if (!boss) { const pool = Object.keys(THEMES).filter(k => k !== 'boss' && (k !== 'probe' || wave === 1) && THEMES[k].from <= wave && k !== last), fresh = pool.filter(k => THEMES[k].from === wave); theme = fresh.length ? fresh[rnd() * fresh.length | 0] : pool[rnd() * pool.length | 0] ?? 'assault'; } // a new theme debuts the wave it unlocks
+    const all = gatesOf().map((g, i) => i), [lo, hi] = THEMES[theme].gates, most = wave < 3 ? 1 : Math.min(hi, 1 + Math.floor(wave / 3)), n = Math.min(all.length, Math.max(Math.min(lo, most), 1 + (rnd() * most | 0))), gates = []; while (gates.length < n) gates.push(all.splice(rnd() * all.length | 0, 1)[0]);
+    seeds = Array.from({ length: 4 }, rnd); return { wave, theme, boss, gates };
+  }
+  // Turn the choice into numbers for the factory and crew as they are right now.
+  function cost(p) {
+    const { wave: w, boss } = p, k = 1 + .6 * (crew() - 1), mix = THEMES[p.theme].mix, types = Object.keys(mix).filter(t => D[t].from <= w), comp = {}; let elites = 0;
+    if (w === 1) { comp.rifleman = Math.round(3 * k); comp.runner = Math.round((1 + Math.round(seeds[0])) * k); return { comp, elites }; }
+    let money = C.budget(w) * C.signature(G.factory.signature ?? 0) * (S.pressure ?? 1) * k * (EASE[w] ?? 1); if (boss) { const n = Math.max(1, Math.floor(w / (C.bossEvery * 2))); comp.dredge = n; money = Math.max(money * .45, money - n * D.dredge.budget); }
+    let sum = 0; for (const t of types) sum += mix[t]; let left = money;
+    types.forEach((t, i) => { const want = money * mix[t] / sum / D[t].budget * (.88 + .24 * seeds[i % 4]), n = clamp(Math.round(want), 1, Math.round(CAP[t](w) * (1 + .4 * (crew() - 1)))); comp[t] = n; left -= n * D[t].budget; });
+    for (const t of ['rifleman', 'runner', 'heavy', 'sapper']) while (left > D[t].budget && D[t].from <= w && comp[t] < Math.round(CAP[t](w) * 1.25)) { comp[t]++; left -= D[t].budget; }
+    const total = Object.values(comp).reduce((a, b) => a + b, 0); if (w > 5) elites = Math.min(Math.round(total * .4), Math.round(total * Math.min(.25, (w - 5) * .025) + Math.max(0, left) / 6)); return { comp, elites };
+  }
+  function preview() { plan ??= choose(S.wave + 1); plan.gates = plan.gates.filter(i => i < gatesOf().length); if (!plan.gates.length) plan.gates = [0]; const { comp, elites } = cost(plan), g = gatesOf(); W.next = { wave: plan.wave, comp, elites, gates: plan.gates.map(i => g[i].name ?? 'Road'), boss: plan.boss, theme: plan.theme, name: THEMES[plan.theme].name, soldiers: soldiers(comp, plan.wave) }; }
+  // How many of them are trained soldiers; the rest are irregulars. From the first wave with any, every fireteam has one to lead
+  // it and every marksman is one. The Dredge brings its own crew.
+  const soldiers = (comp, w) => { const share = C.trained?.(w) ?? 0; if (!share) return 0; const T = teams(comp), n = T.reduce((a, m) => a + m.length, 0); return Math.min(n, Math.max(Math.round(n * share), T.filter(m => m.some(r => r !== 'runner')).length + (comp.marksman ?? 0))); };
+
+  // Fireteams: runners mostly keep to themselves, specialists are dealt out among riflemen.
+  function teams(comp) {
+    const c = { ...comp }, res = []; delete c.dredge; while ((c.runner ?? 0) >= 5) { res.push(['runner', 'runner', 'runner']); c.runner -= 3; }
+    const special = []; for (const t of ['heavy', 'sapper', 'marksman', 'grenadier']) for (let i = 0; i < (c[t] ?? 0); i++) special.push(t); let rest = (c.rifleman ?? 0) + (c.runner ?? 0) + special.length, n = Math.max(1, Math.round(rest / 4)); const mixed = Array.from({ length: n }, () => []); let i = 0;
+    for (const t of special) mixed[i++ % n].push(t); for (const t of ['rifleman', 'runner']) for (let k = 0; k < (c[t] ?? 0); k++) { mixed.sort((a, b) => a.length - b.length); mixed[0].push(t); } for (const m of mixed) if (m.length) res.push(m); return res;
+  }
+  function schedule() {
+    const { comp, elites } = W.next, list = teams(comp), total = Object.values(comp).reduce((a, b) => a + b, 0), span = clamp(10 + total * 1.1, 12, 60); for (const m of list) m.key = rnd() + (m[0] === 'runner' ? 0 : .25) + (m.includes('heavy') || m.includes('grenadier') ? .3 : 0); list.sort((a, b) => a.key - b.key); queue = []; const trained = enlist(list, W.next.soldiers);
+    const surges = clamp(Math.round(list.length / 2.4), 1, 4), per = Math.ceil(list.length / surges); // two to four surges with a breath between them
+    list.forEach((m, i) => { const at = surges > 1 ? Math.floor(i / per) / (surges - 1) * (span - 6) + (i % per) * 1.6 : i * 2, gate = plan.gates[i % plan.gates.length], team = { mind: m.includes('sapper') || m.includes('grenadier') || rnd() < .38 ? 'raid' : 'hunt', squad: null }; m.forEach((type, k) => queue.push({ t: at + k * .4, type, gate, side: k - (m.length - 1) / 2, team, trained: trained[i][k] })); });
+    for (let i = 0; i < (comp.dredge ?? 0); i++) queue.push({ t: span * .3 + i * 8, type: 'dredge', gate: plan.gates[i % plan.gates.length], side: 0, team: { mind: 'raid', squad: null } });
+    let left = elites; for (const kind of [true, false]) { const pool = queue.filter(q => !D[q.type].boss && q.trained === kind); while (left > 0 && pool.length) { left--; pool.splice(rnd() * pool.length | 0, 1)[0].elite = true; } } // veterans are soldiers first queue.sort((a, b) => a.t - b.t);
+  }
+  // Bring one man in on his road, or on the next one along if somebody is camping it.
+  function release(q) {
+    const gates = gatesOf(); let g = gates[q.gate] ?? gates[0]; const near = h => G.players?.list.some(p => p.alive && Math.hypot(p.pos.x - h.x, p.pos.z - h.z) < 26); if (near(g)) g = gates.find(h => !near(h)) ?? g;
+    const c = G.world.corePos ?? { x: 0, z: 0 }, dx = g.x - c.x, dz = g.z - c.z, l = Math.hypot(dx, dz) || 1, ux = dx / l, uz = dz / l, a = q.side * 1.6, b = rnd() * 3; let x = g.x - uz * a + ux * b, z = g.z + ux * a + uz * b; if (G.enemies.nav?.free(x, z, spot)) { x = spot.x; z = spot.z; }
+    q.team.squad ??= G.enemies.squad?.('assault', q.team.mind) ?? null; return G.enemies.spawn(q.type, x, z, { elite: !!q.elite, rise: false, squad: q.team.squad ?? undefined, irregular: !q.trained, hpMul: D[q.type].boss ? 1 + .6 * (crew() - 1) : 1 });
+  }
+
+  const here = () => G.enemies.assaulting ?? G.enemies.list.length;
+  function start() {
+    preview(); schedule(); last = plan.theme; S.wave = plan.wave; S.phase = 'assault'; S.timer = 0; elapsed = tail = 0; rushed = false; warned = false; W.remaining = queue.length; G.enemies.rush?.(false);
+    G.bus.emit('phase', { phase: 'assault' }); G.bus.emit('wave:start', { wave: S.wave, boss: plan.boss, theme: plan.theme, name: THEMES[plan.theme].name });
+  }
+  function clear() {
+    const wave = S.wave, boss = !!plan?.boss, bonus = 100 + wave * 40 + (boss ? 1000 : 0); G.enemies.rush?.(false); plan = null; warned = false; S.phase = 'build'; S.timer = Math.max(C.gapMin, C.gap - wave) + (boss ? 20 : 0); W.remaining = 0; preview();
+    G.streaks.add?.(bonus, `Assault ${wave} held`, 'wave'); G.bus.emit('phase', { phase: 'build' }); G.bus.emit('wave:clear', { wave, bonus });
+  }
+
+  const W = {
+    next: { wave: 1, comp: { rifleman: 3, runner: 1 }, elites: 0, soldiers: 0, gates: [], boss: false, theme: 'probe', name: 'Probe' }, remaining: 0, get queued() { return queue.length; },
+    callEarly() {
+      if (G.auth === false || S.mode !== 'play' || S.phase !== 'build' || G.enemies.ready === false) return false; const bonus = Math.round(Math.max(0, S.timer) * C.earlyBonus / 10) * 10; if (bonus > 0) G.streaks.add?.(bonus, 'Called early', 'bonus'); start(); return true;
+    },
+    update(dt) {
+      if (G.auth === false || dt <= 0) return;
+      if (S.phase === 'build') {
+        if ((replan -= dt) <= 0) { replan = 3; preview(); } S.timer -= dt;
+        if (!warned && S.timer <= 20) { warned = true; for (const i of plan.gates) { const g = gatesOf()[i]; if (g) G.enemies.nav?.prepare?.(g.x, g.z, 40); } G.bus.emit('wave:warn', { wave: W.next.wave, timer: Math.max(0, S.timer), boss: W.next.boss, name: W.next.name }); }
+        if (S.timer <= 0 && G.enemies.ready !== false) start(); return; // nobody marches before his body has loaded
+      }
+      elapsed += dt; let n = 0; while (queue.length && queue[0].t <= elapsed && here() < C.maxAlive && n++ < 3) if (!release(queue.shift())) break;
+      const left = here(); W.remaining = queue.length + left; if (queue.length) return;
+      // Nobody left to come. Stragglers give up on the players and go for the core; the last holdouts slip away.
+      tail += dt; const list = G.enemies.list, boss = list.some(e => e.def.boss); if (!rushed && (tail > RUSH_AFTER || (tail > 22 && left <= 3)) && !boss) { rushed = true; G.enemies.rush?.(true); }
+      if (tail > VANISH_AFTER && !boss) { const e = list.find(q => !q.sq?.home && G.time.now - q.hurtAt > 5 && !G.players.list.some(p => p.alive && Math.hypot(p.pos.x - q.pos.x, p.pos.z - q.pos.z) < 14)); if (e) { tail -= .8; G.enemies.squads?.remove ? G.enemies.squads.remove(e) : G.enemies.damage(e, 1e9, { src: 'streak', weapon: 'timeout', weak: true }); } }
+      if (W.remaining <= 0 && !G.enemies.dying?.length) clear();
+    },
+    reset() { queue = []; plan = null; last = ''; warned = rushed = false; elapsed = tail = replan = 0; W.remaining = 0; plan = choose(1); preview(); },
+    serialize: () => ({ last, plan, seeds, timer: Math.max(30, S.timer) }),
+    load(d) { if (!d) return; last = d.last ?? ''; plan = d.plan && THEMES[d.plan.theme] ? d.plan : null; if (Array.isArray(d.seeds) && d.seeds.length === 4) seeds = d.seeds; S.timer = d.timer ?? C.gap; queue = []; if (plan) S.wave = plan.wave - 1; preview(); },
+  };
+  W.reset();
+  return W;
+}

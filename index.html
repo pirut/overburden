@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Overburden</title>
+<meta name="description" content="A first-person shooter and factory game. You were sent to overthrow a government and issued a factory instead of ammunition. Alone or with up to three friends.">
+<meta property="og:title" content="Overburden">
+<meta property="og:description" content="You were sent to overthrow a government and issued a factory instead of ammunition. A shooter and factory game for one to four players.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://overburden.jrbussard.com/">
+<meta property="og:image" content="https://overburden.jrbussard.com/cover.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101214">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23101214'/%3E%3Cpath d='M5 5h22v13h-9l-3-3H5z' fill='%23e4dfd2'/%3E%3Cpath d='M5 18h9l3 3h10v6H5z' fill='%23e8590c'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=Stick+No+Bills:wght@200..800&display=swap">
+<style>
+/* Boot screen: inline so the title is on screen before anything else has loaded. */
+html,body{margin:0;height:100%;overflow:hidden;background:#101214;color:#e4dfd2}
+#view,#view canvas{position:fixed;inset:0;display:block}
+#boot{position:fixed;inset:0;z-index:60;background:#101214;display:flex;flex-direction:column;justify-content:center;padding:0 max(6vw,24px);font:500 15px/1.5 Archivo,'Helvetica Neue',Arial,sans-serif;transition:opacity .7s}
+#boot .mark{width:min(820px,100%);height:auto;aspect-ratio:621/100}
+#boot .bar{width:min(820px,100%);height:3px;margin:34px 0 12px;background:rgba(228,223,210,.16)}
+#boot .bar i{display:block;height:100%;background:#e8590c;transform:scaleX(0);transform-origin:0 0;transition:transform .35s}
+#boot p{margin:0;max-width:62ch;color:rgba(228,223,210,.74)}
+#boot p.slow{margin-top:6px}
+#boot b{display:block;font-size:20px;line-height:1.35;color:#e4dfd2;margin:0 0 6px}
+#boot button{margin-top:18px;align-self:flex-start;font:600 16px/1 Archivo,Arial,sans-serif;color:#101214;background:#e4dfd2;border:0;padding:13px 20px;cursor:pointer}
+#boot button:focus-visible{outline:3px solid #e8590c;outline-offset:3px}
+#boot.gone{opacity:0;pointer-events:none}
+#boot.fail .bar{visibility:hidden;margin-bottom:0}
+</style>
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/hud.css">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <path id="ob" fill-rule="evenodd" d="M13 0L43 0L56 13L56 87L43 100L13 100L0 87L0 13ZM25 17L31 17L36 22L36 78L31 83L25 83L20 78L20 22ZM61 0L82 0L92 64L102 0L123 0L104 100L80 100ZM127 0L176 0L176 17L147 17L147 41L171 41L171 58L147 58L147 83L176 83L176 100L127 100ZM184 0L227 0L240 13L240 47L230 57L240 67L240 100L220 100L220 71L215 66L204 66L204 100L184 100ZM204 17L215 17L220 22L220 44L215 49L204 49ZM248 0L291 0L304 13L304 39L294 49L304 59L304 87L291 100L248 100ZM268 17L279 17L284 22L284 36L279 41L268 41ZM268 57L279 57L284 62L284 78L279 83L268 83ZM312 0L332 0L332 78L337 83L343 83L348 78L348 0L368 0L368 87L355 100L325 100L312 87ZM376 0L419 0L432 13L432 47L422 57L432 67L432 100L412 100L412 71L407 66L396 66L396 100L376 100ZM396 17L407 17L412 22L412 44L407 49L396 49ZM440 0L483 0L496 13L496 87L483 100L440 100ZM460 17L471 17L476 22L476 78L471 83L460 83ZM504 0L553 0L553 17L524 17L524 41L548 41L548 58L524 58L524 83L553 83L553 100L504 100ZM561 0L581 0L601 52L601 0L621 0L621 100L601 100L581 48L581 100L561 100Z"/>
+    <clipPath id="obTop"><path d="M-10 -1L-10.0 63.2 248.4 63.2 262.4 77.2 631.0 77.2 L631 -1Z"/></clipPath>
+    <clipPath id="obSeam"><path d="M-10 101L-10.0 68.8 248.4 68.8 262.4 82.8 631.0 82.8 L631 101Z"/></clipPath>
+    <symbol id="wordmark" viewBox="0 0 621 100"><use href="#ob" fill="#e4dfd2" clip-path="url(#obTop)"/><use href="#ob" fill="#e8590c" clip-path="url(#obSeam)"/></symbol>
+  </defs>
+</svg>
+<div id="view"></div>
+<div id="ui"></div>
+<div id="boot" role="status" aria-live="polite">
+  <svg class="mark" role="img" aria-label="Overburden"><use href="#wordmark"/></svg>
+  <div class="bar"><i id="bootBar"></i></div>
+  <p id="bootText">Downloading the game</p>
+  <p id="bootSlow" class="slow" hidden>The first start takes longest while your graphics card prepares the pit.</p>
+  <noscript><b>Overburden needs JavaScript.</b> Turn it on for this page and reload.</noscript>
+</div>
+<script>
+// Boot progress. main.js reports each module; before that we count files as they arrive.
+(function () {
+  var $ = function (id) { return document.getElementById(id); }, boot = $('boot'), best = 0, over = false, files = 0;
+  var words = { audio: 'Loading sound', world: 'Surveying the site', fx: 'Loading effects', post: 'Setting the light', player: 'Loading controls', weapons: 'Loading weapons', factory: 'Loading machines', build: 'Loading machines', factoryview: 'Loading machines', turrets: 'Loading turrets', enemies: 'Loading hostiles', avatars: 'Loading crew', waves: 'Planning assaults', objectives: 'Planning assaults', attract: 'Building a base to look at', ui: 'Loading menus', ready: 'Preparing the first frame' };
+  function bar(f) { if (f > best) { best = f; var i = $('bootBar'); if (i) i.style.transform = 'scaleX(' + Math.min(1, f) + ')'; } }
+  function fail(title, body, button) {
+    if (over) return; over = true; clearTimeout(slow); boot.className = 'fail'; $('bootSlow').hidden = true; var p = $('bootText'); p.textContent = '';
+    var b = document.createElement('b'); b.textContent = title; p.append(b, body);
+    if (button) { var r = document.createElement('button'); r.textContent = 'Reload'; r.onclick = function () { location.reload(); }; boot.append(r); }
+  }
+  var gl = null; try { gl = document.createElement('canvas').getContext('webgl2'); } catch (e) { /* reported below */ }
+  window.__noGL = !gl; if (gl) { var lose = gl.getExtension('WEBGL_lose_context'); if (lose) lose.loseContext(); }
+  var slow = setTimeout(function () { $('bootSlow').hidden = false; }, 9000);
+  if (!gl) fail('This browser can\u2019t run the game.', 'Overburden needs WebGL 2. Use a current version of Chrome, Edge, Firefox or Safari, and check that graphics acceleration is turned on in its settings.');
+  try { new PerformanceObserver(function (l) { files += l.getEntries().length; bar(Math.min(.24, files * .008)); }).observe({ type: 'resource', buffered: true }); } catch (e) { /* the bar just starts later */ }
+  addEventListener('boot', function (e) { if (over) return; bar(.24 + e.detail.f * .68); $('bootText').textContent = words[e.detail.text] || 'Loading'; });
+  addEventListener('bootfail', function (e) { console.error('[bootfail]', e.detail); fail('The game could not start.', 'Something went wrong while loading (' + String(e.detail && e.detail.message || e.detail).slice(0, 160) + '). Reloading usually fixes it.', true); });
+  window.__scriptFail = function () { fail('The game did not download.', 'Check your connection, or whether something on this network blocks cdn.jsdelivr.net, then reload.', true); };
+  // The interface calls this once two real frames have been drawn; "ready" covers the case where it can't.
+  window.__bootDone = function () { if (over) return; over = true; clearTimeout(slow); bar(1); boot.className = 'gone'; setTimeout(function () { boot.remove(); }, 750); };
+  addEventListener('ready', function () { var n = 0; requestAnimationFrame(function f() { if (++n < 4) requestAnimationFrame(f); else window.__bootDone(); }); });
+})();
+</script>
+<script type="module" src="js/main.js" onerror="window.__scriptFail()"></script>
+</body>
+</html>

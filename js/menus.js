@@ -1,0 +1,129 @@
+// Title screen, pause, settings, controls, co-op and the end-of-run sheet.
+// Title and pause share one layout: a rail of choices on the left, and a sheet that opens beside it.
+import { BRIEF } from './story.js';
+import { el, svg, glyph, key, text, show, cls, attr, num, clock, plural, copy, N, S, O } from './ui-kit.js';
+
+const MARK = c => svg(`<svg class="wordmark ${c}" viewBox="0 0 621 100" role="img" aria-label="Overburden"><use href="#wordmark"/></svg>`);
+const button = (label, fn, c = 'btn', sub) => { const n = el('button', c, el('span', 'l', label), sub != null ? el('span', 's', sub) : null); n.type = 'button'; n.addEventListener('click', () => fn(n)); return n; };
+
+export function createMenus(G, U) {
+  const C = G.cfg, set = G.settings, phone = G.input.touch;
+  const back = () => button('Back', U.close, 'btn quiet');
+  const sheet = (name, title, ...kids) => { const h = el('h2', '', title), n = el('section', `sheet ${name}`, el('header', '', h, back()), el('div', 'body', ...kids)); n.setAttribute('role', 'dialog'); { const f0 = n.querySelector('.body button,.body input'); if (f0) f0.dataset.focus = ''; } n.setAttribute('aria-label', title); return n; };
+  // A choice that throws something away asks once more, in place.
+  const twice = (label, sure, fn, c = 'item') => { let t = 0; const n = button(label, () => { if (n.classList.contains('sure')) { reset(); fn(); } else { n.classList.add('sure'); text(n.firstChild, typeof sure === 'function' ? sure() : sure); clearTimeout(t); t = setTimeout(reset, 4000); } }, c); const reset = () => { clearTimeout(t); n.classList.remove('sure'); text(n.firstChild, label); }; n.firstChild._t = label; n.addEventListener('blur', reset); return n; };
+
+  // ================================================================ title
+  const contS = el('span', 's'), alone = () => { if (S(G.net.role, 'solo') !== 'solo') G.net.leave(); }, cont = button('Continue', () => { const d = G.save.read(); alone(); if (d) G.deploy(d); }, 'item main'); cont.append(contS);
+  const fresh = button('New game', () => U.open('setup'), 'item', ''), freshS = fresh.lastChild, best = el('p', 'best');
+  const items = el('nav', 'rail', cont, fresh, button('Co-op', () => U.open('coop'), 'item', 'Up to four players'), button('Settings', () => U.open('settings'), 'item'), button('Controls', () => U.open('controls'), 'item'));
+  const menuEl = el('div', 'menu', el('div', 'col', MARK(''), items, best, phone ? el('p', 'best phone', 'Best on a desktop with mouse and keyboard.') : null));
+  const menu = {
+    el: menuEl,
+    show(on) {
+      show(menuEl, on); if (!on) return; const i = G.save.info?.(); show(cont, i); cls(fresh, 'main', !i); if (i) text(contS, `Assault ${N(i.wave) + 1} next, ${num(i.score)} points`); text(freshS, i ? 'Replaces your saved run' : '');
+      let b = 0; try { b = +localStorage.getItem('overburden.best') || 0; } catch { /* no record */ } text(best, b ? `Best score ${num(b)}` : ''); (i ? cont : fresh).focus({ preventScroll: true });
+    },
+    update() {},
+  };
+
+  // ================================================================ a new world
+  const WORDS = [['amber', 'broken', 'cold', 'deep', 'dry', 'grey', 'high', 'long', 'low', 'north', 'old', 'quiet', 'red', 'steep', 'white', 'wide'], ['bench', 'canyon', 'crater', 'drift', 'ford', 'gully', 'ledge', 'mesa', 'pass', 'quarry', 'ridge', 'scarp', 'shaft', 'spur', 'tarn', 'vein']];
+  const roll = () => { const p = a => a[Math.random() * a.length | 0]; return `${p(WORDS[0])} ${p(WORDS[1])} ${1 + Math.random() * 99 | 0}`; };
+  // Blank means random. We still pick the words here, so there is always a seed you can read out to a friend.
+  const seedField = go => { const f = el('input', 'field seed'), r = button('Reroll', () => { f.value = roll(); f.focus(); }, 'btn'); Object.assign(f, { type: 'text', maxLength: 24, placeholder: 'Random', autocomplete: 'off', spellcheck: false }); f.setAttribute('aria-label', 'World seed'); f.addEventListener('go', () => go()); return { f, box: el('div', 'line', f, r), take: () => U.typeSeed(f.value.trim() || roll()) }; };
+  const seedText = 'The same seed always makes the same world: land, roads, ore and enemy camps. Leave it blank for a random one.';
+  const begin = () => { if (G.deploying) return; alone(); G.deploy(null, null, seedA.take()); }, seedA = seedField(() => U.open('brief')), warnS = el('p', 'note2');
+  const setup = { rail: true, el: sheet('setup', 'New game', el('div', 'co', el('div', 'f wide', el('span', '', 'World seed'), seedA.box, el('p', '', seedText)), warnS, button('Next', () => U.open('brief'), 'btn main'))),
+    open() { const i = G.save.info?.(); text(warnS, i ? `Starting replaces your saved run at assault ${N(i.wave) + 1}.` : ''); show(warnS, i); setTimeout(() => seedA.f.focus({ preventScroll: true })); } };
+  // The reason for all this. Enter goes straight through it.
+  const goB = button('Deploy', begin, 'btn main'); goB.dataset.focus = '';
+  const brief = { rail: true, el: sheet('brief', BRIEF.title, el('p', 'lead', BRIEF.lead), ...BRIEF.body.map(t => el('p', '', t)), el('p', 'note2', BRIEF.small), goB), open() { setTimeout(() => goB.focus({ preventScroll: true })); } };
+  const worldLine = () => [U.survey.here(), `seed ${U.seed()}`].filter(Boolean).join(', ');
+  const copySeed = c => { const b = button('Copy seed', async () => { const ok = await copy(U.seed()); text(b.firstChild, ok ? 'Seed copied' : `Seed: ${U.seed()}`); setTimeout(() => text(b.firstChild, 'Copy seed'), 2500); }, c); b.firstChild._t = 'Copy seed'; return b; };
+
+  // ================================================================ pause
+  const pState = el('p', 'where'), quit = twice('Quit to menu', () => G.state.phase === 'build' ? 'Save this run and quit?' : 'Quit? You will replay this assault', () => { if (G.state.phase === 'build') G.save.write(); U.closeAll(); G.toMenu(); }), restart = twice('Restart', 'Restart this world and lose the run?', () => { U.closeAll(); G.deploy(null, null, G.seed); });
+  const leave = twice('Leave match', 'Leave the match?', () => { U.closeAll(); G.toMenu(); });
+  const resume = button('Resume', U.close, 'item main'); resume.dataset.focus = '';
+  const pWorld = el('span');
+  const skip = button('Skip the tutorial', () => { G.objectives.skipAll?.(); show(skip, false); U.toast('Tutorial skipped', 'info'); }, 'item');
+  const pauseEl = el('div', 'menu pause', el('div', 'col', MARK('small'), el('h2', '', 'Paused'), pState, el('div', 'worldrow', pWorld, copySeed('btn small')), el('nav', 'rail', resume, skip, button('Settings', () => U.open('settings'), 'item'), button('Controls', () => U.open('controls'), 'item'), restart, quit, leave)));
+  const pTitle = pauseEl.querySelector('h2');
+  const pause = { el: pauseEl, open() { const co = S(G.net.role, 'solo') !== 'solo', st = G.state; text(pTitle, co ? 'Match menu' : 'Paused'); const wl = worldLine(); text(pWorld, wl[0].toUpperCase() + wl.slice(1)); show(restart, !co); show(quit, !co); show(leave, co); show(skip, G.objectives.tutorial === true && G.auth && typeof G.objectives.skipAll === 'function'); text(resume.firstChild, co ? 'Back to the match' : 'Resume'); text(pState, `${st.phase === 'assault' ? `Assault ${st.wave}` : `Building for assault ${st.wave + 1}`}, ${num(st.score)} points, ${clock(st.time)} on site${co ? '. The match keeps running.' : ''}`); } };
+
+  // ================================================================ settings
+  const save = () => G.saveSettings();
+  const row = (label, ctl, hint) => (ctl.querySelector('input') ?? ctl).setAttribute('aria-label', label) ?? el('div', 'set', el('div', 'sl', el('span', '', label), hint ? el('small', '', hint) : null), ctl);
+  const syncs = [];
+  const slider = (k, lo, hi, step, fmt, after) => { const r = el('input'), o = el('output'); Object.assign(r, { type: 'range', min: lo, max: hi, step }); const paint = () => { const v = N(set[k], lo); r.value = v; o.textContent = fmt(v); r.style.setProperty('--f', `${(v - lo) / (hi - lo) * 100}%`); }; r.addEventListener('input', () => { set[k] = +r.value; paint(); after?.(); }); r.addEventListener('change', save); syncs.push(paint); return el('div', 'range', r, o); };
+  const choice = (k, opts, after) => { const n = el('div', 'seg'); n.setAttribute('role', 'radiogroup'); const bs = opts.map(([v, label]) => { const b = button(label, () => { set[k] = v; paint(); after?.(v); save(); }, 'opt'); b.setAttribute('role', 'radio'); b._val = v; n.append(b); return b; }); const paint = () => bs.forEach(b => { const on = (set[k] ?? opts[0][0]) === b._val; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); }); syncs.push(paint); return n; };
+  const onoff = (k, dflt = false) => { const n = choice(k, [[true, 'On'], [false, 'Off']]); if (set[k] === undefined) set[k] = dflt; return n; };
+  const pct = v => `${Math.round(v * 100)}%`, x = v => v.toFixed(2), vol = () => G.audio.setVolumes?.();
+  if (set.dmgNumbers === undefined) set.dmgNumbers = false; if (set.holdAds === undefined) set.holdAds = true;
+  const settingsEl = sheet('settings', 'Settings',
+    el('div', 'cols', el('div', '', el('h3', '', 'Picture'), row('Quality', choice('quality', [['low', 'Low'], ['medium', 'Medium'], ['high', 'High'], ['ultra', 'Ultra']], v => G.post.setQuality(v)), 'Lower it if the game stutters'), row('Field of view', slider('fov', 60, 110, 1, v => `${v}°`)), row('Camera shake', slider('shake', 0, 1.5, .05, pct)), row('Damage numbers', onoff('dmgNumbers')),
+      el('h3', '', 'Sound'), row('Master', slider('master', 0, 1, .01, pct, vol)), row('Effects', slider('sfx', 0, 1, .01, pct, vol)), row('Music', slider('music', 0, 1, .01, pct, vol))),
+    el('div', '', el('h3', '', 'Aim'), row('Sensitivity', slider('sens', .1, 3, .01, x)), row('Aiming sensitivity', slider('adsSens', .1, 2, .01, x), 'While looking down the sights'), row('Invert vertical look', onoff('invertY')), row('Aim button', choice('holdAds', [[true, 'Hold'], [false, 'Toggle']])))));
+  const settings = { el: settingsEl, rail: true, open() { for (const f of syncs) f(); }, close: save };
+
+  // ================================================================ controls
+  const group = (title, list) => el('div', 'kg', el('h3', '', title), ...list.map(([keys, what]) => el('div', 'kr', el('span', 'ks', ...keys.map(k => /^[a-z]/.test(k) ? el('i', '', k) : key(k))), el('span', '', what))));
+  const touchHelp = el('p', 'th', 'Left thumb moves; push the stick all the way up to run. Right thumb looks. In the overhead view, drag to move, pinch to zoom, and tap to place.');
+  const controls = { rail: true, el: sheet('controls', 'Controls', phone ? touchHelp : null, el('div', 'cols three',
+    group('Move', [[['KeyW', 'KeyA', 'KeyS', 'KeyD'], 'Move'], [['ShiftLeft'], 'Sprint. Tap twice for a tactical sprint'], [['Space'], 'Jump, or vault a wall'], [['KeyC'], 'Crouch. Slide while sprinting, press again to cancel']]),
+    group('Fight', [[['LMB'], 'Fire'], [['RMB'], 'Aim'], [['KeyR'], 'Reload'], [['Digit1', 'to', 'Digit6'], 'Pick a weapon, or turn the wheel'], [['KeyQ'], 'Last weapon'], [['KeyG'], 'Grenade'], [['KeyF'], 'Melee'], [['KeyZ', 'KeyX', 'KeyV'], 'Killstreaks']]),
+    group('Build', [[['KeyB'], 'Build mode'], [['Digit1', 'to', 'Digit0'], 'Pick a building'], [['LMB'], 'Place. Drag for lines'], [['RMB'], 'Put away. Hold to remove'], [['KeyR'], 'Turn'], [['KeyQ'], 'Copy what you aim at'], [['KeyE'], 'Use, pick a recipe. Hold to repair']]),
+    group('Run the site', [[['Tab'], 'Overhead view'], [['KeyM'], 'Map and waypoint'], [['KeyT'], 'Research'], [['KeyI'], 'Stock and hand crafting'], [['KeyN'], 'Start the next assault early'], [['MMB'], 'Ping a spot in co-op'], [['Escape'], 'Pause, or close a panel']]))) };
+
+  // ================================================================ co-op
+  const net = G.net, name = el('input', 'field'), code = el('input', 'field code'), coBody = el('div', 'co'); let sig = '', copied = 0, busyT = 0;
+  Object.assign(name, { type: 'text', maxLength: 16, placeholder: 'Your name', autocomplete: 'off', spellcheck: false }); Object.assign(code, { type: 'text', maxLength: 5, placeholder: 'Code', autocomplete: 'off', spellcheck: false, autocapitalize: 'characters' });
+  name.setAttribute('aria-label', 'Callsign'); code.setAttribute('aria-label', 'Match code'); name.value = S(set.name);
+  const callsign = () => { const n = name.value.trim().slice(0, 16) || 'Asset 11'; if (name.value.trim()) set.name = n; save(); G.player.name = n; return n; };
+  const host = async () => { try { await net.host(callsign()); } catch (e) { fault = S(e?.message, 'The room could not be opened.'); } draw(); }, join = async () => { const c = code.value.trim().toUpperCase(); if (c.length < 5) { fault = 'Match codes have five letters.'; draw(); code.focus(); return; } try { await net.join(c, callsign()); } catch (e) { fault = S(e?.message, `No answer from ${c}.`); } draw(); };
+  let fault = ''; code.addEventListener('input', () => { code.value = code.value.toUpperCase().replace(/[^A-Z]/g, ''); cls(joinB, 'main', code.value.length === 5); }); code.addEventListener('go', join); name.addEventListener('go', () => (code.value ? join() : host())); name.addEventListener('change', callsign);
+  const hostB = button('Host a match', host, 'btn main'), joinB = button('Join', join, 'btn');
+  const status = () => S(net.status, 'off'), peers = () => Array.isArray(net.peers) ? net.peers : [];
+  const startMatch = () => { if (!G.deploying) net.start(null, seedB.take()); }, seedB = seedField(startMatch);
+  const views = {
+    none: () => { const site = S(net.siteUrl), link = el('a', 'btn main', el('span', 'l', 'Open the full site')); link.dataset.focus = ''; if (site) Object.assign(link, { href: site, target: '_blank', rel: 'noopener' }); return [el('p', 'big', 'Co-op runs on the full site.'), el('p', '', 'This page is a preview and is not allowed to connect to other players. Everything else works here, including your saved run.'), site ? link : null]; },
+    off: () => [fault ? el('p', 'fault', svg(glyph('warn')), el('span', '', fault)) : null, el('label', 'f', el('span', '', 'Callsign'), name),
+      el('div', 'two', el('div', '', el('h3', '', 'Host'), el('p', '', 'You get a code to share. Your computer runs the match, so keep this tab open.'), hostB), el('div', '', el('h3', '', 'Join'), el('p', '', 'Enter the code your host gave you.'), el('div', 'line', code, joinB)))],
+    connecting: () => [el('p', 'big', code.value ? `Connecting to ${code.value}` : 'Opening a room'), el('div', 'bar wait', el('i')), el('p', 'late'), button('Cancel', () => { net.leave(); draw(); }, 'btn')],
+    lobby: () => {
+      const me = peers().find(p => p.id === G.player.id) ?? peers().find(p => p.host === (net.role === 'host')), hosting = net.role === 'host', rows = [];
+      for (let i = 0; i < 4; i++) { const p = peers()[i]; rows.push(p ? el('div', 'pr', Object.assign(el('i', 'chip'), { style: `background:${p.color}` }), el('b', '', p.name), el('span', 'role', p.host ? 'Host' : p.ready === false ? 'Not ready' : 'Ready'), el('span', 'ping', p.host && hosting ? '' : typeof p.ping === 'number' ? `${Math.round(p.ping)} ms` : '')) : el('div', 'pr open', el('i', 'chip'), el('span', '', 'Open slot'))); }
+      const link = S(typeof net.inviteUrl === 'function' ? net.inviteUrl() : ''), url = Object.assign(el('input', 'field url'), { type: 'text', readOnly: true, value: link }); url.setAttribute('aria-label', 'Invite link');
+      const cp = button(copied > 0 ? 'Link copied' : 'Copy invite link', async () => { if (await copy(link)) { copied = 2.5; draw(); } else { url.hidden = false; url.focus(); url.select(); U.toast('Press Ctrl+C to copy the link', 'info'); } }, 'btn'); url.hidden = true;
+      const wait = peers().filter(p => p.ready === false && !p.host).length, saved = G.save.info?.(), go = button('Start a new run', startMatch, 'btn main'), more = saved ? button(`Continue at assault ${N(saved.wave) + 1}`, () => net.start(G.save.read()), 'btn') : null; go.dataset.focus = '';
+      return [el('div', 'room', el('div', '', el('span', 'cap', 'Match code'), el('b', 'roomcode', S(net.code, '----'))), el('div', 'share', cp, url)), el('div', 'squadlist', ...rows), hosting ? el('div', 'f wide', el('span', '', 'World seed'), seedB.box) : null,
+        el('div', 'line end', hosting ? go : typeof net.setReady === 'function' ? button(me?.ready ? 'Not ready' : 'Ready', () => { net.setReady(!me?.ready); draw(); }, 'btn main') : null, hosting ? more : el('p', 'waitp', 'Waiting for the host to start.'), button('Leave', () => { net.leave(); draw(); }, 'btn quiet'), hosting && wait ? el('p', 'waitp', `${plural(wait, 'player')} not ready yet. You can start anyway.`) : null)];
+    },
+  };
+  function draw() {
+    const st = net.available === false ? 'none' : status() === 'error' ? 'off' : views[status()] ? status() : status() === 'playing' ? 'lobby' : 'off'; if (status() === 'error') fault = S(net.error, 'The connection failed. Check the code and try again.');
+    if (st === 'connecting') { if (coBody.dataset.st !== st) busyT = 0; fault = ''; } if (st === 'lobby') fault = '';
+    const next = st + fault + (st === 'lobby' ? JSON.stringify([net.code, net.role, copied > 0, peers().map(p => [p.id, p.name, p.color, p.ready, Math.round(N(p.ping) / 5)])]) : ''); if (next === sig) return; const had = coBody.contains(document.activeElement) ? document.activeElement : null; sig = next; coBody.dataset.st = st;
+    coBody.replaceChildren(...views[st]().filter(Boolean)); if (had && !had.isConnected) (coBody.querySelector('[data-focus]') ?? coBody.querySelector('button'))?.focus(); else had?.focus();
+  }
+  const coop = { rail: true, el: sheet('coop', 'Co-op', coBody),
+    open() { const m = /^#join-([a-z]+)/i.exec(location.hash); if (m && !code.value) code.value = m[1].toUpperCase().slice(0, 5); cls(joinB, 'main', code.value.length === 5); cls(hostB, 'main', !code.value); sig = ''; draw(); setTimeout(() => (coBody.querySelector('a[data-focus]') ?? (name.value ? code.value ? joinB : hostB : name)).focus({ preventScroll: true })); },
+    update(dt) { if (copied > 0) copied -= dt; busyT += dt; const l = coBody.querySelector('.late'); if (l && busyT > 8) text(l, 'Still trying. The host needs to have the game open.'); draw(); } };
+  G.bus.on('net:state', () => { if (U.top === coop) draw(); });
+  if (S(set.name)) G.player.name = set.name;
+
+  // ================================================================ end of a run
+  const oScore = el('b', 'big'), oBest = el('span', 'bestline'), oStats = el('dl', 'stats'), oTitle = el('h2'), oPress = el('p', 'press'), again = button('Try again', () => { U.closeAll(); G.net.role === 'host' ? G.net.start(null, G.seed) : G.deploy(null, null, G.seed); }, 'btn main'); again.dataset.focus = '';
+  const other = button('New world', () => { const seed = U.typeSeed(roll()); U.closeAll(); G.net.role === 'host' ? G.net.start(null, seed) : G.deploy(null, null, seed); }, 'btn'), overSeed = copySeed('btn quiet');
+  const toMenu = button('Main menu', () => { U.closeAll(); G.toMenu(); }, 'btn');
+  const over = { locked: true, el: el('section', 'over', el('div', 'plate2', oTitle, oPress, el('div', 'sc', oScore, oBest), oStats, el('div', 'line', again, other, toMenu, overSeed))),
+    open() {
+      const s = G.state, held = Math.max(0, s.phase === 'assault' ? s.wave - 1 : s.wave), mine = N(s.myKills), rank = N(s.rank, 1), next = C.RANKS[rank], co = S(G.net.role, 'solo') !== 'solo';
+      text(oTitle, held === 0 ? 'The embassy has fallen' : `You held ${plural(held, 'assault')}`); text(oScore, num(s.score)); const nb = s.score > 0 && s.score >= N(s.best); text(oBest, nb ? 'New best score' : `Best ${num(N(s.best))}`); cls(oBest, 'new', nb); text(oPress, G.story?.press ? `Our press office: ${G.story.press()}` : '');
+      const st = [['Time on site', clock(s.time)], ['Hostiles you stopped', num(mine)], ['Stopped by turrets', num(Math.max(0, N(s.kills) - mine))], ['Headshots', num(N(s.weakKills))], ['Camps cleared', num(N(s.camps))], ...(G.story?.regime?.name ? [['Governments overthrown', num(G.story.regime.n - 1)]] : []), ['Research finished', `${G.research.done?.size ?? 0} of ${Object.keys(C.TECH).length}`], ['World', worldLine().replace(/^./, c => c.toUpperCase())], ['Rank', next ? num(rank) : `${rank}, the highest`], ...(next ? [[`Points to rank ${rank + 1}`, num(next - s.score)]] : [])];
+      oStats.replaceChildren(...st.map(([k, v]) => el('div', '', el('dt', '', k), el('dd', '', v)))); show(again, !co || G.net.role === 'host'); show(other, !co || G.net.role === 'host');
+    } };
+
+  return { menu, panels: { setup, brief, pause, settings, controls, coop, over } };
+}
