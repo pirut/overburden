@@ -15,6 +15,7 @@ import * as THREE from 'three';
 import { propMaterial, propUniforms, impostor } from './biomeprops-kit.js';
 import * as F from './biomeprops-flora.js';
 import * as B from './biomeprops-built.js';
+import { TOWN } from './biomeprops-town.js';
 import { L, need, warmTables } from './biomeprops-tex.js';
 export { setPropSun, propUniforms } from './biomeprops-kit.js';
 
@@ -77,20 +78,23 @@ const MARKS = {
   steppe: () => [() => E('barn', B.barn(51), { ...BIG, radius: 6.2, h: 5.6 }), () => E('tractor', B.tractor(52), { ...BIG, radius: 1.6, h: 1.7, weight: 2 }), () => E('windpump', B.windpump(53), { ...BIG, align: 'up', radius: 1.2, h: 9.6 })],
 };
 // Sets are lists of recipes. They are cooked on first use, or a few at a time by warmProps so nobody sees a hitch.
-const memo = new Map(), LIST = { p: SETS, l: MARKS, c: { camp: () => B.camp(E) } };
+const memo = new Map(), LIST = { p: SETS, l: MARKS, c: { camp: () => B.camp(E), town: () => Object.entries(TOWN).map(([k, f]) => () => E(k, f(), { ...BIG })) } };
 const USES = { // textures each set wants, painted one per step before any model is built
   pforest: ['bark', 'spruce', 'pine', 'twigs', 'ground', 'rock', 'parts'], psteppe: ['birchbark', 'birch', 'ground', 'twigs', 'scrub', 'straw', 'wood', 'metal', 'planks', 'rock'], pfrost: ['bark', 'spruce', 'twigs', 'ground', 'rock', 'metal', 'parts'], pcanyon: ['wood', 'twigs', 'scrub', 'ground', 'strata'], pdunes: ['ground', 'scrub', 'twigs', 'wood', 'concrete', 'metal', 'soil', 'rock'], pslate: ['twigs', 'ground', 'rock', 'bark', 'cloth'], pash: ['bark', 'rock', 'twigs'],
-  lsteppe: ['planks', 'corrugated', 'metal'], lcanyon: ['concrete', 'metal', 'corrugated'], lslate: ['masonry'], lfrost: ['corrugated', 'metal'], lforest: ['planks', 'wood'], ccamp: ['cloth', 'planks', 'wood', 'metal', 'corrugated', 'concrete', 'net', 'straw', 'soil', 'rock', 'bark', 'parts'],
+  lsteppe: ['planks', 'corrugated', 'metal'], lcanyon: ['concrete', 'metal', 'corrugated'], lslate: ['masonry'], lfrost: ['corrugated', 'metal'], lforest: ['planks', 'wood'], ccamp: ['cloth', 'planks', 'wood', 'metal', 'corrugated', 'concrete', 'net', 'straw', 'soil', 'rock', 'bark', 'parts'], ctown: ['plaster', 'rooftile', 'setts', 'concrete', 'planks', 'masonry', 'corrugated', 'metal', 'cloth', 'parts', 'net'],
 };
 function cook(kind, id, budget = Infinity) { const k = kind + id; let m = memo.get(k); if (!m) memo.set(k, m = { todo: LIST[kind][id]?.() ?? [], out: [], pre: [warmTables, ...(USES[k] ?? []).map(n => () => need(L[n]))] }); const t0 = performance.now(); while (m.pre.length) { if (performance.now() - t0 >= budget) return m; m.pre.shift()(); } while (m.out.length < m.todo.length && performance.now() - t0 < budget) m.out.push(m.todo[m.out.length]()); return m; }
 export const propSet = id => cook('p', id).out;
 export const landmarks = id => cook('l', id).out;
 export const campKit = () => cook('c', 'camp').out;
+export const townKit = () => cook('c', 'town').out;
 // Call once a frame with a small budget (ms) for the biome ahead (or 'camp') until it returns true. A single item can overrun by a few ms.
-export function warmProps(id, budget = 4) { const left = () => performance.now() - t0, t0 = performance.now(); for (const [kind, key] of id === 'camp' ? [['c', 'camp']] : [['p', id], ['l', id]]) { const m = cook(kind, key, Math.max(.01, budget - left())); if (m.pre.length || m.out.length < m.todo.length) return false; } return true; }
+export function warmProps(id, budget = 4) { const left = () => performance.now() - t0, t0 = performance.now(); for (const [kind, key] of id === 'camp' || id === 'town' ? [['c', id]] : [['p', id], ['l', id]]) { const m = cook(kind, key, Math.max(.01, budget - left())); if (m.pre.length || m.out.length < m.todo.length) return false; } return true; }
 export const BIOME_PROPS = Object.keys(SETS);
 
-export function updateProps(t, wind, wet = 0) { propUniforms.uPTime.value = t % 4096; const l = Math.hypot(wind.x, wind.z) || 1; propUniforms.uPWind.value.set(wind.x / l, Math.min(2.2, .18 + l * .13), wind.z / l); propUniforms.uPWet.value = wet; }
+// lamps 0..1: how dark it is. local = the biome underfoot, which decides what lies on the roofs of a town
+const FALLS = { frost: [1, 1.5], canyon: [3, .55], dunes: [3, .8], ash: [4, .8], slate: [2, .34], forest: [2, .3], steppe: [2, .12] };
+export function updateProps(t, wind, wet = 0, lamps = 0, local) { propUniforms.uPNight.value = lamps; if (FALLS[local]) propUniforms.uPLocal.value.set(...FALLS[local]); propUniforms.uPTime.value = t % 4096; const l = Math.hypot(wind.x, wind.z) || 1; propUniforms.uPWind.value.set(wind.x / l, Math.min(2.2, .18 + l * .13), wind.z / l); propUniforms.uPWet.value = wet; }
 export function propBatch(entries, max = 4000) {
   let v = 0, i = 0; for (const e of entries) for (const g of [e.geometry, e.far]) if (g) { v += g.attributes.position.count; i += g.index.count; } const mt = propMaterial(), mesh = new THREE.BatchedMesh(max, v, i, mt), near = {}, far = {}; mesh.customDepthMaterial = mt.userData.depth; mesh.castShadow = mesh.receiveShadow = true;
   for (const e of entries) { near[e.key] = mesh.addGeometry(e.geometry); if (e.far) far[e.key] = mesh.addGeometry(e.far); } return { mesh, near, far };

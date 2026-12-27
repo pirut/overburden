@@ -1,7 +1,8 @@
 // The advertising of Tarvania, painted on canvas. Every product, firm and ministry here is invented.
 // Tone: the same dry civil service as story.js. A sign says one thing, with a straight face.
 //
-//   WIDE, TALL           lists of {id, w, draw(c, env)}: 1024 x 512 and 512 x 768 units. w = how often it turns up
+//   WIDE, TALL, LONG     lists of {id, w, draw(c, env)}: 1024 x 512, 512 x 768 and 1024 x 148 units. w = how often it turns up
+//   plate(name, back)    the sign of a town, find(id) any of them by id
 //   paint(ad, px, env)   a finished canvas, px pixels wide, pasted up and weathered. env = {n, name, grip}: who is president, how firmly
 //   sponsor(img, s, px, tall)   a paid advertisement: the picture as sent, clean, with a small label
 //   fonts()              resolves when the lettering is there (or is not coming)
@@ -185,6 +186,23 @@ export const TALL = [
   } },
 ];
 
+// ---------------------------------------------------------------- over the shops: 1024 x 148
+const shop = (id, back, col, big, face, small, o = {}) => ({ id, w: o.w ?? 2, draw(c) { R(c, 0, 0, 1024, 148, back); c.strokeStyle = o.line ?? col; c.lineWidth = 4; c.strokeRect(9, 9, 1006, 130); const two = !!small, w = T(c, big, two ? 40 : 512, 108, o.px ?? 92, face, col, { a: two ? 'left' : 'center', w: two ? 610 : 940 }); if (two) T(c, small, 40 + w + 34, 101, 44, o.sf ?? 'Oswald', o.sc ?? col, { w: 1024 - 40 - w - 34 - 32 }); } });
+export const LONG = [
+  shop('s_bakery', '#5a3420', '#f3dfae', 'BAKERY', 'Slab', 'Bread, mostly.', { sf: 'Lobster' }), shop('s_klem', '#14506b', '#ffe9b0', 'KLEM’S', 'Slab', 'Sea fish. Do not ask.', { sc: '#bfe6e6' }), shop('s_fizk', '#ffcf34', '#c4271f', 'FIZK', 'Bungee', 'sold here. It is a drink.', { sf: 'Lobster', sc: '#0c5239' }),
+  shop('s_barber', '#f4ecd8', '#9c2a20', 'BARBER', 'Playfair', 'One style.', { sc: '#27406b' }), shop('s_pharm', '#1f5a46', '#f1f3e6', 'PHARMACY', 'Oswald', 'Both kinds.', { sf: 'Lobster' }), shop('s_clock', '#22262e', '#d9b45c', 'CLOCKS REPAIRED', 'Playfair', 'eventually', { px: 74, sf: 'Lobster' }),
+  shop('s_books', '#6b2230', '#f3dfae', 'BOOKS', 'Playfair', '(approved)', { sf: 'Oswald' }), shop('s_korv', '#e9dcc0', '#7c2f1a', 'KORV BOOTS', 'Slab', 'Going fast.', { px: 80, sf: 'Lobster' }), shop('s_bank', '#0d3b2e', '#d8b460', 'FIRST BANK', 'Playfair', 'Closed for safety.', {}), shop('s_tailor', '#2b2f4a', '#e8e0cc', 'TAILOR', 'Playfair', 'Uniforms let out.', { sf: 'Oswald' }), shop('s_cafe', '#7a3b22', '#ffe6b8', 'Café Orlo', 'Lobster', 'He may join you.', { sf: 'Oswald', px: 98 }),
+];
+// The name of a town, and on the back of the same sign what the town thinks of your leaving it
+const HINTS = ['Twinned with nobody', 'Population: under review', 'Please drive slowly. Please drive.', 'Winner, tidiest checkpoint', 'You were expected', 'Birthplace of the president. One of them', 'Quiet since Tuesday', 'No photographs. Nice, though'], GOES = ['Noted.', 'Come back. That is an order.', 'Your visit has been filed.', 'Nobody leaves for long.', 'Mind the border.'];
+const sum = s => { let h = 7; for (const ch of s) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0; return h; };
+export const plate = (name, back) => ({ id: (back ? 'leave:' : 'name:') + name, clean: 1, draw(c) {
+  R(c, 0, 0, 1024, 512, '#f3f1e8'); c.strokeStyle = '#1f2a33'; c.lineWidth = 14; c.beginPath(); c.roundRect(22, 22, 980, 468, 34); c.stroke(); T(c, name, 512, 262, 164, 'Oswald', '#1f2a33', { a: 'center', w: 740 }); const L = back ? GOES : HINTS; T(c, L[sum(name) % L.length], 512, 404, 60, 'Playfair', back ? '#8d2a18' : '#4a5a66', { a: 'center', w: 740 }); if (back) { c.strokeStyle = '#c0281c'; c.lineWidth = 26; c.beginPath(); c.moveTo(70, 440); c.lineTo(954, 72); c.stroke(); }
+} });
+const DIM = { tall: [512, 768], long: [1024, 148] };
+export const dim = ad => TALL.includes(ad) ? 'tall' : LONG.includes(ad) ? 'long' : 'wide';
+export const find = id => WIDE.find(a => a.id === id) ?? TALL.find(a => a.id === id) ?? LONG.find(a => a.id === id) ?? (/^(name|leave):/.test(id) ? plate(id.slice(id.indexOf(':') + 1), id[0] === 'l') : null);
+
 // Somebody has been round at night with a brush.
 function scrawl(c, x, y, k) {
   c.save(); c.translate(x, y); c.rotate(-.1); c.scale(k, k); c.strokeStyle = 'rgba(20,26,32,.92)'; c.lineWidth = 15; c.lineCap = c.lineJoin = 'round';
@@ -202,7 +220,7 @@ function weather(c, W, H, seed, tall) {
   const e = c.createLinearGradient(0, H * .8, 0, H); e.addColorStop(0, 'rgba(60,46,28,0)'); e.addColorStop(1, 'rgba(60,46,28,.28)'); c.fillStyle = e; c.fillRect(0, H * .8, W, H * .2); c.restore();
 }
 const sheet = (px, W, H) => { const h = Math.round(px * H / W), v = PAGE ? Object.assign(document.createElement('canvas'), { width: px, height: h }) : new OffscreenCanvas(px, h); const c = v.getContext('2d'); c.scale(px / W, px / W); return [v, c]; };
-export function paint(ad, px, env, seed = 1) { const tall = TALL.includes(ad), W = tall ? 512 : 1024, H = tall ? 768 : 512, [v, c] = sheet(px, W, H); ad.draw(c, env); weather(c, W, H, seed, tall); return v; }
+export function paint(ad, px, env, seed = 1) { const d = dim(ad), [W, H] = DIM[d] ?? [1024, 512], [v, c] = sheet(px, W, H); ad.draw(c, env); if (d === 'wide' && !ad.clean || d === 'tall') weather(c, W, H, seed, d === 'tall'); return v; }
 export function sponsor(img, s, px, tall) {
   const W = tall ? 512 : 1024, H = tall ? 768 : 512, [v, c] = sheet(px, W, H), iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height, k = s.fit === 'cover' ? max(W / iw, H / ih) : min(W / iw, H / ih); R(c, 0, 0, W, H, s.back || '#ffffff'); c.imageSmoothingQuality = 'high'; c.drawImage(img, (W - iw * k) / 2, (H - ih * k) / 2, iw * k, ih * k);
   c.font = '18px Arial, sans-serif'; const t = `Ad: ${String(s.name ?? '').slice(0, 40)}`, w = c.measureText(t).width + 16; R(c, W - w, H - 27, w, 27, 'rgba(0,0,0,.62)'); c.fillStyle = '#fff'; c.fillText(t, W - w + 8, H - 8); return v;

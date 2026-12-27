@@ -15,7 +15,7 @@ import { createNet } from './net.js';
 import { createApp } from './app.js';
 
 const Q = new URLSearchParams(location.search), only = Q.get('only')?.split(','), stubbed = Q.get('stub')?.split(',') ?? [], testing = Q.has('test');
-const MODULES = ['audio', 'world', 'fx', 'post', 'player', 'weapons', 'factory', 'build', 'factoryview', 'turrets', 'enemies', 'avatars', 'orders', 'waves', 'objectives', 'attract', 'finale', 'rebuild', 'plans', 'defences', 'radio', 'voice', 'convoys', 'vehicles', 'command', 'freight', 'rails', 'land', 'ui', 'story', 'billboards'];
+const MODULES = ['audio', 'world', 'fx', 'post', 'player', 'weapons', 'factory', 'build', 'factoryview', 'turrets', 'enemies', 'avatars', 'orders', 'waves', 'objectives', 'attract', 'finale', 'rebuild', 'plans', 'defences', 'radio', 'voice', 'convoys', 'vehicles', 'command', 'freight', 'rails', 'land', 'ui', 'story', 'towns', 'billboards'];
 const progress = (f, text) => dispatchEvent(new CustomEvent('boot', { detail: { f, text } }));
 
 async function boot() {
@@ -45,17 +45,17 @@ async function boot() {
   G.players.init(); await G.save.init();
   const setMode = mode => { const prev = G.state.mode; if (prev === mode) return; G.state.mode = mode; G.bus.emit('mode', { mode, prev }); };
   G.setMode = setMode;
-  const resetAll = () => { for (const k of ['combat', 'research', 'streaks', 'director', 'world', 'fx', 'factory', 'build', 'turrets', 'enemies', 'orders', 'waves', 'weapons', 'player', 'objectives', 'story', 'finale', 'rebuild', 'plans', 'radio', 'vehicles', 'command', 'freight', 'rails', 'land']) G[k].reset?.(); Object.assign(G.state, { phase: 'build', wave: 0, timer: cfg.WAVES.first, kills: 0, myKills: 0, weakKills: 0, score: 0, streakScore: 0, rank: 1, time: 0, pressure: 1, camps: 0, result: null, diff: G.settings.diff in cfg.DIFFS ? G.settings.diff : 'regular' }); G.state.timer = Math.round(cfg.WAVES.first * cfg.DIFFS[G.state.diff].gap); G.arms.reset(); };
+  const resetAll = () => { for (const k of ['combat', 'research', 'streaks', 'director', 'world', 'fx', 'factory', 'build', 'turrets', 'enemies', 'orders', 'waves', 'weapons', 'player', 'objectives', 'story', 'finale', 'rebuild', 'plans', 'radio', 'vehicles', 'command', 'freight', 'rails', 'land', 'towns']) G[k].reset?.(); Object.assign(G.state, { phase: 'build', wave: 0, timer: cfg.WAVES.first, kills: 0, myKills: 0, weakKills: 0, score: 0, streakScore: 0, rank: 1, time: 0, pressure: 1, camps: 0, result: null, diff: G.settings.diff in cfg.DIFFS ? G.settings.diff : 'regular' }); G.state.timer = Math.round(cfg.WAVES.first * cfg.DIFFS[G.state.diff].gap); G.arms.reset(); };
   G.resetAll = resetAll;
   // Start a run. data = a save from G.save.read(), or nothing for a new game.
   // prepare = extra setup for a joined co-op match.
   // seed = number or text; the save's or host's seed wins.
   G.makeSeed = v => { if (typeof v === 'number') return v >>> 0; const s = String(v ?? '').trim(); if (/^\d{1,10}$/.test(s)) return +s >>> 0; if (!s) return Math.random() * 4294967296 >>> 0; let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
-  G.deploy = async (data, prepare, seed, gen = data?.world ? data.world.gen ?? 1 : 3, cuts = data?.world?.cuts ?? []) => {
+  G.deploy = async (data, prepare, seed, gen = data?.world ? data.world.gen ?? 1 : 4, cuts = data?.world?.cuts ?? []) => {
     if (G.deploying || G.app.updating) return; G.deploying = true; G.app.fill(); G.audio.unlock?.(); G.attract.stop?.(); G.enemies.reset?.(); G.factory.reset?.();
-    const want = G.makeSeed(data?.seed ?? seed); if (want !== G.seed || gen !== (G.world.gen ?? 3) || cuts.length || G.world.cuts?.length || G.world.digging) { G.seed = want; G.bus.emit('world:loading', { f: 0 }); await new Promise(r => setTimeout(r, 40)); try { await G.world.generate?.(want, f => G.bus.emit('world:loading', { f }), gen, cuts); } catch (e) { console.error('[world]', e); } }
+    const want = G.makeSeed(data?.seed ?? seed); if (want !== G.seed || gen !== (G.world.gen ?? 4) || cuts.length || G.world.cuts?.length || G.world.digging) { G.seed = want; G.bus.emit('world:loading', { f: 0 }); await new Promise(r => setTimeout(r, 40)); try { await G.world.generate?.(want, f => G.bus.emit('world:loading', { f }), gen, cuts); } catch (e) { console.error('[world]', e); } }
     G.bus.emit('world:ready', { seed: G.seed }); G.deploying = false; if (G.auth) G.save.begin(data); resetAll(); prepare?.();
-    if (data) try { G.world.load?.(data.world); G.enemies.loadCamps?.(data.camps); G.factory.load(data.factory); G.research.load(data.research); G.streaks.load(data.streaks); G.orders.load(data.orders); G.waves.load?.(data.waves); Object.assign(G.state, { diff: 'regular' }, data.state); G.arms.load(data.arms, data.weapons.owned); Object.assign(G.weapons.mag, data.weapons.mag); Object.assign(G.weapons.reserve, data.weapons.reserve); G.weapons.equip(data.weapons.cur); G.objectives.load?.(data.objectives); G.story.load?.(data.story); G.finale.load?.(data.finale); G.rebuild.load?.(data.lost); G.plans.load(data.plans); G.vehicles.load(data.vehicles); G.command.load(data.command); G.freight.load(data.freight); G.rails.load(data.rails); } catch (e) { console.error('[load]', e); resetAll(); }
+    if (data) try { G.world.load?.(data.world); G.enemies.loadCamps?.(data.camps); G.factory.load(data.factory); G.research.load(data.research); G.streaks.load(data.streaks); G.orders.load(data.orders); G.waves.load?.(data.waves); Object.assign(G.state, { diff: 'regular' }, data.state); G.arms.load(data.arms, data.weapons.owned); Object.assign(G.weapons.mag, data.weapons.mag); Object.assign(G.weapons.reserve, data.weapons.reserve); G.weapons.equip(data.weapons.cur); G.objectives.load?.(data.objectives); G.story.load?.(data.story); G.towns.load?.(data.towns); G.finale.load?.(data.finale); G.rebuild.load?.(data.lost); G.plans.load(data.plans); G.vehicles.load(data.vehicles); G.command.load(data.command); G.freight.load(data.freight); G.rails.load(data.rails); } catch (e) { console.error('[load]', e); resetAll(); }
     setMode('infil'); G.input.lock();
     G.director.infil(() => { setMode('play'); if (!data) G.save.write(); G.bus.emit('phase', { phase: G.state.phase }); if (!G.input.locked) G.input.lock(); });
   };
@@ -79,7 +79,7 @@ async function boot() {
 
   const I = G.input;
   // One system that throws must not take the rest of the frame with it: the fault goes in the console, everything else carries on.
-  const FIRST = ['player', 'weapons', 'build', 'factory', 'turrets', 'waves', 'enemies', 'combat', 'supply', 'arms', 'streaks', 'research', 'objectives', 'story', 'finale', 'rebuild', 'plans', 'defences', 'radio', 'command', 'orders', 'freight', 'rails', 'land', 'convoys', 'vehicles', 'attract', 'world', 'factoryview', 'avatars', 'billboards', 'fx'], faults = G.faults = new Map();
+  const FIRST = ['player', 'weapons', 'build', 'factory', 'turrets', 'waves', 'enemies', 'combat', 'supply', 'arms', 'streaks', 'research', 'objectives', 'story', 'finale', 'rebuild', 'plans', 'defences', 'radio', 'command', 'orders', 'freight', 'rails', 'land', 'convoys', 'vehicles', 'attract', 'world', 'factoryview', 'avatars', 'towns', 'billboards', 'fx'], faults = G.faults = new Map();
   const each = (id, fn, a, b) => { const m = G[id]; if (!m?.[fn]) return; try { m[fn](a, b); } catch (e) { const n = (faults.get(id) ?? 0) + 1; faults.set(id, n); if (n < 4 || n % 1000 === 0) console.error(`[${id}] ${fn} (${n})`, e?.stack ?? e); } };
   G.sim = dt => { // one simulation step of scaled time
     const t = G.time, play = G.state.mode === 'play', live = play || G.state.mode === 'menu' || G.state.mode === 'infil' || G.state.mode === 'over'; t.dt = dt; if (live) t.now += dt; if (play) G.state.time += dt;

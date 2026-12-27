@@ -99,6 +99,14 @@ Voices go directly from player to player and are not recorded.
 
 The game saves by itself every couple of minutes while it is quiet, after every assault and after every order. The title screen keeps the latest save, a few older ones, and the last save of every run you leave. Saves live in your browser, so download one now and then as a backup, or to move it to another computer.
 
+## Towns, cities and lake towns
+
+The country has places people live in: towns with a square and a town hall, cities with streets and blocks of flats, and lake towns with piers and houses on stilts. Each has a name, a sign on the way in, shops, parked cars and a garrison in the square under a statue of the president. Some houses stand open and can be fought through, by both sides.
+
+Clear the garrison and the town is free. The statue comes down, the president loses more of his grip than for a camp, and the town sends the factory what it makes every five minutes: one kind of goods from a town, three from a city, fuel or oil from the lakes, and more of it as the campaign goes on. If a convoy brings soldiers back, that stops until they are cleared out again. Towns are red on the map until they are free, then green.
+
+New games have towns. A saved game keeps the map it started with.
+
 ## Billboards, sponsors and support
 
 Billboards stand along the roads and round the home base, and notice boards where a road comes in. They advertise things nobody can buy: Fizk, Korv boots, the president. All of that art is painted in code by `js/adart.js`.
@@ -123,7 +131,7 @@ Everything about money is in `data/ads.json`. Edit it, push, and the site update
 | `image`, `tall` | File names in `data/ads/`. `image` is 2:1 (1600 x 800 is plenty) for billboards, `tall` is 2:3 (800 x 1200) for notice boards. One is enough |
 | `from`, `until` | Optional dates. The sign changes by itself, and both days count |
 | `share` | The part of the signs it may take, from 0 to 1. All sponsors together never take more than 0.6 |
-| `where` | `all`, `home` (the big ones round the player's base), `roads` or `posters` |
+| `where` | `all`, `home` (the big ones round the player's base), `roads`, `towns` (the big posters on the ends of city blocks) or `posters` |
 | `fit`, `back` | `contain` or `cover`, and the colour behind the picture |
 
 Paid signs always carry a small label with "Ad" and the sponsor's name, and sponsors are listed on the support page with their link. Pictures are served from this site, so no ad network and no tracking is involved.
@@ -203,6 +211,7 @@ Reading the controller directly needs a browser with WebHID: Chrome, Edge or Ope
 - `js/net.js` and `js/transport.js` run co-op for up to four players. One player hosts, and the rest connect directly over WebRTC. The public PeerJS server only introduces them to each other.
 - `js/voice.js` runs voice chat and `js/radio.js` works out where the radio reaches.
 - `js/story.js` holds the briefing, the radio lines and the regimes.
+- `js/townplan.js` lays out a town (streets, square, houses, lake front), `js/biomeprops-town.js` holds the models and `js/towns.js` is what happens when one is freed.
 - `js/billboards.js` decides what hangs where, `js/adart.js` paints it and `js/adworker.js` keeps the painting out of the way.
 - `data/people.bin` holds the character models.
 

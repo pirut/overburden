@@ -80,6 +80,7 @@ const MODEL = {
       for (const z of [-2.7, 0, 2.7]) { bar(k, [s * .9, 2.7, z], [s * 1.5, 2.95, z], .05, { c: S, m: .7 }); k.push([s * 1.55, 3.02, z], [0, 0, s * .75]); k.box(.26, .13, .5, { c: 0x2a2d31, m: .5 }); slab(k, .2, .02, .42, { at: [0, .075, 0], c: 0xffe9c4, e: 2.2 }); k.pop(); } }
     for (let i = 0; i < 7; i++) slab(k, .04, .04, .42, { at: [.2, .5 + i * .32, 2.5], c: S, m: .8 });
   },
+  town_sign(k) { for (const z of [-1.05, 1.05]) k.box(.09, 2.9, .09, { at: [0, 1.25, z], c: 0x5a6066, m: .6 }); k.box(.05, 1.4, 2.72, { at: [0, 1.75, 0], c: 0x3c4146, r: .7, m: .3 }); },
   poster(k) { // a framed notice board on two posts, with a little roof
     const W = 0x5b4a38; for (const z of [-.76, .76]) k.box(.1, 3.2, .1, { at: [0, 1.4, z], c: W, r: .85, w: .3 }); k.box(.07, 2.08, 1.44, { at: [0, 1.75, 0], c: 0x3a3128, r: .9, w: .2 }); for (const y of [.71, 2.79]) k.box(.12, .09, 1.6, { at: [0, y, 0], c: W, r: .85, w: .3 }); for (const s of [-1, 1]) slab(k, .34, .035, 1.86, { at: [s * .13, 2.99, 0], rot: [0, 0, -s * .5], c: 0x44474a, m: .5, r: .7 });
   },
@@ -128,7 +129,7 @@ const MODEL = {
 };
 
 // ---------------------------------------------------------------- the batch
-const CAP = 1100, FAR = new Set(['billboard', 'headframe', 'stacks', 'radio', 'dish', 'excavator', 'gantry', 'crusher', 'tower', 'portal', 'mast', 'comms', 'truck', 'container']);
+const CAP = 1100, FAR = new Set(['billboard', 'town_sign', 'headframe', 'stacks', 'radio', 'dish', 'excavator', 'gantry', 'crusher', 'tower', 'portal', 'mast', 'comms', 'truck', 'container']);
 export function makeProps() {
   const geos = {}, ids = {}; let verts = 0; for (const k in MODEL) { const q = new Kit(); MODEL[k](q); geos[k] = q.geometry(); verts += geos[k].attributes.position.count; }
   const mat = batchHull(hullMaterial({ snow: true, unique: true, grime: .85, scale: 1.5 }), 'hullbatch'), mesh = new THREE.BatchedMesh(CAP, verts, 0, mat), M = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), s = new THREE.Vector3(), c = new THREE.Color();

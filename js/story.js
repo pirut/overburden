@@ -75,6 +75,11 @@ const LINES = {
   r_air: { who: 'State radio', text: 'Tarvair apologises for yesterday’s flight, which left.' },
   r_geese: { who: 'State radio', text: 'Tonight on state television: geese. The news has been moved to a quieter month.' },
   r_korv: { who: 'State radio', text: 'Korv boots. Four ministers were wearing them when they were last seen.' },
+  t_see: 'That is a town. The curfew is for everybody’s comfort, so they are all indoors being comfortable. The garrison is in the square.',
+  t_free: ['The town is free. They pulled the statue down in four minutes. It had taken eleven years to put up.', 'They have asked who to thank. We said nobody. They have thanked nobody twice.', 'The mayor has resigned in your favour. We have declined, and he has resigned again to make sure.'],
+  t_city: 'A whole city, and most of it still standing. State television has moved on from geese to ducks.',
+  t_lost: 'They have taken a town back and stood the statue up again. It leans.',
+  t_gift: 'That was a delivery from the town. There was also a cake, which we have had to impound.',
   c_call: 'That one is calling for help. It would be convenient if he were interrupted.',
   c_help: 'His friends are on their way. You might want to be somewhere solid.',
   c_raid: 'Some people with satchels are walking up to one of your buildings.',
@@ -193,7 +198,7 @@ export function createStory(G) {
   on('enemy:spawn', ({ enemy: e }) => { if (e?.vehicle && G.state.mode === 'play') S.say(`v_${e.type}`, 2.5); }); on('enemy:kill', ({ enemy: e }) => { if (e?.type === 'tank') S.say('v_tankdown', 2); }); on('veh:ready', ({ kind }) => S.say(kind === 'tank' ? 'v_minetank' : 'v_mine', 1));
   on('set:clear', ({ id, grip }) => { S.say(`c_${id}`, 4); S.shake(grip ?? 5); });
   on('wave:clear', ({ wave, set }) => { if (!set) S.say({ 1: 'clear1', 2: 'clear2', 5: 'clear5' }[wave], 4); S.shake(1.2 + Math.min(1.8, wave * .12)); });
-  on('camp:clear', ({ level = 1 }) => { S.say((G.state.camps | 0) >= 3 ? 'camp3' : 'camp', 3); S.shake(1.6 + level * 1.2); });
+  on('camp:clear', ({ level = 1, town }) => { if (!town) S.say((G.state.camps | 0) >= 3 ? 'camp3' : 'camp', 3); S.shake(1.6 + level * 1.2); });
   on('enemy:kill', ({ enemy }) => { if (enemy?.def?.boss) { S.say('dredged', 3); S.shake(3); } });
   on('player:die', () => S.say('died', .8));
   on('core:hurt', () => { if (G.time.now - hurtAt > 60) S.say('core'); hurtAt = G.time.now; });
