@@ -7,15 +7,40 @@ export function el(tag, cls, ...kids) {
   return n;
 }
 export const svg = markup => { const t = document.createElement('template'); t.innerHTML = markup.trim(); return t.content.firstChild; };
-export const text = (n, v) => { if (n._t !== v) { n._t = v; n.textContent = spoken.on ? words(v) : v; } };
+export const text = (n, v) => { if (n._t !== v || n._w !== spoken.rev) { n._t = v; n._w = spoken.rev; n.textContent = spoken.on ? words(v) : v; } };
 // On a touch screen there are no keys to press. Every line that names one is said again for thumbs, once, and remembered.
-export const spoken = { on: false }; const said = new Map(), SAY = [
+export const spoken = { on: '', rev: 0 }; const said = new Map(), SAY = [
   [/Press B, then turn the wheel to/g, 'Tap Build, then swipe the bar to'], [/[Tt]urn the wheel to/g, 'Swipe the bar to'], [/^Press Ctrl C and drag a box over something you built, then Ctrl V to place it again\./, 'In the Factory view, tap Copy and drag a box over something you built, then tap Paste to place it again.'],
   [/Press E on the station that has something to send, and/g, 'Go to the station that has something to send, tap its button and'], [/Press E on (it|the \w+)/g, 'Walk up to $1, tap its button'], [/press E at the transmitter/g, 'tap the button at the transmitter'], [/Hold E on it to repair it/g, 'Stand by it and hold the button to repair it'], [/Hold E to repair/g, 'Stand by it and hold the button to repair'], [/Press E to/g, 'Tap its button to'], [/Press E\b/g, 'Tap the button'],
   [/Press T\b/g, 'Tap Research'], [/Press O for/g, 'Tap Orders in the Factory view for'], [/Press B\b/g, 'Tap Build'], [/Press R\b/g, 'Tap reload'], [/Press N\b/g, 'Tap the timer'], [/Press H\b/g, 'Tap Rebuild'], [/ Press \d\./g, ' Tap it above your ammo.'],
   [/^Drive with W A S D and aim with the mouse\. Left mouse fires, F fires the roof gun, right mouse zooms, E gets in and out\./, 'Left thumb drives, right thumb aims. The buttons fire, zoom and get you out.'], [/F fires the roof gun, E gets out/g, ''], [/^E gets out$/, ''], [/\bby hand with E\b/g, 'by hand at its button'], [/The fabricator \(I\)/gi, 'The fabricator at the core'], [/\bClick\b/g, 'Tap'], [/\bclick\b/g, 'tap'],
 ];
-export const words = s => { if (typeof s !== 'string' || !/Press|press|Hold E|[Ww]heel|[Cc]lick|mouse|with E|\(I\)|E gets/.test(s)) return s; let r = said.get(s); if (r === undefined) { r = s; for (const [a, b] of SAY) r = r.replace(a, b); if (said.size > 400) said.clear(); said.set(s, r); } return r; };
+// The same for a controller, by the names printed on it.
+const T = id => padName(id), SAYPAD = [
+  [/^Press Ctrl C and drag a box over something you built, then Ctrl V to place it again\./, () => `In the factory view, step along the bar with ${T('lb')} to Copy, hold ${T('a')} and drag a box, then place it.`],
+  [/Press B, then turn the wheel to/g, () => `Press ${T('lb')}, then step along the bar with the D-pad to`], [/[Tt]urn the wheel to/g, () => 'Step along the bar with the D-pad to'],
+  [/Press E on (it|the \w+)/g, (_, x) => `Hold ${T('x')} at ${x}`], [/press E at the transmitter/g, () => `hold ${T('x')} at the transmitter`], [/Hold E\b/g, () => `Hold ${T('x')}`], [/Press E\b/g, () => `Hold ${T('x')}`],
+  [/Press T\b/g, () => 'Open the factory view with D-pad up, then press D-pad down'], [/Press O for/g, () => `Open the factory view with D-pad up, then click the left stick for`], [/Press B\b/g, () => `Press ${T('lb')}`], [/Press R\b/g, () => `Tap ${T('x')}`], [/Press N\b/g, () => `Hold ${T('view')}`], [/ Press \d\./g, () => ` ${T('y')} switches guns.`],
+  [/^Drive with W A S D and aim with the mouse\. Left mouse fires, F fires the roof gun, right mouse zooms, E gets in and out\./, () => `The left stick drives, the right stick aims. ${T('rt')} fires, ${T('rb')} fires the roof gun, ${T('lt')} zooms, ${T('x')} gets in and out.`], [/F fires the roof gun, E gets out/g, () => ''], [/^E gets out$/, () => ''], [/\bby hand with E\b/g, () => `by hand with ${T('x')}`], [/The fabricator \(I\)/gi, () => 'The fabricator at the core'], [/\bClick (a|one)\b/g, (_, x) => `Pick ${x}`], [/\bclick (a|one)\b/g, (_, x) => `pick ${x}`],
+];
+export const words = s => { if (typeof s !== 'string' || !/Press|press|Hold E|[Ww]heel|[Cc]lick|mouse|with E|\(I\)|E gets/.test(s)) return s; const k = `${spoken.on}${pads.sony}${s}`; let r = said.get(k); if (r === undefined) { r = s; for (const [a, b] of spoken.on === 'pad' ? SAYPAD : SAY) r = r.replace(a, b); if (said.size > 400) said.clear(); said.set(k, r); } return r; };
+
+// Controller buttons: their names in a sentence and their pictures in a hint.
+export const pads = { on: false, sony: false };
+const NAMES = { a: ['A', 'Cross'], b: ['B', 'Circle'], x: ['X', 'Square'], y: ['Y', 'Triangle'], lb: ['LB', 'L1'], rb: ['RB', 'R1'], lt: ['LT', 'L2'], rt: ['RT', 'R2'], view: ['View', 'Create'], menu: ['Menu', 'Options'], l3: ['L3', 'L3'], r3: ['R3', 'R3'] };
+export const padName = id => NAMES[id]?.[pads.sony ? 1 : 0] ?? id;
+const SHAPE = { a: 'M6.500 6.500l11 11M17.500 6.500l-11 11', b: 'M12 5.500a6.500 6.500 0 1 0 0 13 6.500 6.500 0 0 0 0-13z', x: 'M6 6h12v12H6z', y: 'M12 5l7.500 13h-15z' }, TINT = pads => pads ? { a: '#9db7e8', b: '#ee8a86', x: '#e39ac8', y: '#6fcfb6' } : { a: '#8fd06a', b: '#f0705f', x: '#6fb1f2', y: '#f2c14b' };
+const cross = on => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 2h6v7h7v6h-7v7H9v-7H2V9h7z" fill="none" stroke="currentColor" stroke-opacity=".5" stroke-width="1.5"/>${on.map(d => `<path d="${{ up: 'M9 1.500h6V9l-3 3-3-3z', down: 'M9 22.500h6V15l-3-3-3 3z', left: 'M1.500 9v6H9l3-3-3-3z', right: 'M22.500 9v6H15l-3-3 3-3z' }[d]}" fill="currentColor"/>`).join('')}</svg>`;
+function drawPad(id) {
+  if (SHAPE[id]) { const c = TINT(pads.sony)[id]; return `<i class="face" style="color:${c}">${pads.sony ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><path d="${SHAPE[id]}"/></svg>` : NAMES[id][0]}</i>`; }
+  if (['up', 'down', 'left', 'right'].includes(id)) return cross([id]); if (id === 'leftright') return cross(['left', 'right']); if (id === 'lbrb') return `<i class="sh">${padName('lb')}</i><i class="sh">${padName('rb')}</i>`;
+  if (id === 'ls' || id === 'rs' || id === 'l3' || id === 'r3') return `<i class="st${id[1] === '3' ? ' in' : ''}">${id[0].toUpperCase()}</i>`; if (id === 'menu' || id === 'view' || id === 'viewhold') return `${id === 'viewhold' ? '<em>Hold</em>' : ''}<i class="sh sm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="${id === 'menu' ? 'M5 7h14M5 12h14M5 17h14' : 'M4 5h11v9H4zM9 10h11v9H9z'}"/></svg></i>`; if (id === 'xhold') return `<em>Hold</em>${drawPad('x')}`;
+  return `<i class="sh">${padName(id)}</i>`;
+}
+export const padMark = id => { const n = el('span', 'pk'); n.innerHTML = drawPad(id); return n; };
+const PADKEY = { KeyE: 'xhold', LMB: 'rt', RMB: 'lt', KeyR: 'x', Tab: 'up', Escape: 'menu', KeyB: 'lb', KeyG: 'rb', KeyF: 'r3', KeyZ: 'left', KeyX: 'down', KeyV: 'right', KeyM: 'view', KeyN: 'viewhold', KeyY: 'viewhold', Space: 'a', KeyC: 'b', ShiftLeft: 'l3', KeyQ: 'y' };
+function paintKey(n) { const id = pads.on ? PADKEY[n.dataset.code] : null; n._keys ??= [...n.childNodes]; n.classList.toggle('pk', !!id); if (id) n.innerHTML = drawPad(id); else n.replaceChildren(...n._keys); n.classList.toggle('nokey', pads.on && !id); }
+export const rekey = root => { for (const n of root?.querySelectorAll('[data-code]') ?? []) paintKey(n); };
 export const tr = (n, v) => { if (n._m !== v) { n._m = v; n.style.transform = v; } };
 export const css = (n, k, v) => { const c = n._s ??= {}; if (c[k] !== v) { c[k] = v; n.style.setProperty(k, v); } };
 export const cls = (n, k, on) => { const c = n._c ??= {}; on = !!on; if (c[k] !== on) { c[k] = on; n.classList.toggle(k, on); } };
@@ -42,9 +67,9 @@ export function key(code) {
   const k = keyName(code);
   if (k === 'lmb' || k === 'rmb' || k === 'mmb') {
     const n = el('span', 'key mouse', svg(`<svg viewBox="0 0 16 20" aria-hidden="true"><path d="M1 7a7 6 0 0 1 14 0v6a7 6.5 0 0 1-14 0z" fill="none" stroke="currentColor" stroke-width="1.5"/>${k === 'lmb' ? '<path d="M1.5 8V7A6.5 5.5 0 0 1 7.5 1.4V8z" fill="currentColor"/>' : k === 'rmb' ? '<path d="M14.5 8V7A6.5 5.5 0 0 0 8.500 1.4V8z" fill="currentColor"/>' : '<path d="M6.500 3h3v6h-3z" fill="currentColor"/>'}</svg>`));
-    n.title = { lmb: 'Left mouse button', rmb: 'Right mouse button', mmb: 'Middle mouse button' }[k]; return n;
+    n.title = { lmb: 'Left mouse button', rmb: 'Right mouse button', mmb: 'Middle mouse button' }[k]; n.dataset.code = code; if (pads.on) paintKey(n); return n;
   }
-  return el('kbd', 'key', k);
+  const n = el('kbd', 'key', k); n.dataset.code = code; if (pads.on) paintKey(n); return n;
 }
 
 // ---------------------------------------------------------------- glyphs

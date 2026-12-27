@@ -10,6 +10,7 @@
 // Co-op: the host decides. Each `objective` event carries `state`; re-emitted on a client with net:true it is loaded
 // as is. Until the first one arrives, a client works its own steps out from the replicated factory.
 import * as THREE from 'three';
+import { padName } from './ui-kit.js';
 
 export function createObjectives(G) {
   const mark = new THREE.Vector3(), current = { id: '', text: '', hint: '', progress: 0, goal: 1, marker: null };
@@ -77,10 +78,16 @@ export function createObjectives(G) {
     walk: 'Drag on the left side to move and on the right side to look.', build: 'Tap Build.', drill: 'Pick the mining drill from the bar and tap the ore to place it. The ore comes out of its front.',
     power: 'Pick the power pole. Start next to the core and place one every 10 tiles or so, until the last is within 5 of the drill.', belt: 'Pick the conveyor. Start at the front of the drill and drag toward the core.',
     furnace: 'Pick the arc furnace and set it across the conveyor. Ore goes in from the belt and plates come out of its front.', copper: 'Drill, conveyor, furnace, conveyor, core. Ten copper plates will do.',
-    assembler: 'Place an assembler with its front against the core, aim at it, tap Use and choose rifle rounds.', rounds: 'Set a loader arm between the core and the assembler, pointing at the assembler, and it brings the plates over.',
-    turret: 'Put it between the core and the nearest road in, then aim at it and tap Use to load rounds.', generator: 'It needs coal and a pole within 5 tiles. Belt coal in, or load some by hand with Use.', lab: 'Pick it from the bar in build mode. A loader arm from the core keeps it supplied.',
+    assembler: 'Place an assembler with its front against the core, aim at it, tap Pick a recipe and choose rifle rounds.', rounds: 'Set a loader arm between the core and the assembler, pointing at the assembler, and it brings the plates over.',
+    turret: 'Put it between the core and the nearest road in, then walk up to it and tap the button that appears.', generator: 'It needs coal and a pole within 5 tiles. Belt coal in, or load some by hand at its button.', lab: 'Pick it from the bar in build mode. A loader arm from the core keeps it supplied.',
   };
 
+  // And with a controller. words() swaps the button names for the ones on the controller in hand.
+  const B = id => padName(id), PAD = {
+    walk: () => 'The left stick moves and the right stick looks. Click the left stick to run.', build: () => `Press D-pad up for the factory view, or ${B('lb')} to build where you stand.`, drill: () => `In the factory view, ${B('rb')} steps along the bar to the mining drill. Move it over the ore, ${B('rt')} turns it, ${B('a')} places it. The ore comes out of its front.`,
+    power: () => `Pick the power pole with ${B('rb')}. Start next to the core and place one every 10 tiles or so, until the last is within 5 of the drill.`, belt: () => `Pick the conveyor. Start at the front of the drill, hold ${B('a')} and move toward the core.`, furnace: () => 'Pick the arc furnace and set it across the conveyor. Ore goes in from the belt and plates come out of its front.', copper: () => 'Drill, conveyor, furnace, conveyor, core. Ten copper plates will do.',
+    assembler: () => `Place an assembler with its front against the core. Then point at it with an empty hand, press ${B('a')} and choose rifle rounds.`, rounds: TOUCH.rounds, turret: () => `Put it between the core and the nearest road in, then walk up to it and hold ${B('x')} to load rounds.`, generator: () => `It needs coal and a pole within 5 tiles. Belt coal in, or load some by hand with ${B('x')}.`, lab: () => 'Pick it from the bar in the factory view. A loader arm from the core keeps it supplied.', wave1: () => G.state.phase === 'assault' ? `Stay behind cover, aim with ${B('lt')} and go for the head. ${B('rb')} throws a grenade.` : `It starts in ${clock(secs())}. Hold ${B('view')} to call it early for a bonus.`,
+  };
   // ---- after that: whichever long-term goal is open ----------------------------------------------------------------------
   const made = (item, k = 'made') => F().rates?.[item]?.[k] ?? 0;
   const wave = w => ({ id: `wave${w}`, text: `Survive assault ${w}`, goal: w, progress: held, hint: () => w % G.cfg.WAVES.bossEvery === 0 ? 'They are bringing a Dredge. Shoot its vents when they glow.' : 'Every camp that can hear the factory sends men. Clear some, or stop the trucks that make them bigger.', done: () => held() >= w });
@@ -137,7 +144,7 @@ export function createObjectives(G) {
     if (i >= STEPS.length) nextLong(); over = urgent(); emit(was, true, quiet); fill(); emit(shown(), false);
   }
   function fill() {
-    const s = shown(); if (!s) return; current.id = s.id; current.text = str(s.text); current.hint = (G.input?.touch && TOUCH[s.id]) || str(s.hint); current.goal = s.goal ?? 1;
+    const s = shown(); if (!s) return; current.id = s.id; current.text = str(s.text); current.hint = (G.input?.device === 'touch' && TOUCH[s.id]) || (G.input?.device === 'pad' && PAD[s.id] && str(PAD[s.id])) || str(s.hint); current.goal = s.goal ?? 1;
     current.progress = s.goal ? Math.min(s.goal, Math.floor(s.progress?.() ?? 0)) : 0; const m = s.marker?.(); if (m) { spot ??= new THREE.Vector3(); spot.copy(m); current.marker = spot; } else current.marker = null;
   }
   function poll() {

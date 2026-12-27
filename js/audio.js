@@ -350,6 +350,7 @@ export function createAudio(G, { ctx: given = null, test = /[?&]test\b/.test(glo
   const A = {
     play, loop, duck: x => { if (ctx) duck(x); }, bank, score: null, get ctx() { return ctx; }, get ready() { return !!ctx; }, names: Object.keys(SOUNDS),
     // Call from a click or key press. Safe to call any number of times.
+    get running() { return !!ctx && ctx.state === 'running'; },
     unlock() { if (!possible) return false; try { if (!ctx) { ctx = given; if (!ctx) { try { ctx = new Ctx({ sampleRate: 44100, latencyHint: 'interactive' }); } catch { ctx = new Ctx(); } } wire(); } if (!given && ctx.state !== 'running' && !document.hidden) ctx.resume()?.catch?.(() => {}); return true; } catch (e) { console.warn('[audio] unavailable:', e?.message ?? e); ctx = null; return false; } },
     // Ask for a cue by name. The engine already follows the game; this holds until the game itself moves on. music(null) lets go at once.
     music(state) { override = state ? { state: state === 'assault' && boss ? 'boss' : state, from: want() } : null; },

@@ -2,8 +2,9 @@
 // Title and pause share one layout: a rail of choices on the left, and a sheet that opens beside it.
 import { createPlan } from './ui-panels.js';
 import { BRIEF, LETTER } from './story.js';
-import { el, svg, glyph, key, text, show, cls, tr, attr, num, clock, plural, copy, N, S, O } from './ui-kit.js';
+import { el, svg, glyph, key, padMark, text, show, cls, tr, attr, num, clock, plural, copy, N, S, O } from './ui-kit.js';
 import { TOUCH_DEFAULTS } from './touch.js';
+import { PAD_DEFAULTS } from './pad.js';
 
 const MARK = c => svg(`<svg class="wordmark ${c}" viewBox="0 0 621 100" role="img" aria-label="Overburden"><use href="#wordmark"/></svg>`);
 const button = (label, fn, c = 'btn', sub) => { const n = el('button', c, el('span', 'l', label), sub != null ? el('span', 's', sub) : null); n.type = 'button'; n.addEventListener('click', () => fn(n)); return n; };
@@ -52,9 +53,10 @@ export function createMenus(G, U) {
   const pState = el('p', 'where'), quit = twice('Quit to menu', () => G.state.phase === 'build' ? 'Save this run and quit?' : 'Quit? You will replay this assault', () => { if (G.state.phase === 'build') G.save.write(); U.closeAll(); G.toMenu(); }), restart = twice('Restart', 'Restart this world and lose the run?', () => { U.closeAll(); G.deploy(null, null, G.seed); });
   const leave = twice('Leave match', 'Leave the match?', () => { U.closeAll(); G.toMenu(); });
   const resume = button('Resume', U.close, 'item main'); resume.dataset.focus = '';
+  const quickRow = el('div', 'worldrow quick', ...[['Research', 'research'], ['Stock', 'fabricate'], ['Orders', 'orders'], ['Blueprints', 'plans'], ['Map', 'map']].map(([l, p]) => button(l, () => { U.close(); U.open(p); }, 'btn small')));
   const pWorld = el('span');
   const skip = button('Skip the tutorial', () => { G.objectives.skipAll?.(); show(skip, false); U.toast('Tutorial skipped', 'info'); }, 'item');
-  const pauseEl = el('div', 'menu pause', el('div', 'col', MARK('small'), el('h2', '', 'Paused'), pState, el('div', 'worldrow', pWorld, copySeed('btn small')), el('nav', 'rail', resume, skip, button('Settings', () => U.open('settings'), 'item'), button('Controls', () => U.open('controls'), 'item'), restart, quit, leave)));
+  const pauseEl = el('div', 'menu pause', el('div', 'col', MARK('small'), el('h2', '', 'Paused'), pState, el('div', 'worldrow', pWorld, copySeed('btn small')), quickRow, el('nav', 'rail', resume, skip, button('Settings', () => U.open('settings'), 'item'), button('Controls', () => U.open('controls'), 'item'), restart, quit, leave)));
   const pTitle = pauseEl.querySelector('h2'), pPlan = createPlan(G, 'tall'); pauseEl.append(el('aside', 'planbox', el('h3', '', 'How you win'), pPlan.el));
   const pause = { el: pauseEl, open() { pPlan.update(); const co = S(G.net.role, 'solo') !== 'solo', st = G.state; text(pTitle, co ? 'Match menu' : 'Paused'); const wl = worldLine(); text(pWorld, wl[0].toUpperCase() + wl.slice(1)); show(restart, !co); show(quit, !co); show(leave, co); show(skip, G.objectives.tutorial === true && G.auth && typeof G.objectives.skipAll === 'function'); text(resume.firstChild, co ? 'Back to the match' : 'Resume'); text(pState, `${st.phase === 'assault' ? `Assault ${st.wave}` : `Building for assault ${st.wave + 1}`}, ${num(st.score)} points, ${clock(st.time)} on site${co ? '. The match keeps running.' : ''}`); } };
 
@@ -76,6 +78,9 @@ export function createMenus(G, U) {
     settingsEl.querySelector('.cols').prepend(el('div', 'tset', el('h3', '', 'Touch controls'), row('Fire', choice('autofire', [[true, 'Automatic'], [false, 'By hand']]), 'Automatic shoots when your sights are on somebody'), row('Aim assist', choice('assist', [[0, 'Off'], [.35, 'Light'], [.65, 'Normal'], [1, 'Strong']])), row('Second fire button', onoff('leftFire'), 'On the left, for your other hand')),
       el('div', 'tset', el('h3', '', '\u00a0'), row('Aim by tilting', choice('gyro', [['off', 'Off'], ['aim', 'When aiming'], ['on', 'Always']], async v => { if (v === 'off') return; if (!await G.ui.touch?.askTilt()) { set.gyro = 'off'; save(); for (const f of syncs) f(); U.toast('This phone did not allow motion sensing.', 'warn'); } })), row('Tilt sensitivity', slider('gyroSens', .3, 2.5, .05, x)), row('Button size', choice('tb', [[.86, 'Small'], [1, 'Normal'], [1.16, 'Large']])), navigator.vibrate ? row('Vibration', onoff('haptic', true)) : null));
   }
+  for (const k in PAD_DEFAULTS) set[k] ??= PAD_DEFAULTS[k];
+  const padSet = el('div', 'pset', el('h3', '', 'Controller'), row('Stick sensitivity', slider('padSens', .3, 2.5, .05, x)), phone ? null : row('Aim assist', choice('assist', [[0, 'Off'], [.35, 'Light'], [.65, 'Normal'], [1, 'Strong']])), row('Vibration', onoff('padRumble', true), 'If the controller and browser can')); if (set.assist === undefined) set.assist = .65;
+  settingsEl.querySelector('.cols').lastElementChild.prepend(padSet); padSet.hidden = true;
   // Voice: off until somebody turns it on. Teammates can be silenced one by one.
   const voice = G.voice, vMeter = el('i', 'fill'), vNote = el('p', 'vnote'), vPick = el('select', 'field pickin'), vMates = el('div', 'vmates'), micB = [['On', true], ['Off', false]].map(([l, on]) => { const b = button(l, async () => { await voice.setMic(on); paintVoice(true); }, 'opt'); b.setAttribute('role', 'radio'); return [b, on]; }), micSeg = el('div', 'seg', ...micB.map(q => q[0])); micSeg.setAttribute('role', 'radiogroup'); let matesSig = '';
   vPick.addEventListener('change', () => voice.setInput(vPick.value));
@@ -86,7 +91,7 @@ export function createMenus(G, U) {
     if (list) { const L = await voice.inputs(); vPick.replaceChildren(...[['', 'System default'], ...L.map(q => [q.deviceId, q.label])].map(([v, l]) => Object.assign(el('option', '', l), { value: v }))); vPick.value = L.some(q => q.deviceId === set.voiceIn) ? set.voiceIn : ''; vPick.disabled = !L.length; }
   }
   settingsEl.querySelector('.cols').lastElementChild.append(el('h3', '', 'Voice in co-op'), ...(voice.possible ? [row('Microphone', micSeg, 'Off until you turn it on'), vNote, row('Talk to people nearby', choice('voiceTalk', [['open', 'When I speak'], ['push', 'Hold U']])), row('Voice volume', slider('voiceVol', 0, 1, .01, pct)), row('Input', vPick), el('div', 'set', el('div', 'sl', el('span', '', 'Your level')), el('div', 'bar vmeter', vMeter)), vMates] : [el('p', '', 'This browser cannot use a microphone here.')]));
-  let vTimer = 0; const settings = { el: settingsEl, rail: true, open() { for (const f of syncs) f(); if (!voice.possible) return; voice.test(true); paintVoice(true); clearInterval(vTimer); let was = voice.mic; vTimer = setInterval(() => { paintVoice(was !== voice.mic); was = voice.mic; }, 80); }, close() { clearInterval(vTimer); voice.test(false); save(); } };
+  let vTimer = 0; const settings = { el: settingsEl, rail: true, open() { padSet.hidden = !U.pad?.present; for (const f of syncs) f(); if (!voice.possible) return; voice.test(true); paintVoice(true); clearInterval(vTimer); let was = voice.mic; vTimer = setInterval(() => { paintVoice(was !== voice.mic); was = voice.mic; }, 80); }, close() { clearInterval(vTimer); voice.test(false); save(); } };
 
   // ================================================================ saved runs
   const svList = el('div', 'saves'), svFile = Object.assign(el('input'), { type: 'file', accept: '.json,application/json', hidden: true }), svWhy = el('p', 'warn2'), ago = t => { const m = Math.round((Date.now() - t) / 60e3); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} days ago`; };
@@ -102,7 +107,12 @@ export function createMenus(G, U) {
     tips('Fight', ['Right thumb', 'looks. Quick swipes turn further.'], ['Put your sights on somebody', 'and the gun fires by itself. You can turn that off in Settings.'], ['Aim', 'stays on with a tap, or for as long as you hold it.'], ['Fire, aim and grenade', 'can be dragged to look at the same time.'], ['Tap your ammo', 'to reload. Tap a gun above it to switch.'])),
     el('div', '', tips('Build', ['Factory', 'is the view from above, and the easiest way to build.'], ['Pick something', 'from the bar, then tap to place it. Hold and slide to line it up first.'], ['Belts, walls and poles', 'are drawn with one finger.'], ['Two fingers', 'always move the view and zoom.'], ['Remove', 'takes down what you tap or sweep over.']),
     tips('Everything else', ['The button near the middle', 'does whatever is next to you: open, load, repair, drive.'], ['Tap the small map', 'for the big one.'], ['Tap the objective', 'to see how to do it.'])));
-  const controls = { rail: true, el: sheet('controls', 'Controls', phone ? thumbs() : el('div', 'cols three',
+  const padTips = () => { const g = (title, ...L) => el('div', 'kg', el('h3', '', title), ...L.map(([b, w]) => el('div', 'kr', el('span', 'ks', ...b.split(' ').map(padMark)), el('span', '', w)))); return [
+    g('Fight', ['ls', 'Move'], ['l3', 'Run'], ['rs', 'Look'], ['rt', 'Fire'], ['lt', 'Aim'], ['x', 'Reload. Hold to use, load or repair'], ['y', 'Next gun'], ['a', 'Jump, or climb a wall'], ['b', 'Crouch. Slide while running'], ['rb', 'Grenade. Hold to aim it'], ['r3', 'Melee'], ['left down right', 'Call in a strike'], ['view', 'Map'], ['viewhold', 'Start the assault early. In co-op, talk on the radio']),
+    g('Factory view', ['up', 'In and out of it'], ['ls', 'Move. The middle of the screen is your hand'], ['rs', 'Zoom'], ['lbrb', 'Pick what to build'], ['leftright', 'Next group'], ['a', 'Place. Hold and move to draw. Empty hand: open'], ['rt', 'Turn'], ['x', 'Hold to remove'], ['y', 'Copy what you point at'], ['b', 'Put away, then back'], ['down', 'Research'], ['r3', 'Stock'], ['l3', 'Orders']),
+    g('Drive', ['ls', 'Drive'], ['rs', 'Aim the gun'], ['rt', 'Main gun'], ['rb', 'Tank: roof gun'], ['lt', 'Zoom'], ['a', 'Brake'], ['x', 'Get out']), g('Build on foot', ['lb', 'Tool out, or away'], ['rt', 'Place'], ['lt', 'Hold to remove'], ['leftright', 'Pick what to build'])]; };
+  const padHelp = el('div', 'cols three padhelp'); padHelp.hidden = true;
+  const controls = { rail: true, open() { const pad = G.input.device === 'pad'; padHelp.hidden = !pad; padHelp.nextElementSibling.hidden = pad; if (pad) padHelp.replaceChildren(...padTips()); }, el: sheet('controls', 'Controls', padHelp, phone ? thumbs() : el('div', 'cols three',
     group('Move', [[['KeyW', 'KeyA', 'KeyS', 'KeyD'], 'Move'], [['ShiftLeft'], 'Sprint. Tap twice for a tactical sprint'], [['Space'], 'Jump, or vault a wall'], [['KeyC'], 'Crouch. Slide while sprinting, press again to cancel']]),
     group('Fight', [[['LMB'], 'Fire'], [['RMB'], 'Aim'], [['KeyR'], 'Reload'], [['Digit1', 'to', 'Digit6'], 'Pick a weapon, or turn the wheel'], [['KeyQ'], 'Last weapon'], [['KeyG'], 'Grenade'], [['KeyF'], 'Melee'], [['KeyZ', 'KeyX', 'KeyV'], 'Killstreaks']]),
     group('Drive', [[['KeyE'], 'Get in or out'], [['KeyW', 'KeyA', 'KeyS', 'KeyD'], 'Drive. Shift for full speed, Space to brake'], [['LMB'], 'Main gun'], [['KeyF'], 'Tank: roof gun'], [['RMB'], 'Zoom down the gun']]),

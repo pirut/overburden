@@ -115,6 +115,14 @@ python3 -m http.server 8000
 
 The full list is in the game under Controls.
 
+## Phones and controllers
+
+Overburden runs in a phone browser held sideways, and installs as an app: on an iPhone use Share, then Add to Home Screen; on Android use "Install the app" on the title screen. The app fills the screen, starts without a connection and updates itself at the title screen. It keeps its own saves, so download a run under Saved runs to move it across.
+
+With thumbs, the left side moves and the right side looks. The gun fires by itself when the sights are on somebody, which Settings can turn off, along with aim assist, tilt aiming and button size. The Factory view is the easy way to build: one finger draws and places, two move and zoom.
+
+Connect any Xbox, PlayStation or phone controller and press a button. The thumb buttons leave the screen and every hint shows that controller's own buttons. Touching the screen brings the thumbs back. The full list is under Controls while a controller is in use.
+
 ## How it is put together
 
 - `js/main.js` starts everything. Each system is one module that attaches to a shared `G` object and talks over an event bus (`js/bus.js`).

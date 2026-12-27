@@ -170,6 +170,8 @@ export function createBigMap(G, U, V, paint, feedOf) {
     el: el_,
     open() { w = 0; to = null; cx = G.player.pos.x; cz = G.player.pos.z; const far = Math.hypot(cx - V.home().x, cz - V.home().z); span = clamp(far * 2.6, 700, 2600); mx = -1; held.clear(); fingers.clear(); el_.tabIndex = -1; el_.focus({ preventScroll: true }); }, // arrows pan, so no button is preselected
     close() { held.clear(); fingers.clear(); },
+    // for a controller: the middle of the map is the pointer
+    pan(x, y) { if (!x && !y) return; cx += x * span * .8; cz += y * span * .8; to = null; mx = w / 2; my = h / 2; }, zoom: k => zoom(k), point() { setPoint({ x: cx, z: cz }); G.bus.emit('ui:click', {}); }, home() { go(V.home()); },
     key(e) { if (DIR[e.code]) { held.add(e.code); return true; } if (e.code === 'Equal' || e.code === 'NumpadAdd') { zoom(1 / 1.3); return true; } if (e.code === 'Minus' || e.code === 'NumpadSubtract') { zoom(1.3); return true; } if (e.code === 'KeyH') { go(V.home()); return true; } return false; },
     update(real) {
       clock += real; if ((dossT -= real) <= 0) { dossT = .4; fill(); } if (!w) measure(); if (!w) return; for (const k of held) { cx += DIR[k][0] * span * real * .7; cz += DIR[k][1] * span * real * .7; to = null; }

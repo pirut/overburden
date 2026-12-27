@@ -7,9 +7,11 @@ import { createSurvey, createPainter, createBigMap } from './minimap.js';
 import { createMenus } from './menus.js';
 import { createPanels } from './ui-panels.js';
 import { createTouch } from './touch.js';
+import { createPad } from './pad.js';
+import { createAssist } from './assist.js';
 
 export function createUi(G) {
-  spoken.on = G.input.touch; const root = document.getElementById('ui') ?? document.body.appendChild(el('div')); root.id = 'ui'; root.replaceChildren();
+  spoken.on = G.input.touch ? 'touch' : ''; const helps = G.input.helps = createAssist(G); Object.defineProperty(G.input, 'assist', { get: () => G.input.device === 'keys' ? null : helps }); const root = document.getElementById('ui') ?? document.body.appendChild(el('div')); root.id = 'ui'; root.replaceChildren();
   const layer = el('div', 'panels'), toasts = el('div', 'toasts'); toasts.setAttribute('role', 'status'); toasts.setAttribute('aria-live', 'polite');
   const stack = [], panels = {}, live = []; let openedAt = 0, frames = 0, relock = 0, booted = false, lastFocus = null;
 
@@ -40,7 +42,7 @@ export function createUi(G) {
       if (live.length >= 3) live.shift().el.remove(); live.push({ el: n, msg: m, count: c, key, n: 1, t: 4 }); toasts.append(n);
     },
     prompt: '', // what the button beside you would do, for touch controls
-    overHud: false, // true while the free cursor is over an interface element
+    hover: false, get overHud() { return this.hover && G.input.device !== 'pad'; }, get loading() { return loading.on; }, // true while the free cursor is over an interface element
     get tactical() { return G.view === 'tactical'; },
     update,
   };
@@ -48,7 +50,7 @@ export function createUi(G) {
   const mark = () => { attr(root, 'data-panel', U.top?.name ?? null); attr(root, 'data-rail', U.top?.rail ? '1' : null); cls(root, 'busy', U.blocking); const home = U.blocking || G.state.mode !== 'play' ? root : hud.column; if (toasts.parentNode !== home) home.append(toasts); };
   // Take the pointer back after a panel closes. Letting go is asynchronous and browsers refuse a new grab for about a
   // second after Esc, so this waits for the release and then keeps asking for a while.
-  let ask = 0, refusals = 0; const wantsPointer = () => G.state.mode === 'play' && G.view === 'fps' && !U.blocking && !G.input.touch;
+  let ask = 0, refusals = 0; const wantsPointer = () => G.state.mode === 'play' && G.view === 'fps' && !U.blocking && !G.input.touch && G.input.device !== 'pad';
   const regrab = () => { if (wantsPointer()) { relock = 2.6; ask = 0; } };
   function grab(real) { relock -= real; ask -= real; if (!wantsPointer()) relock = 0; else if (document.pointerLockElement) { if (G.input.wantLock) relock = 0; } else if (ask <= 0) { ask = .45; G.input.lock(); } }
   // A click in play asks again if the browser said no earlier, for example when making the world outlasted the first click.
@@ -63,7 +65,7 @@ export function createUi(G) {
   let typed = ''; U.seed = () => typed && G.makeSeed?.(typed) === G.seed ? typed : String(G.seed ?? ''); U.typeSeed = t => { typed = String(t ?? '').trim(); return typed; };
 
   const survey = U.survey = createSurvey(G), paint = createPainter(G, survey), hud = createHud(G, U, survey, paint), bigMap = createBigMap(G, U, survey, paint, () => hud.mapFeed()), menus = createMenus(G, U), fac = createPanels(G, U), touch = G.input.touch ? createTouch(G, U) : null;
-  root.append(hud.el); U.touch = touch; if (touch) root.append(touch.el); root.append(menus.menu.el, layer, loadEl, toasts); cls(root, 'touch', G.input.touch);
+  root.append(hud.el); U.touch = touch; if (touch) root.append(touch.el); U.menus = menus; const pad = U.pad = createPad(G, U); root.append(menus.menu.el, layer, loadEl, toasts, pad.el); cls(root, 'touch', G.input.touch);
   for (const [name, p] of Object.entries({ ...menus.panels, ...fac, map: bigMap })) { p.name = name; p.el.hidden = true; panels[name] = p; layer.append(p.el); }
 
   // ---------------------------------------------------------------- keyboard in menus
@@ -86,8 +88,8 @@ export function createUi(G) {
   }, true);
   // Sounds and "the cursor is on the interface" for every control in one place.
   let hot = null;
-  root.addEventListener('pointerover', e => { U.overHud = !e.target.classList?.contains('tzone'); const b = e.target.closest('button,a,label.opt'); if (b !== hot) { hot = b; if (b && !b.disabled) G.bus.emit('ui:hover', {}); } });
-  root.addEventListener('pointerout', e => { if (!e.relatedTarget || !root.contains(e.relatedTarget)) { U.overHud = false; hot = null; } });
+  root.addEventListener('pointerover', e => { U.hover = !e.target.classList?.contains('tzone'); const b = e.target.closest('button,a,label.opt'); if (b !== hot) { hot = b; if (b && !b.disabled) G.bus.emit('ui:hover', {}); } });
+  root.addEventListener('pointerout', e => { if (!e.relatedTarget || !root.contains(e.relatedTarget)) { U.hover = false; hot = null; } });
   root.addEventListener('click', e => { if (e.target.closest('button,a,label.opt')) G.bus.emit('ui:click', {}); });
   root.addEventListener('contextmenu', e => e.preventDefault());
 

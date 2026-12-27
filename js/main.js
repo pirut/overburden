@@ -86,7 +86,7 @@ async function boot() {
     }
   };
   G.frame = (real, draw = true) => {
-    G.time.real = real; G.net.update(real); G.sim(Math.min(.05, real) * G.time.scale); G.director.update(G.time.dt, real); G.audio.update(real); G.voice.update(real); G.ui.update(real);
+    G.time.real = real; G.ui.pad?.poll(real); G.net.update(real); G.sim(Math.min(.05, real) * G.time.scale); G.director.update(G.time.dt, real); G.audio.update(real); G.voice.update(real); G.ui.update(real);
     if (draw) { G.renderer.info.reset(); G.post.render(real); } I.endFrame();
   };
   progress(1, 'ready'); setMode('menu'); G.attract.start?.();

@@ -1,13 +1,12 @@
 // Phone and tablet controls, landscape. Left thumb moves, right thumb looks, buttons sit around the right thumb, and only
 // what you can use at this moment is there. Everything goes through G.input, so the rest of the game never knows.
 import { el, svg, glyph, show, tr, cls, text, css, html } from './ui-kit.js';
-import { createAssist } from './assist.js';
 
 export const TOUCH_DEFAULTS = { assist: .65, autofire: true, gyro: 'off', gyroSens: 1, tb: 1, haptic: true, leftFire: false };
 
 export function createTouch(G, U) {
   const I = G.input, M = I.mouse, set = G.settings, C = G.cfg; for (const k in TOUCH_DEFAULTS) set[k] ??= TOUCH_DEFAULTS[k];
-  I.move = { x: 0, y: 0 }; const aid = I.assist = createAssist(G), LOOK = 2.1, R = 50, live = new Map();
+  I.move = { x: 0, y: 0 }; const aid = I.helps, LOOK = 2.1, R = 50, live = new Map();
   const zone = el('div', 'tzone'), nub = el('i', 'nub'), stick = el('div', 'stick', nub, el('i', 'runs', svg('<svg class="g" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M5 13l7-7 7 7M5 20l7-7 7 7"/></svg>'))), pad = el('div', 'tpad'), bar = el('div', 'ttop'), root = el('div', 'tctl', zone, stick, pad), turn = el('div', 'turn', el('b', '', 'Turn your phone sideways'), el('span', '', 'Overburden plays in landscape.'));
   root.append(turn); pad.append(bar);
   const buzz = n => { if (set.haptic !== false) try { navigator.vibrate?.(n); } catch { /* not on this phone */ } };
@@ -118,7 +117,7 @@ export function createTouch(G, U) {
   return {
     el: root, askTilt, buzz, drop, aid,
     update(dt) {
-      const on = G.state.mode === 'play' && !U.blocking, tac = U.tactical, P = G.player, ride = !!P.ride && P.seat === 0, b = G.build.active === true && !tac, bp = G.plans.mode, sel = G.build.sel; show(zone, on); show(pad, on); show(stick, on && !tac); show(turn, innerHeight > innerWidth * 1.05 && !/^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName)); if (!on) { gyro.x = gyro.y = 0; return; }
+      const on = G.state.mode === 'play' && !U.blocking && I.device === 'touch', tac = U.tactical, P = G.player, ride = !!P.ride && P.seat === 0, b = G.build.active === true && !tac, bp = G.plans.mode, sel = G.build.sel; show(zone, on); show(pad, on); show(stick, on && !tac); show(turn, innerHeight > innerWidth * 1.05 && !/^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName)); if (!on) { gyro.x = gyro.y = 0; return; }
       css(pad, '--tk', String(set.tb)); attr3(tac ? 'tac' : ride ? 'ride' : b ? 'bding' : 'foot'); cls(stick, 'low', tac); text(tacB.lastChild, tac ? 'Fight' : 'Factory'); text(bldB.lastChild, b ? 'Put away' : 'Build');
       const foot = !tac && !b && !ride; auto(dt); edge(dt); show(leftB, foot && set.leftFire); show(meleeB, foot && aid.near < 4.6); show(nadeB, foot && G.weapons.grenades > 0); text(nadeN, G.weapons.grenades > 1 ? String(G.weapons.grenades) : '');
       show(roofB, ride && C.VEHICLES.yours[P.ride.kind]?.shells); cls(crouchB, 'slide', P.st.sprint); cls(fireB, 'hot', aid.on && foot);

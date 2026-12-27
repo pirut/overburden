@@ -36,7 +36,7 @@ export function createPlayer(G) {
     forward(o) { const p = P.pitch + rc.p + aimP(), y = P.yaw + rc.y + aimY(), c = Math.cos(p); return o.set(-Math.sin(y) * c, Math.sin(p), -Math.cos(y) * c); },
     // The exact line through the middle of the screen: origin includes head bob, direction includes recoil and breathing.
     aim(o, d) { P.eye(o); camOffset(tmp2); o.add(tmp2); return P.forward(d); },
-    kick(p, y = 0) { if (G.input.touch) { const q = 1 - .45 * (G.settings.assist ?? .65); p *= q; y *= q; } const a = rad(p), b = rad(y); rc.pT += a * .64; rc.yT += b * .6; rc.keepP += a * .36; rc.keepY += b * .4; rc.since = 0; },
+    kick(p, y = 0) { if (G.input.device !== 'keys') { const q = 1 - (G.input.device === 'pad' ? .2 : .45) * (G.settings.assist ?? .65); p *= q; y *= q; } const a = rad(p), b = rad(y); rc.pT += a * .64; rc.yT += b * .6; rc.keepP += a * .36; rc.keepY += b * .4; rc.since = 0; },
     // Camera shove that never moves the point of aim.
     punch(back = 1, roll = 0) { sp.punch.v += back * .22; sp.roll.v += roll; },
     protect(sec) { safe = Math.max(safe, sec); }, unprotect() { safe = 0; },
@@ -128,7 +128,7 @@ export function createPlayer(G) {
 
   function aimState(live, dt) {
     const M = G.input.mouse, w = wcfg(); let want = false;
-    if (live && !G.build?.active) { if (G.settings.holdAds === false && !G.input.touch) { if (M.rp) adsHold = !adsHold; want = adsHold; } else want = M.r; } else adsHold = false;
+    if (live && !G.build?.active) { if (G.settings.holdAds === false && G.input.device === 'keys') { if (M.rp) adsHold = !adsHold; want = adsHold; } else want = M.r; } else adsHold = false;
     want = want && !m.on && (G.weapons?.canAds?.() ?? true) && !(P.st.slide && sl.t < .12);
     P.st.ads = want; const time = Math.max(.05, (w.adsTime ?? .2) * (G.mods?.adsTime ?? 1)); P.adsT = clamp(P.adsT + (want ? dt / time : -dt / (time * .8)), 0, 1);
     if (want !== adsOn) { adsOn = want; G.bus.emit('ads', { on: want }); }
@@ -141,10 +141,10 @@ export function createPlayer(G) {
     const W = G.weapons, trig = I.mouse.l && !G.build?.active, busy = W?.busy === true;
     const canSprint = live && f > .35 && !P.st.ads && !P.st.slide && !trig && !busy;
     if (live && I.down('ShiftLeft') && canSprint && (P.st.grounded || P.st.sprint)) { P.st.sprint = true; if (crouched) crouched = false; sprintHeld = .22; } else P.st.sprint = P.st.tac = false;
-    if (live && I.pressed('ShiftLeft')) { if ((tapT < .32 || I.touch) && tacT > .25 && P.adsT < .3) { P.st.tac = true; tapT = 9; } else tapT = 0; }
+    if (live && I.pressed('ShiftLeft')) { if ((tapT < .32 || I.device !== 'keys') && tacT > .25 && P.adsT < .3) { P.st.tac = true; tapT = 9; } else tapT = 0; }
     if (P.st.tac && tacT <= 0) P.st.tac = false;
     // holding breath behind the scope
-    const steady = live && P.adsT > .8 && wcfg().scope && (I.touch ? !tired : I.down('ShiftLeft')) && holdLeft > 0; hold = steady ? 1 : 0;
+    const steady = live && P.adsT > .8 && wcfg().scope && (I.device !== 'keys' ? !tired : I.down('ShiftLeft')) && holdLeft > 0; hold = steady ? 1 : 0;
   }
   function pressCrouch() {
     if (P.st.slide) { if (sl.t > .1) { sl.cd = .12; tacT = Math.min(1, tacT + .35); } endSlide(false); sl.cd = .16; crouched = false; return; } // slide cancel: straight back to your feet, sprint partly refreshed
