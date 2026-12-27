@@ -260,7 +260,7 @@
 
 /* with a controller: no thumbs on the glass, so health and ammo go back to their corners and the buttons are named along the bottom */
 .padded .hud .keys,.padded .tool kbd{display:none} .padded .streaks .sk .pk{order:-1} .padded .sk .pk svg{width:1.05rem;height:1.05rem}
-.padded .hud[data-view=tactical]::after{content:'';position:absolute;left:50%;top:50%;width:1.3rem;height:1.3rem;margin:-.65rem;border:2px solid var(--bone);border-radius:50%;box-shadow:0 0 0 1px rgba(12,14,16,.6),inset 0 0 0 1px rgba(12,14,16,.6);pointer-events:none}
+
 .padded .hud[data-build] .bc{bottom:2.7rem} .padded .tools{flex-wrap:nowrap;justify-content:flex-start;max-width:calc(100vw - 2*var(--edge));overflow:hidden} .padded .hud[data-build] .bcard{bottom:calc(var(--bar,4rem) + 5.4rem)}
 .padded .maphelp{display:none} .padded .hud[data-build] :is(.cbl,.cbr){display:none}
 @media (max-height:520px){
@@ -269,3 +269,4 @@
   .padded .compass,.padded .cname{display:none} .padded .hud .cbl{bottom:max(.7rem,env(safe-area-inset-bottom))} .padded .hud .cbr{bottom:max(.7rem,env(safe-area-inset-bottom))} .padded .hud .mag{font-size:3rem} .padded .hud .health b{font-size:1.9rem} .padded .obj .hint{display:block} .padded .hud[data-build] :is(.cbl,.cbr){display:none} .padded .hud[data-build] .bcard{bottom:auto;top:9rem;width:15rem} .padded .bd{display:none} .padded .streaks{gap:.35rem} .padded .gl{display:none}
   .padded .hud[data-build]:has(.bcard:not([hidden])) :is(.obj,.info){display:none!important} .padbar{gap:.3rem .8rem;font-size:.86rem;padding:.25rem .6rem} .padded .prompt{margin-bottom:5.2rem}
 }
+.hud:has(.breath:not([hidden])) .prompt{visibility:hidden}

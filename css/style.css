@@ -404,3 +404,15 @@ input[type=range]:hover::-webkit-slider-thumb,input[type=range]:focus-visible::-
   .research .labs{padding:.28rem .9rem!important;font-size:.88rem;line-height:1.3} .research .detail{padding:.4rem .9rem!important;font-size:.9rem;line-height:1.35} .research .detail .dt{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden} .research .tier span{display:none} .research .tier{padding-top:.25rem!important;padding-bottom:.25rem!important}
 }
 #ui.padded :is(.body,.scroll,.recs,.side,.sheet){scroll-padding:3.2rem 0}
+
+/* Steam Controller: trackpad marks, its page, the pointer and the wheel of guns */
+.pk .tp{width:1.4rem;height:1.4rem;border-radius:.35rem;border:1.5px solid var(--bone);background:rgba(12,14,16,.75)} .pk .grp2{width:1.3rem;height:1.2rem;border:solid var(--bone);border-width:0 .3rem;border-radius:.45rem}
+.scstate{font-weight:700;margin:.2rem 0 .4rem!important;color:var(--dim)} .scstate[data-on]{color:#8fcf4f} .scmeter{display:block;width:100%;height:12.5rem;margin:.3rem 0 .4rem;background:rgba(12,14,16,.45)}
+.padcursor{position:absolute;left:0;top:0;width:1.35rem;height:1.35rem;margin:-.675rem;border:2px solid var(--bone);border-radius:50%;box-shadow:0 0 0 1px rgba(12,14,16,.7),inset 0 0 0 1px rgba(12,14,16,.7);z-index:48;pointer-events:none} .padcursor::after{content:'';position:absolute;left:50%;top:50%;width:.26rem;height:.26rem;margin:-.13rem;border-radius:50%;background:var(--hot)}
+.gunwheel{position:absolute;left:max(33vw,14rem);top:62%;width:0;height:0;z-index:12;pointer-events:none} .gunwheel::before{content:'';position:absolute;left:-2.1rem;top:-2.1rem;width:4.2rem;height:4.2rem;border-radius:50%;border:2px solid rgba(228,223,210,.35);background:rgba(12,14,16,.3)}
+.gunwheel>span{position:absolute;display:flex;flex-direction:column;align-items:center;gap:.2rem;width:8.4rem;padding:.45rem .3rem .4rem;background:rgba(12,14,16,.74);color:var(--dim);font-size:.86rem;text-align:center} .gunwheel .gun{height:1.5rem;width:4.2rem} .gunwheel .cur{color:var(--bone);border-bottom:2px solid var(--bone)} .gunwheel .on{background:var(--bone);color:var(--ink)}
+.sheet.steamsheet{left:max(23rem,21vw)} .steamsheet .set:has(.seg .opt:nth-child(4)){flex-direction:column;align-items:stretch;gap:.35rem} .steamsheet .set:has(.seg .opt:nth-child(4)) .seg{display:flex} .steamsheet .set:has(.seg .opt:nth-child(4)) .opt{flex:1;text-align:center;padding-left:.2rem;padding-right:.2rem} .steamsheet h3{margin-top:1.1rem} .steamsheet h3:first-child{margin-top:0} .steamsheet .pickin{width:12rem}
+@media (max-width:1000px){.sheet.steamsheet{left:0}}
+#ui .steamsheet :is(p,.set,canvas) + h3{margin-top:1.3rem!important}
+#ui.padded .research .detail{padding-right:13rem!important}
+#ui .steamsheet .line:has(.btn.main){margin:.7rem 0 .8rem!important}

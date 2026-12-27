@@ -123,6 +123,27 @@ With thumbs, the left side moves and the right side looks. The gun fires by itse
 
 Connect any Xbox, PlayStation or phone controller and press a button. The thumb buttons leave the screen and every hint shows that controller's own buttons. Touching the screen brings the thumbs back. The full list is under Controls while a controller is in use.
 
+## Steam Controller
+
+Open Settings, Steam Controller, press Connect and pick the controller from the browser's list. The browser remembers it for next time. If it does not answer, close Steam completely and try again.
+
+| Part | What it does |
+| --- | --- |
+| Right trackpad | Aims, and keeps rolling after a flick. Moves the hand in the factory view: press and drag to draw. A pointer in menus. |
+| Left trackpad | Gun wheel on foot. Slides along the build bar, moves the factory view, scrolls menus, zooms the map. |
+| Gyro | Aims while both hands hold the grips. Can be limited to aiming or to a thumb on the stick, always on, or off. |
+| L4, L5, R4, R5 | Reload or use, last gun, jump, crouch. Each can be changed. |
+| Triggers | Half pull looks down the scope, all the way holds your breath. In a tank, half fires the roof gun and all the way fires the main gun. |
+| Grips | Tell the gyro when to work. Letting go with both hands pauses a solo game. |
+| Haptics | Clicks per square, reloads, hits from the side they came from, engines, a low heartbeat. |
+| "..." button | Research. |
+| Right stick | Looks, or turns you to face where you push. |
+| Tilt | Steers vehicles, if you turn it on. |
+
+Reading the controller directly needs a browser with WebHID: Chrome, Edge or Opera on a computer. Safari has neither WebHID nor Web Bluetooth, so on an iPhone the controller only shows up as a mouse and keyboard. If you start the browser from Steam, the controller arrives as an ordinary controller with your Steam layout, which works too. The 2015 model is supported without the parts it lacks.
+
+`js/steam.js` reads the controller, `js/steamsheet.js` is its settings page and `js/pad.js` maps it to the game. It has been tested against a simulated controller, not real hardware.
+
 ## How it is put together
 
 - `js/main.js` starts everything. Each system is one module that attaches to a shared `G` object and talks over an event bus (`js/bus.js`).
@@ -140,4 +161,5 @@ Connect any Xbox, PlayStation or phone controller and press a button. The thumb 
 
 - [Three.js](https://threejs.org), MIT
 - [PeerJS](https://peerjs.com), MIT
+- Steam Controller report layouts from [SDL](https://github.com/libsdl-org/SDL), zlib
 - Character bodies derived from the [MakeHuman](http://www.makehumancommunity.org) base mesh, CC0

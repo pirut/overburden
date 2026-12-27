@@ -26,7 +26,7 @@ export function createHud(G, U, survey, paint) {
   const nades = pool(3, () => { const g = el('span', 'ng', svg(glyph('grenade'))), a = svg('<svg class="na" viewBox="-14 -14 28 28" aria-hidden="true"><path d="M0-10 9 5H-9Z"/></svg>'); return { el: el('div', 'nade', a, g), a, t: 0, pos: null }; });
   const dmg = pool(20, () => ({ el: el('i', 'dmg'), t: 0, x: 0, y: 0, z: 0, dx: 0, n: 0, id: 0 })); let dmgI = 0;
   const popSum = el('b', 'sum'), popRows = pool(4, () => el('div', 'row', el('span'), el('em'))), pops = el('div', 'pops', popSum, ...popRows), POP = { sum: 0, t: 0, list: [] };
-  const brF = el('i', 'fill'), breath = el('div', 'breath', key('ShiftLeft'), el('span', '', 'Hold your breath'), el('div', 'bar thin', brF)); breath.hidden = true;
+  const brF = el('i', 'fill'), breathT = el('span'), breath = el('div', 'breath', key('Breath'), breathT, el('div', 'bar thin', brF)); breath.hidden = true;
   const prompt = el('div', 'prompt plate'), promptBar = el('i', 'fill');
   const marks = pool(7, () => { const g = el('span', 'mg'), a = el('span', 'ma', svg(glyph('chev'))), t = el('span', 'mt'); return { el: el('div', 'wmark', a, g, t), g, a, t }; });
   const lookHint = el('div', 'lookhint plate', 'Click to take control'); lookHint.hidden = true;
@@ -189,7 +189,7 @@ export function createHud(G, U, survey, paint) {
     show(vRing, seen && wheel_); show(vDot, seen && wheel_); if (seen && wheel_) { // the ring is where you look, the dot is where the gun points by now
       const v = p.ride, D = G.vehicles.info[v.kind], L = Math.max(12, Math.hypot(G.vehicles.aimPoint.x - v.x, G.vehicles.aimPoint.z - v.z)); v2.set(v.x - Math.sin(v.ty) * L, v.y + D.turret.at[1] + D.gun.at[1] + Math.tan(v.gp) * L, v.z - Math.cos(v.ty) * L); const s = project(v2); show(vDot, !s.behind); tr(vDot, `translate(${(s.x - w / 2).toFixed(1)}px,${(s.y - h / 2).toFixed(1)}px)`); cls(vRing, 'on', v.on);
     }
-    const scoped = seen && !building && d?.scope && ads > .9 && typeof p.breath === 'number'; show(breath, scoped); if (scoped) tr(brF, `scaleX(${clamp(p.breath, 0, 1).toFixed(2)})`);
+    const scoped = seen && !building && d?.scope && ads > .9 && typeof p.breath === 'number'; show(breath, scoped); if (scoped) text(breathT, G.input.device === 'keys' || typeof G.input.steady === 'boolean' ? 'Hold your breath' : 'Steady'); if (scoped) tr(brF, `scaleX(${clamp(p.breath, 0, 1).toFixed(2)})`);
     // hitmarker
     if (HM.t > 0) { HM.t -= real; const k = 1 - clamp(HM.t / HM.life, 0, 1); attr(hit, 'data-k', HM.kind); css(hit, 'opacity', (k < .45 ? 1 : 1 - (k - .45) / .55).toFixed(2)); const dead = HM.kind[0] === 'k', q = Math.max(0, 1 - k * (dead ? 7 : 5)); /* snaps in from large; a kill hits harder and throws four ticks outward */ if (dead) tr(hitFly, `scale(${(.85 + .55 * (1 - (1 - k) ** 3)).toFixed(3)})`); tr(hit, `scale(${(dead ? 1.02 * (1 + .85 * q * q) : (1 + HM.power) * .92 * (1 + .45 * q * q)).toFixed(3)})`); } else css(hit, 'opacity', '0');
     // damage arcs and threat arrows

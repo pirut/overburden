@@ -144,7 +144,7 @@ export function createPlayer(G) {
     if (live && I.pressed('ShiftLeft')) { if ((tapT < .32 || I.device !== 'keys') && tacT > .25 && P.adsT < .3) { P.st.tac = true; tapT = 9; } else tapT = 0; }
     if (P.st.tac && tacT <= 0) P.st.tac = false;
     // holding breath behind the scope
-    const steady = live && P.adsT > .8 && wcfg().scope && (I.device !== 'keys' ? !tired : I.down('ShiftLeft')) && holdLeft > 0; hold = steady ? 1 : 0;
+    const steady = live && P.adsT > .8 && wcfg().scope && (I.steady !== null && I.steady !== undefined ? I.steady : I.device !== 'keys' ? !tired : I.down('ShiftLeft')) && holdLeft > 0; hold = steady ? 1 : 0;
   }
   function pressCrouch() {
     if (P.st.slide) { if (sl.t > .1) { sl.cd = .12; tacT = Math.min(1, tacT + .35); } endSlide(false); sl.cd = .16; crouched = false; return; } // slide cancel: straight back to your feet, sprint partly refreshed

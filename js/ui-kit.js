@@ -26,20 +26,21 @@ const T = id => padName(id), SAYPAD = [
 export const words = s => { if (typeof s !== 'string' || !/Press|press|Hold E|[Ww]heel|[Cc]lick|mouse|with E|\(I\)|E gets/.test(s)) return s; const k = `${spoken.on}${pads.sony}${s}`; let r = said.get(k); if (r === undefined) { r = s; for (const [a, b] of spoken.on === 'pad' ? SAYPAD : SAY) r = r.replace(a, b); if (said.size > 400) said.clear(); said.set(k, r); } return r; };
 
 // Controller buttons: their names in a sentence and their pictures in a hint.
-export const pads = { on: false, sony: false };
-const NAMES = { a: ['A', 'Cross'], b: ['B', 'Circle'], x: ['X', 'Square'], y: ['Y', 'Triangle'], lb: ['LB', 'L1'], rb: ['RB', 'R1'], lt: ['LT', 'L2'], rt: ['RT', 'R2'], view: ['View', 'Create'], menu: ['Menu', 'Options'], l3: ['L3', 'L3'], r3: ['R3', 'R3'] };
+export const pads = { on: false, sony: false, steam: false };
+const NAMES = { a: ['A', 'Cross'], b: ['B', 'Circle'], x: ['X', 'Square'], y: ['Y', 'Triangle'], lb: ['LB', 'L1'], rb: ['RB', 'R1'], lt: ['LT', 'L2'], rt: ['RT', 'R2'], view: ['View', 'Create'], menu: ['Menu', 'Options'], l3: ['L3', 'L3'], r3: ['R3', 'R3'], l4: ['L4', 'L4'], r4: ['R4', 'R4'], l5: ['L5', 'L5'], r5: ['R5', 'R5'] };
 export const padName = id => NAMES[id]?.[pads.sony ? 1 : 0] ?? id;
 const SHAPE = { a: 'M6.500 6.500l11 11M17.500 6.500l-11 11', b: 'M12 5.500a6.500 6.500 0 1 0 0 13 6.500 6.500 0 0 0 0-13z', x: 'M6 6h12v12H6z', y: 'M12 5l7.500 13h-15z' }, TINT = pads => pads ? { a: '#9db7e8', b: '#ee8a86', x: '#e39ac8', y: '#6fcfb6' } : { a: '#8fd06a', b: '#f0705f', x: '#6fb1f2', y: '#f2c14b' };
 const cross = on => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 2h6v7h7v6h-7v7H9v-7H2V9h7z" fill="none" stroke="currentColor" stroke-opacity=".5" stroke-width="1.5"/>${on.map(d => `<path d="${{ up: 'M9 1.500h6V9l-3 3-3-3z', down: 'M9 22.500h6V15l-3-3-3 3z', left: 'M1.500 9v6H9l3-3-3-3z', right: 'M22.500 9v6H15l-3-3 3-3z' }[d]}" fill="currentColor"/>`).join('')}</svg>`;
 function drawPad(id) {
   if (SHAPE[id]) { const c = TINT(pads.sony)[id]; return `<i class="face" style="color:${c}">${pads.sony ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><path d="${SHAPE[id]}"/></svg>` : NAMES[id][0]}</i>`; }
+  if (id === 'lpad' || id === 'rpad') return `<i class="tp">${id[0].toUpperCase()}</i>`; if (id === 'lt2') return `<i class="sh">${padName('lt')}</i><em>all the way</em>`; if (id === 'qam') return '<i class="sh sm">•••</i>'; if (id === 'grips') return '<i class="grp2"></i>'; if (id === 'gyro') return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 13a8 5 0 1 0 5-4.600M9 4.500V9H4.500M12 9v7M9 14l3 3 3-3"/></svg>';
   if (['up', 'down', 'left', 'right'].includes(id)) return cross([id]); if (id === 'leftright') return cross(['left', 'right']); if (id === 'lbrb') return `<i class="sh">${padName('lb')}</i><i class="sh">${padName('rb')}</i>`;
   if (id === 'ls' || id === 'rs' || id === 'l3' || id === 'r3') return `<i class="st${id[1] === '3' ? ' in' : ''}">${id[0].toUpperCase()}</i>`; if (id === 'menu' || id === 'view' || id === 'viewhold') return `${id === 'viewhold' ? '<em>Hold</em>' : ''}<i class="sh sm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="${id === 'menu' ? 'M5 7h14M5 12h14M5 17h14' : 'M4 5h11v9H4zM9 10h11v9H9z'}"/></svg></i>`; if (id === 'xhold') return `<em>Hold</em>${drawPad('x')}`;
   return `<i class="sh">${padName(id)}</i>`;
 }
 export const padMark = id => { const n = el('span', 'pk'); n.innerHTML = drawPad(id); return n; };
 const PADKEY = { KeyE: 'xhold', LMB: 'rt', RMB: 'lt', KeyR: 'x', Tab: 'up', Escape: 'menu', KeyB: 'lb', KeyG: 'rb', KeyF: 'r3', KeyZ: 'left', KeyX: 'down', KeyV: 'right', KeyM: 'view', KeyN: 'viewhold', KeyY: 'viewhold', Space: 'a', KeyC: 'b', ShiftLeft: 'l3', KeyQ: 'y' };
-function paintKey(n) { const id = pads.on ? PADKEY[n.dataset.code] : null; n._keys ??= [...n.childNodes]; n.classList.toggle('pk', !!id); if (id) n.innerHTML = drawPad(id); else n.replaceChildren(...n._keys); n.classList.toggle('nokey', pads.on && !id); }
+function paintKey(n) { const code = n.dataset.code, id = pads.on ? code === 'Breath' ? pads.steam ? 'lt2' : null : PADKEY[code] : null; n._keys ??= [...n.childNodes]; n.classList.toggle('pk', !!id); if (id) n.innerHTML = drawPad(id); else n.replaceChildren(...n._keys); n.classList.toggle('nokey', pads.on && !id); }
 export const rekey = root => { for (const n of root?.querySelectorAll('[data-code]') ?? []) paintKey(n); };
 export const tr = (n, v) => { if (n._m !== v) { n._m = v; n.style.transform = v; } };
 export const css = (n, k, v) => { const c = n._s ??= {}; if (c[k] !== v) { c[k] = v; n.style.setProperty(k, v); } };
@@ -61,7 +62,7 @@ export const S = (v, d = '') => typeof v === 'string' ? v : d;
 export const O = v => v && typeof v === 'object' ? v : null;
 export const still = matchMedia('(prefers-reduced-motion: reduce)');
 
-const KEYS = { Digit0: '0', Escape: 'Esc', ShiftLeft: 'Shift', Space: 'Space', Tab: 'Tab', LMB: 'lmb', RMB: 'rmb', MMB: 'mmb' };
+const KEYS = { Breath: 'Shift', Digit0: '0', Escape: 'Esc', ShiftLeft: 'Shift', Space: 'Space', Tab: 'Tab', LMB: 'lmb', RMB: 'rmb', MMB: 'mmb' };
 export const keyName = c => KEYS[c] ?? c.replace(/^(Key|Digit)/, '');
 export function key(code) {
   const k = keyName(code);

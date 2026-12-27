@@ -5,6 +5,7 @@ import { BRIEF, LETTER } from './story.js';
 import { el, svg, glyph, key, padMark, text, show, cls, tr, attr, num, clock, plural, copy, N, S, O } from './ui-kit.js';
 import { TOUCH_DEFAULTS } from './touch.js';
 import { PAD_DEFAULTS } from './pad.js';
+import { createSteamSheet } from './steamsheet.js';
 
 const MARK = c => svg(`<svg class="wordmark ${c}" viewBox="0 0 621 100" role="img" aria-label="Overburden"><use href="#wordmark"/></svg>`);
 const button = (label, fn, c = 'btn', sub) => { const n = el('button', c, el('span', 'l', label), sub != null ? el('span', 's', sub) : null); n.type = 'button'; n.addEventListener('click', () => fn(n)); return n; };
@@ -20,6 +21,7 @@ export function createMenus(G, U) {
   const contS = el('span', 's'), alone = () => { if (S(G.net.role, 'solo') !== 'solo') G.net.leave(); }, cont = button('Continue', () => { const d = G.save.read(); alone(); if (d) G.deploy(d); }, 'item main'); cont.append(contS);
   const fresh = button('New game', () => U.open('setup'), 'item', ''), freshS = fresh.lastChild, best = el('p', 'best');
   const older = button('Saved runs', () => U.open('saves'), 'item'), items = el('nav', 'rail', cont, fresh, older, button('Co-op', () => U.open('coop'), 'item', 'Up to four players'), button('Settings', () => U.open('settings'), 'item'), button('Controls', () => U.open('controls'), 'item'));
+  const scItem = button('Steam Controller', () => U.open('steam'), 'item', 'Connect it for trackpads, gyro and more'); scItem.hidden = true; items.append(scItem); G.bus.on('steam:typed', () => { if (U.steam.can) show(scItem, true); U.toast(U.steam.can ? 'Holding a Steam Controller? Connect it under Settings, Steam Controller.' : 'This looks like a Steam Controller. See Settings, Steam Controller.', 'info', 'steam'); }); G.bus.on('steam:on', () => show(scItem, false));
   const inst = button('Install the app', async () => { if (G.app.byHand) U.open('install'); else if (await G.app.install()) U.toast('Installed. It is with your other apps now.', 'good'); }, 'item', 'Full screen, and works offline'); items.append(inst); const upd = el('p', 'best upd', 'Updating to the latest version'); G.app.changed = () => { show(inst, G.app.canInstall); show(upd, G.app.updating); }; G.app.changed();
   const menuEl = el('div', 'menu', el('div', 'col', MARK(''), items, best, upd));
   const menu = {
@@ -80,7 +82,8 @@ export function createMenus(G, U) {
   }
   for (const k in PAD_DEFAULTS) set[k] ??= PAD_DEFAULTS[k];
   const padSet = el('div', 'pset', el('h3', '', 'Controller'), row('Stick sensitivity', slider('padSens', .3, 2.5, .05, x)), phone ? null : row('Aim assist', choice('assist', [[0, 'Off'], [.35, 'Light'], [.65, 'Normal'], [1, 'Strong']])), row('Vibration', onoff('padRumble', true), 'If the controller and browser can')); if (set.assist === undefined) set.assist = .65;
-  settingsEl.querySelector('.cols').lastElementChild.prepend(padSet); padSet.hidden = true;
+  settingsEl.querySelector('.cols').lastElementChild.prepend(padSet);
+  const steam = createSteamSheet(G, U, { sheet, button, row, choice, slider, onoff, syncs, save }); padSet.append(el('div', 'set', el('div', 'sl', el('span', '', 'Steam Controller'), el('small', '', 'Trackpads, gyro, back buttons')), button('Set up', () => U.open('steam'), 'btn small')));
   // Voice: off until somebody turns it on. Teammates can be silenced one by one.
   const voice = G.voice, vMeter = el('i', 'fill'), vNote = el('p', 'vnote'), vPick = el('select', 'field pickin'), vMates = el('div', 'vmates'), micB = [['On', true], ['Off', false]].map(([l, on]) => { const b = button(l, async () => { await voice.setMic(on); paintVoice(true); }, 'opt'); b.setAttribute('role', 'radio'); return [b, on]; }), micSeg = el('div', 'seg', ...micB.map(q => q[0])); micSeg.setAttribute('role', 'radiogroup'); let matesSig = '';
   vPick.addEventListener('change', () => voice.setInput(vPick.value));
@@ -91,7 +94,7 @@ export function createMenus(G, U) {
     if (list) { const L = await voice.inputs(); vPick.replaceChildren(...[['', 'System default'], ...L.map(q => [q.deviceId, q.label])].map(([v, l]) => Object.assign(el('option', '', l), { value: v }))); vPick.value = L.some(q => q.deviceId === set.voiceIn) ? set.voiceIn : ''; vPick.disabled = !L.length; }
   }
   settingsEl.querySelector('.cols').lastElementChild.append(el('h3', '', 'Voice in co-op'), ...(voice.possible ? [row('Microphone', micSeg, 'Off until you turn it on'), vNote, row('Talk to people nearby', choice('voiceTalk', [['open', 'When I speak'], ['push', 'Hold U']])), row('Voice volume', slider('voiceVol', 0, 1, .01, pct)), row('Input', vPick), el('div', 'set', el('div', 'sl', el('span', '', 'Your level')), el('div', 'bar vmeter', vMeter)), vMates] : [el('p', '', 'This browser cannot use a microphone here.')]));
-  let vTimer = 0; const settings = { el: settingsEl, rail: true, open() { padSet.hidden = !U.pad?.present; for (const f of syncs) f(); if (!voice.possible) return; voice.test(true); paintVoice(true); clearInterval(vTimer); let was = voice.mic; vTimer = setInterval(() => { paintVoice(was !== voice.mic); was = voice.mic; }, 80); }, close() { clearInterval(vTimer); voice.test(false); save(); } };
+  let vTimer = 0; const settings = { el: settingsEl, rail: true, open() { for (const q of [...padSet.children].slice(1, -1)) q.hidden = !U.pad?.present && !U.steam.connected; for (const f of syncs) f(); if (!voice.possible) return; voice.test(true); paintVoice(true); clearInterval(vTimer); let was = voice.mic; vTimer = setInterval(() => { paintVoice(was !== voice.mic); was = voice.mic; }, 80); }, close() { clearInterval(vTimer); voice.test(false); save(); } };
 
   // ================================================================ saved runs
   const svList = el('div', 'saves'), svFile = Object.assign(el('input'), { type: 'file', accept: '.json,application/json', hidden: true }), svWhy = el('p', 'warn2'), ago = t => { const m = Math.round((Date.now() - t) / 60e3); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} days ago`; };
@@ -110,9 +113,9 @@ export function createMenus(G, U) {
   const padTips = () => { const g = (title, ...L) => el('div', 'kg', el('h3', '', title), ...L.map(([b, w]) => el('div', 'kr', el('span', 'ks', ...b.split(' ').map(padMark)), el('span', '', w)))); return [
     g('Fight', ['ls', 'Move'], ['l3', 'Run'], ['rs', 'Look'], ['rt', 'Fire'], ['lt', 'Aim'], ['x', 'Reload. Hold to use, load or repair'], ['y', 'Next gun'], ['a', 'Jump, or climb a wall'], ['b', 'Crouch. Slide while running'], ['rb', 'Grenade. Hold to aim it'], ['r3', 'Melee'], ['left down right', 'Call in a strike'], ['view', 'Map'], ['viewhold', 'Start the assault early. In co-op, talk on the radio']),
     g('Factory view', ['up', 'In and out of it'], ['ls', 'Move. The middle of the screen is your hand'], ['rs', 'Zoom'], ['lbrb', 'Pick what to build'], ['leftright', 'Next group'], ['a', 'Place. Hold and move to draw. Empty hand: open'], ['rt', 'Turn'], ['x', 'Hold to remove'], ['y', 'Copy what you point at'], ['b', 'Put away, then back'], ['down', 'Research'], ['r3', 'Stock'], ['l3', 'Orders']),
-    g('Drive', ['ls', 'Drive'], ['rs', 'Aim the gun'], ['rt', 'Main gun'], ['rb', 'Tank: roof gun'], ['lt', 'Zoom'], ['a', 'Brake'], ['x', 'Get out']), g('Build on foot', ['lb', 'Tool out, or away'], ['rt', 'Place'], ['lt', 'Hold to remove'], ['leftright', 'Pick what to build'])]; };
+    g('Drive', ['ls', 'Drive'], ['rs', 'Aim the gun'], ['rt', 'Main gun'], ['rb', 'Tank: roof gun'], ['lt', 'Zoom'], ['a', 'Brake'], ['x', 'Get out']), U.steam.connected ? g('Steam Controller', ['rpad', 'Look. Flick it and it rolls on. Rest some weight on it for fine aim'], ['gyro', 'Aim by moving the controller, while your hands are on the grips'], ['lpad', 'Wheel of your guns. Slide, then press'], ['l4 l5 r4 r5', 'Reload or use, last gun, jump, slide. Change them in Settings'], ['lt2', 'Hold your breath behind a scope'], ['rt', 'In a tank: half way the roof gun, all the way the main gun'], ['qam', 'Research'], ['grips', 'Put it down and the game pauses']) : null, g('Build on foot', ['lb', 'Tool out, or away'], ['rt', 'Place'], ['lt', 'Hold to remove'], ['leftright', 'Pick what to build'])]; };
   const padHelp = el('div', 'cols three padhelp'); padHelp.hidden = true;
-  const controls = { rail: true, open() { const pad = G.input.device === 'pad'; padHelp.hidden = !pad; padHelp.nextElementSibling.hidden = pad; if (pad) padHelp.replaceChildren(...padTips()); }, el: sheet('controls', 'Controls', padHelp, phone ? thumbs() : el('div', 'cols three',
+  const controls = { rail: true, open() { const pad = G.input.device === 'pad'; padHelp.hidden = !pad; padHelp.nextElementSibling.hidden = pad; if (pad) padHelp.replaceChildren(...padTips().filter(Boolean)); }, el: sheet('controls', 'Controls', padHelp, phone ? thumbs() : el('div', 'cols three',
     group('Move', [[['KeyW', 'KeyA', 'KeyS', 'KeyD'], 'Move'], [['ShiftLeft'], 'Sprint. Tap twice for a tactical sprint'], [['Space'], 'Jump, or vault a wall'], [['KeyC'], 'Crouch. Slide while sprinting, press again to cancel']]),
     group('Fight', [[['LMB'], 'Fire'], [['RMB'], 'Aim'], [['KeyR'], 'Reload'], [['Digit1', 'to', 'Digit6'], 'Pick a weapon, or turn the wheel'], [['KeyQ'], 'Last weapon'], [['KeyG'], 'Grenade'], [['KeyF'], 'Melee'], [['KeyZ', 'KeyX', 'KeyV'], 'Killstreaks']]),
     group('Drive', [[['KeyE'], 'Get in or out'], [['KeyW', 'KeyA', 'KeyS', 'KeyD'], 'Drive. Shift for full speed, Space to brake'], [['LMB'], 'Main gun'], [['KeyF'], 'Tank: roof gun'], [['RMB'], 'Zoom down the gun']]),
@@ -186,5 +189,5 @@ export function createMenus(G, U) {
     text(vNext, `Stay on and you keep everything, and ${next.name} takes over with a better army. This run is saved either way.`); show(fresh2, S(G.net.role, 'solo') !== 'client');
   } };
 
-  return { menu, panels: { setup, brief, pause, settings, controls, coop, saves, install, over, victory } };
+  return { menu, panels: { setup, brief, pause, settings, controls, coop, saves, install, steam, over, victory } };
 }

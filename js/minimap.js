@@ -152,7 +152,7 @@ export function createBigMap(G, U, V, paint, feedOf) {
   }
   let w = 0, h = 0, dpr = 1, cx = 0, cz = 0, span = 900, wantSpan = 900, to = null, clock = 0, mx = -1, my = -1, pinch = 0; const fingers = new Map(), held = new Set();
   const measure = () => { w = stage.clientWidth; h = stage.clientHeight; dpr = Math.min(1.75, devicePixelRatio || 1); cv.width = Math.max(2, Math.round(w * dpr)); cv.height = Math.max(2, Math.round(h * dpr)); }, at = (x, y) => ({ x: cx + (x - w / 2) / w * span, z: cz + (y - h / 2) / w * span }), local = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
-  const go = p => { to = { x: p.x, z: p.z }; }, zoom = (k, x = w / 2, y = h / 2) => { const a = at(x, y), s = clamp(span * k, 160, 6000), q = s / span; cx = a.x + (cx - a.x) * q; cz = a.z + (cz - a.z) * q; span = s; to = null; };
+  const go = p => { to = { x: p.x, z: p.z }; }, zoom = (k, x, y) => { if (!w) measure(); if (!w || !(k > 0)) return; x ??= w / 2; y ??= h / 2; const a = at(x, y), s = clamp(span * k, 160, 6000), q = s / span; cx = a.x + (cx - a.x) * q; cz = a.z + (cz - a.z) * q; span = s; to = null; };
   addEventListener('resize', () => { w = 0; });
   cv.addEventListener('wheel', e => { e.preventDefault(); zoom(e.deltaY > 0 ? 1.2 : 1 / 1.2, ...local(e)); }, { passive: false });
   cv.addEventListener('pointerdown', e => { cv.setPointerCapture?.(e.pointerId); fingers.set(e.pointerId, { x: e.clientX, y: e.clientY, far: false, b: e.button }); pinch = 0; });

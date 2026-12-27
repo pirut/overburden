@@ -8,6 +8,7 @@ import { createMenus } from './menus.js';
 import { createPanels } from './ui-panels.js';
 import { createTouch } from './touch.js';
 import { createPad } from './pad.js';
+import { createSteam } from './steam.js';
 import { createAssist } from './assist.js';
 
 export function createUi(G) {
@@ -64,14 +65,15 @@ export function createUi(G) {
   // The seed as typed when we know it, otherwise its number. Either one gives the same world when typed in.
   let typed = ''; U.seed = () => typed && G.makeSeed?.(typed) === G.seed ? typed : String(G.seed ?? ''); U.typeSeed = t => { typed = String(t ?? '').trim(); return typed; };
 
+  U.steam = createSteam(G);
   const survey = U.survey = createSurvey(G), paint = createPainter(G, survey), hud = createHud(G, U, survey, paint), bigMap = createBigMap(G, U, survey, paint, () => hud.mapFeed()), menus = createMenus(G, U), fac = createPanels(G, U), touch = G.input.touch ? createTouch(G, U) : null;
-  root.append(hud.el); U.touch = touch; if (touch) root.append(touch.el); U.menus = menus; const pad = U.pad = createPad(G, U); root.append(menus.menu.el, layer, loadEl, toasts, pad.el); cls(root, 'touch', G.input.touch);
+  root.append(hud.el); U.touch = touch; if (touch) root.append(touch.el); U.menus = menus; const pad = U.pad = createPad(G, U); root.append(menus.menu.el, layer, loadEl, toasts, ...pad.el); cls(root, 'touch', G.input.touch);
   for (const [name, p] of Object.entries({ ...menus.panels, ...fac, map: bigMap })) { p.name = name; p.el.hidden = true; panels[name] = p; layer.append(p.el); }
 
   // ---------------------------------------------------------------- keyboard in menus
   const focusables = () => [...((U.top ?? menus.menu).el.querySelectorAll('button:not([disabled]),input:not([disabled]),a[href],[tabindex="0"]'))].filter(n => n.offsetParent);
   const move = d => { const l = focusables(); if (!l.length) return; const i = l.indexOf(document.activeElement), n = l[(i < 0 ? (d > 0 ? 0 : l.length - 1) : i + d + l.length) % l.length]; n.focus(); n.scrollIntoView({ block: 'nearest' }); };
-  const CLOSES = { recipe: ['Escape', 'KeyE'], setup: ['Escape'], saves: ['Escape'], install: ['Escape'], brief: ['Escape'], research: ['Escape', 'KeyT'], fabricate: ['Escape', 'KeyI'], map: ['Escape', 'KeyM'], plans: ['Escape', 'KeyL'], motor: ['Escape', 'KeyE'], orders: ['Escape', 'KeyE', 'KeyO'], depot: ['Escape', 'KeyE'], station: ['Escape', 'KeyE'], pause: ['Escape'], settings: ['Escape'], controls: ['Escape'], coop: ['Escape'], air: ['Escape', 'KeyE'], over: [], victory: [] };
+  const CLOSES = { recipe: ['Escape', 'KeyE'], setup: ['Escape'], saves: ['Escape'], install: ['Escape'], steam: ['Escape'], brief: ['Escape'], research: ['Escape', 'KeyT'], fabricate: ['Escape', 'KeyI'], map: ['Escape', 'KeyM'], plans: ['Escape', 'KeyL'], motor: ['Escape', 'KeyE'], orders: ['Escape', 'KeyE', 'KeyO'], depot: ['Escape', 'KeyE'], station: ['Escape', 'KeyE'], pause: ['Escape'], settings: ['Escape'], controls: ['Escape'], coop: ['Escape'], air: ['Escape', 'KeyE'], over: [], victory: [] };
   addEventListener('keydown', e => {
     if (!U.blocking || e.ctrlKey || e.metaKey || e.altKey) return; if (loading.on) { e.stopPropagation(); if (e.code === 'Tab') e.preventDefault(); return; }
     const p = U.top, field = e.target?.tagName === 'INPUT' && e.target.type !== 'range' && e.target.type !== 'checkbox';
