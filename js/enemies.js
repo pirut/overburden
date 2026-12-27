@@ -135,7 +135,7 @@ export function createEnemies(G) {
     if (nearP && e.cd <= 0 && Math.abs(wrap(Q.yawTo(e, p.pos.x, p.pos.z) - e.yaw)) < 1.25) { state(e, B.WIND, 1.25); tell(e, 'sweep', 1.25); return; }
     const hx = e.pos.x - Math.sin(e.aimY) * 6, hz = e.pos.z - Math.cos(e.aimY) * 6; let dig = null, bd = 9.5; for (const t of nav.worthy) { if (t.hp <= 0) continue; const q = nav.distTo(t, e.pos.x, e.pos.z); if (q < bd && Math.abs(wrap(Q.yawTo(e, t.cx, t.cz) - e.yaw)) < 1.2) { bd = q; dig = t; } }
     if (dig) { if (nav.distTo(dig, hx, hz) > 2 && bd > 4.5) Q.steer(e, -Math.sin(e.yaw) * sp * .5, -Math.cos(e.yaw) * sp * .5); e.aimY = wrap(e.aimY + clamp(wrap(Q.yawTo(e, dig.cx, dig.cz) - e.aimY), -dt, dt)); Q.ease(e, 'aim', 1, dt, 2); if (e.aim > .8 && (e.shotT -= dt) <= 0) { e.shotT = e.def.rate / 3; smash(e.pos.x - Math.sin(e.aimY) * 5.9, e.pos.z - Math.cos(e.aimY) * 5.9, 2.5, e.dmg / 3); v1.set(e.P[51], Math.max(e.pos.y + .5, e.P[55] - 1.7), e.P[59]); fx('sparks', v1, v2.set(0, 1, 0), 16); fx('dust', v1, 2); shake(.15, v1); } }
-    else { Q.ease(e, 'aim', 0, dt, 1.5); follow(e, 'core', sp); drive(e, dt, sp); e.aimY = wrap(e.aimY + clamp(wrap((nearP ? Q.yawTo(e, p.pos.x, p.pos.z) : e.yaw) - e.aimY), -dt * .8, dt * .8)); }
+    else { Q.ease(e, 'aim', 0, dt, 1.5); follow(e, 'core', sp); if (now() < e.ghost) { const l = dc || 1; e.gx = w.x; e.gz = w.z; e.wx = (w.x - e.pos.x) / l * sp; e.wz = (w.z - e.pos.z) / l * sp; } drive(e, dt, sp); e.aimY = wrap(e.aimY + clamp(wrap((nearP ? Q.yawTo(e, p.pos.x, p.pos.z) : e.yaw) - e.aimY), -dt * .8, dt * .8)); }
   }
   const hypot2 = v => Math.hypot(v.x, v.z), follow = Q.follow, drive = (e, dt, sp) => { turn(e, Math.atan2(-(e.gx - e.pos.x), -(e.gz - e.pos.z)), dt, .42); const l = Math.max(0, Math.cos(wrap(Math.atan2(-e.wx, -e.wz) - e.yaw))); Q.steer(e, -Math.sin(e.yaw) * sp * l, -Math.cos(e.yaw) * sp * l); };
 
@@ -165,7 +165,11 @@ export function createEnemies(G) {
   }
   function walk(e, dt) {
     if (dt <= 0) return; let wx = e.wx, wz = e.wz; if (e.soldier && e.st !== A.VAULT) { const w = G.defences?.under?.(e.pos.x, e.pos.z); if (w) { wx *= w.def.slow; wz *= w.def.slow; e.sprint = false; } } const want = wx * wx + wz * wz, k = Math.min(1, dt * (e.soldier ? want ? 9 : 12 : 1.4)); if (e.nudge > 0) { e.nudge -= dt; const a = wx, b = wz, s = e.nudgeS * .9; wx = a * .4 - b * s; wz = b * .4 + a * s; }
-    e.vel.x += (wx - e.vel.x) * k; e.vel.z += (wz - e.vel.z) * k; const ox = e.pos.x, oz = e.pos.z; e.pos.x += (e.vel.x + e.px) * dt; e.pos.z += (e.vel.z + e.pz) * dt; e.touch = nav.slide(e.pos, e.body, e.def.boss); const g = nav.height(e.pos.x, e.pos.z); e.pos.y += (g - e.pos.y) * Math.min(1, dt * 14); if (Math.abs(g - e.pos.y) > 1.6) e.pos.y = g;
+    e.vel.x += (wx - e.vel.x) * k; e.vel.z += (wz - e.vel.z) * k; const ox = e.pos.x, oz = e.pos.z; e.pos.x += (e.vel.x + e.px) * dt; e.pos.z += (e.vel.z + e.pz) * dt; if (e.def.boss) { // his route was drawn for a man on foot. Where the machine does not fit it climbs over
+      if (want <= .3) e.checkT = 0; else if (!(now() < e.checkT)) { if (e.checkT > 0 && Math.hypot(e.pos.x - e.atX, e.pos.z - e.atZ) < .9) e.ghost = now() + 5; e.checkT = now() + 2.5; e.atX = e.pos.x; e.atZ = e.pos.z; }
+      if (e.ghost && now() > e.ghost - .3) { v1.copy(e.pos); nav.slide(v1, e.body, true); if (Math.hypot(v1.x - e.pos.x, v1.z - e.pos.z) > .25) e.ghost = now() + 1; else if (now() > e.ghost) e.ghost = 0; }
+    }
+    e.touch = now() < e.ghost ? null : nav.slide(e.pos, e.body, e.def.boss); const g = nav.height(e.pos.x, e.pos.z); e.pos.y += (g - e.pos.y) * Math.min(1, dt * 14); if (Math.abs(g - e.pos.y) > 1.6) e.pos.y = g;
     if (!e.soldier) return;
     // low cover ahead: over it
     if (e.st === A.MOVE && want > 2 && (e.touch === true || e.touch?.def?.vault)) { const l = Math.sqrt(want), dx = e.wx / l, dz = e.wz / l, X = e.pos.x + dx * .8, Z = e.pos.z + dz * .8; if (e.touch.def ? true : nav.low(X, Z)) for (let q = 1.5; q < 3; q += .4) { const tx = e.pos.x + dx * q, tz = e.pos.z + dz * q; if (nav.blocked(tx, tz) || nav.entAt(tx, tz)) continue; e.vlt = [e.pos.x, e.pos.z, tx, tz, clamp(e.touch.def ? e.touch.def.height : (G.world.groundAt?.(X, Z) ?? 1) - g, .5, 1.1) * .85]; e.yaw = Math.atan2(-dx, -dz); e.fs = 0; state(e, A.VAULT, .5 + q * .11); break; } }

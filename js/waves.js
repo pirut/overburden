@@ -22,9 +22,11 @@ const THEMES = {
 // Most of one role in a single wave. What the budget cannot place becomes veterans.
 const CAP = { runner: w => 5 + w * .6, rifleman: w => 6 + w * .8, sapper: w => 1.5 + w * .25, marksman: w => 1 + w * .22, grenadier: w => 1 + w * .2, heavy: w => 1 + w * .28 };
 const EASE = [0, 1, .85, .92]; // the first waves teach before they test
+const busy = e => e.vehicle && e.firedAt > e.born && now0() - e.firedAt < 14; let now0 = () => 0; // a tank that is still shooting at you does not go home
 const RUSH_AFTER = 40, VANISH_AFTER = 92; // seconds after the last arrival
 
 export function createWaves(G) {
+  now0 = () => G.time.now;
   const SETS = G.cfg.SETS, setOf = p => p?.set ? SETS.find(s => s.id === p.set) : null, look = p => setOf(p) ?? THEMES[p.theme], hard = () => G.cfg.DIFFS[G.state.diff] ?? G.cfg.DIFFS.regular;
   // His own plans: the first one still to come whose moment has arrived. The Guard waits until his own staff are talking to you, or until the transmitter starts going up.
   let beat = new Set(); const due = () => SETS.find(s => !beat.has(s.id) && ((G.story?.regime?.stability ?? 100) <= s.at && (s.id !== 'guard' || G.research?.done.has('informants')) || (s.id === 'guard' && (G.finale?.stage ?? 0) >= 1)));
@@ -125,9 +127,9 @@ export function createWaves(G) {
       const left = here(); W.remaining = queue.length + left; if (queue.length || FIN) return;
       // Nobody left to come. Stragglers give up on the players and go for the core; the last holdouts slip away.
       tail += dt; const list = G.enemies.list, boss = list.some(e => e.def.boss); if (!rushed && (tail > RUSH_AFTER || (tail > 22 && left <= 3)) && !boss) { rushed = true; G.enemies.rush?.(true); }
-      if (tail > VANISH_AFTER && !boss) { const e = list.find(q => !q.sq?.home && G.time.now - q.hurtAt > 5 && !G.players.list.some(p => p.alive && Math.hypot(p.pos.x - q.pos.x, p.pos.z - q.pos.z) < 14)); if (e) { tail -= .8; G.enemies.squads?.remove ? G.enemies.squads.remove(e) : G.enemies.damage(e, 1e9, { src: 'streak', weapon: 'timeout', weak: true }); } }
+      if (tail > VANISH_AFTER && !boss) { const e = list.find(q => !q.sq?.home && !busy(q) && G.time.now - q.hurtAt > 5 && !G.players.list.some(p => p.alive && Math.hypot(p.pos.x - q.pos.x, p.pos.z - q.pos.z) < 14)); if (e) { tail -= .8; G.enemies.squads?.remove ? G.enemies.squads.remove(e) : G.enemies.damage(e, 1e9, { src: 'streak', weapon: 'timeout', weak: true }); } }
       // Nothing holds an assault open for ever: a man wedged somewhere is written off, a Dredge that stopped is put back on the road.
-      if (tail > VANISH_AFTER * 1.5 && !boss && list.length) { tail -= .8; const e = list.find(q => !q.sq?.home); if (e) G.enemies.squads?.remove ? G.enemies.squads.remove(e) : G.enemies.damage(e, 1e9, { src: 'streak', weapon: 'timeout', weak: true }); }
+      if (tail > VANISH_AFTER * 1.5 && !boss && list.length) { tail -= .8; const e = list.find(q => !q.sq?.home && !busy(q)); if (e) G.enemies.squads?.remove ? G.enemies.squads.remove(e) : G.enemies.damage(e, 1e9, { src: 'streak', weapon: 'timeout', weak: true }); }
       if (boss && tail > 240) { const e = list.find(q => q.def.boss), g = gatesOf()[plan?.gates?.[0] ?? 0], c = G.world.corePos ?? { x: 0, z: 0 }; tail = 150; if (e && g && G.time.now - e.hurtAt > 25 && Math.hypot(e.pos.x - (e.wasX ?? 1e9), e.pos.z - (e.wasZ ?? 1e9)) < 6 && G.enemies.nav?.free(c.x + (g.x - c.x) * .5, c.z + (g.z - c.z) * .5, spot)) { e.pos.x = spot.x; e.pos.z = spot.z; e.stuck = 0; } if (e) { e.wasX = e.pos.x; e.wasZ = e.pos.z; } }
       if (W.remaining <= 0 && !G.enemies.dying?.length) clear();
     },

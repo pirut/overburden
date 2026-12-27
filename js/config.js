@@ -177,7 +177,7 @@ export const WAVES = {
 export const VEHICLES = {
   most: 4, // how many of yours at once
   armour: {
-    technical: { bullet: 1, heavy: 1.3, blast: 1.3 }, armcar: { bullet: .12, heavy: .8, blast: 1.1 }, apc: { bullet: .06, heavy: .5, blast: 1 },
+    technical: { bullet: 1, heavy: 1.3, blast: 1.3 }, armcar: { bullet: .16, heavy: .8, blast: 1.1 }, apc: { bullet: .12, heavy: .55, blast: 1 },
     tank: { bullet: 0, heavy: .1, blast: .85, weak: { bullet: .4, heavy: 1.1, blast: 1.8 } },
   },
   shield: { armcar: .22, tank: .05 }, // what your own armour lets through of bullets meant for you
