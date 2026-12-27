@@ -44,13 +44,13 @@ export function createTouch(G, U) {
   btn('pau', 'Pause', art('M8 5v14M16 5v14'), null, () => { G.pause(); if (!U.blocking) U.open('pause'); }, { top: true });
   const bldB = btn('bld', 'Build', null, pulse('KeyB'), null, { top: true, word: 'Build' }), tacB = btn('tac', 'Factory view', null, null, back, { top: true, word: 'Factory' });
   btn('lab', 'Research', null, null, () => U.open('research'), { top: true, word: 'Research' });
-  btn('stk tac2', 'Fabricator: guns, parts, stock', null, null, () => U.open('fabricate'), { top: true, word: 'Stock' }); btn('ord tac2', 'Export orders', null, null, () => U.open('orders'), { top: true, word: 'Orders' });
+  btn('stk', 'Backpack: things, crafting, guns', null, null, () => U.open('fabricate'), { top: true, word: 'Backpack' }); btn('ord tac2', 'Export orders', null, null, () => U.open('orders'), { top: true, word: 'Orders' });
   const radB = btn('rad', 'Radio, hold to talk', glyph('radio'), () => I.press('KeyY'), () => I.release('KeyY'), { top: true }); radB.hidden = true; G.bus.on('net:state', () => { radB.hidden = !G.net.voiceLine?.(); });
   // building
   let del = false; const setDel = on => { del = on; cls(delB, 'held', on); };
   const rotB = btn('rot', 'Turn', art('M19 8A8 8 0 1 0 20 13M20 3v6h-6'), pulse('KeyR'), null, { word: 'Turn' }), flipB = btn('flip', 'Mirror', art('M12 3v18M8 7L3 17h5zM16 7l5 10h-5z'), pulse('KeyF'), null, { word: 'Mirror' });
   const delB = btn('del', 'Remove', art('M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13'), () => { if (U.tactical) { if (!del && G.build.active) G.build.cancel(); setDel(!del); } else M.r = M.rp = true; }, () => { if (!U.tactical) { M.r = false; M.rr = true; } }, { word: 'Remove' });
-  const doneB = btn('done', 'Done', glyph('check'), null, () => { G.build.cancel(); setDel(false); }, { word: 'Done' });
+  const mkB = btn('mk', 'Make more of these', art('M12 5v14M5 12h14'), pulse('KeyF'), null, { word: 'Make' }), doneB = btn('done', 'Done', glyph('check'), null, () => { G.build.cancel(); setDel(false); }, { word: 'Done' });
 
   // ---------------------------------------------------------------- the stick. Push it well past the ring and let go to keep running.
   let run = false, lock = false, home = { x: 90, y: 280 }; const rest = () => { const f = parseFloat(getComputedStyle(pad).fontSize) || 15, s = getComputedStyle(pad), l = parseFloat(s.paddingLeft) || 20; home = { x: l + f * 4.9, y: G.app.height() - f * 6.1 }; if (![...live.values()].some(t => t.kind === 'move')) tr(stick, `translate(${home.x}px,${home.y}px)`); };
@@ -121,7 +121,7 @@ export function createTouch(G, U) {
       css(pad, '--tk', String(set.tb)); attr3(tac ? 'tac' : ride ? 'ride' : b ? 'bding' : 'foot'); cls(stick, 'low', tac); text(tacB.lastChild, tac ? 'Fight' : 'Factory'); text(bldB.lastChild, b ? 'Put away' : 'Build');
       const foot = !tac && !b && !ride; auto(dt); edge(dt); show(leftB, foot && set.leftFire); show(meleeB, foot && aid.near < 4.6); show(nadeB, foot && G.weapons.grenades > 0); text(nadeN, G.weapons.grenades > 1 ? String(G.weapons.grenades) : '');
       show(roofB, ride && C.VEHICLES.yours[P.ride.kind]?.shells); cls(crouchB, 'slide', P.st.sprint); cls(fireB, 'hot', aid.on && foot);
-      const any = !!sel || !!bp || del; show(rotB, (tac || b) && (sel ? !(C.BUILDINGS[sel].tool === 'rail') : bp === 'paste')); text(rotB.lastChild, C.BUILDINGS[sel]?.tool === 'level' ? 'Size' : 'Turn'); show(flipB, bp === 'paste'); show(delB, tac || b); show(doneB, tac && any);
+      const any = !!sel || !!bp || del; show(rotB, (tac || b) && (sel ? !(C.BUILDINGS[sel].tool === 'rail') : bp === 'paste')); text(rotB.lastChild, C.BUILDINGS[sel]?.tool === 'level' ? 'Size' : 'Turn'); show(flipB, bp === 'paste'); show(mkB, (tac || b) && sel && !C.BUILDINGS[sel].tool); show(delB, tac || b); show(doneB, tac && any);
       const say = ride ? 'Get out' : U.prompt || ''; show(useB, say && !tac && !b); text(useT, say); html(useI, glyph(/^hold to repair/i.test(say) ? 'hammer' : /get out|get off/i.test(say) ? 'cross' : 'check'));
       gyro.on = set.gyro === 'on' || set.gyro === 'aim' && (P.adsT > .4); if (gyro.on && !tac) { const k = (set.gyroSens ?? 1) * 1.35 / (.0021 * (set.sens || 1)), x = gyro.x, y = gyro.y; I.next.push(() => { M.dx -= y * k; M.dy -= x * k; }); } gyro.x = gyro.y = 0;
     },

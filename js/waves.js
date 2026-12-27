@@ -102,7 +102,7 @@ export function createWaves(G) {
   function clear() {
     if (spent) { spent = false; plan = null; warned = false; S.phase = 'build'; S.timer = Math.round(90 * hard().gap); W.remaining = 0; G.enemies.rush?.(false); preview(); G.bus.emit('phase', { phase: 'build' }); G.save?.write?.(); return; } // the transmitter went down: time to put it back up
     const wave = S.wave, boss = !!plan?.boss, set = setOf(plan), bonus = 100 + Math.min(wave, 40) * 40 + (set ? 1500 : boss ? 1000 : 0); if (set) beat.add(set.id); G.enemies.rush?.(false); plan = null; warned = false; S.phase = 'build'; S.timer = Math.round((Math.min(C.gapMost, C.gap + wave * C.gapEach) + (boss || set ? 20 : 0)) * hard().gap * (G.mods.calm ?? 1)); W.remaining = 0; preview();
-    G.streaks.add?.(bonus, set ? `${set.name} beaten` : `Assault ${wave} held`, 'wave'); G.bus.emit('phase', { phase: 'build' }); if (set) { G.factory.add?.('intel', set.intel); G.bus.emit('set:clear', { id: set.id, name: set.name, intel: set.intel, grip: set.grip }); } G.bus.emit('wave:clear', { wave, bonus, set: set?.id });
+    G.streaks.add?.(bonus, set ? `${set.name} beaten` : `Assault ${wave} held`, 'wave'); G.bus.emit('phase', { phase: 'build' }); if (set) { G.packs.award({ intel: set.intel }, G.player.pos); G.bus.emit('set:clear', { id: set.id, name: set.name, intel: set.intel, grip: set.grip }); } G.bus.emit('wave:clear', { wave, bonus, set: set?.id });
   }
 
   const W = {

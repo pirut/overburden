@@ -12,7 +12,7 @@ export const text = (n, v) => { if (n._t !== v || n._w !== spoken.rev) { n._t = 
 export const spoken = { on: '', rev: 0 }; const said = new Map(), SAY = [
   [/Press B, then turn the wheel to/g, 'Tap Build, then swipe the bar to'], [/[Tt]urn the wheel to/g, 'Swipe the bar to'], [/^Press Ctrl C and drag a box over something you built, then Ctrl V to place it again\./, 'In the Factory view, tap Copy and drag a box over something you built, then tap Paste to place it again.'],
   [/Press E on the station that has something to send, and/g, 'Go to the station that has something to send, tap its button and'], [/Press E on (it|the \w+)/g, 'Walk up to $1, tap its button'], [/press E at the transmitter/g, 'tap the button at the transmitter'], [/Hold E on it to repair it/g, 'Stand by it and hold the button to repair it'], [/Hold E to repair/g, 'Stand by it and hold the button to repair'], [/Press E to/g, 'Tap its button to'], [/Press E\b/g, 'Tap the button'],
-  [/Press T\b/g, 'Tap Research'], [/Press O for/g, 'Tap Orders in the Factory view for'], [/Press B\b/g, 'Tap Build'], [/Press R\b/g, 'Tap reload'], [/Press N\b/g, 'Tap the timer'], [/Press H\b/g, 'Tap Rebuild'], [/ Press \d\./g, ' Tap it above your ammo.'],
+  [/Press I\b/g, 'Tap Backpack'], [/or hold E to/g, 'or hold its button to'], [/With one in your hand, F makes more/g, 'With one in your hand, Make gives you more'], [/open the lab with E\b/g, 'open the lab at its button'], [/Press T\b/g, 'Tap Research'], [/Press O for/g, 'Tap Orders in the Factory view for'], [/Press B\b/g, 'Tap Build'], [/Press R\b/g, 'Tap reload'], [/Press N\b/g, 'Tap the timer'], [/Press H\b/g, 'Tap Rebuild'], [/ Press \d\./g, ' Tap it above your ammo.'],
   [/^Drive with W A S D and aim with the mouse\. Left mouse fires, F fires the roof gun, right mouse zooms, E gets in and out\./, 'Left thumb drives, right thumb aims. The buttons fire, zoom and get you out.'], [/F fires the roof gun, E gets out/g, ''], [/^E gets out$/, ''], [/\bby hand with E\b/g, 'by hand at its button'], [/The fabricator \(I\)/gi, 'The fabricator at the core'], [/\bClick\b/g, 'Tap'], [/\bclick\b/g, 'tap'],
 ];
 // The same for a controller, by the names printed on it.
@@ -20,10 +20,10 @@ const T = id => padName(id), SAYPAD = [
   [/^Press Ctrl C and drag a box over something you built, then Ctrl V to place it again\./, () => `In the factory view, step along the bar with ${T('lb')} to Copy, hold ${T('a')} and drag a box, then place it.`],
   [/Press B, then turn the wheel to/g, () => `Press ${T('lb')}, then step along the bar with the D-pad to`], [/[Tt]urn the wheel to/g, () => 'Step along the bar with the D-pad to'],
   [/Press E on (it|the \w+)/g, (_, x) => `Hold ${T('x')} at ${x}`], [/press E at the transmitter/g, () => `hold ${T('x')} at the transmitter`], [/Hold E\b/g, () => `Hold ${T('x')}`], [/Press E\b/g, () => `Hold ${T('x')}`],
-  [/Press T\b/g, () => 'Open the factory view with D-pad up, then press D-pad down'], [/Press O for/g, () => `Open the factory view with D-pad up, then click the left stick for`], [/Press B\b/g, () => `Press ${T('lb')}`], [/Press R\b/g, () => `Tap ${T('x')}`], [/Press N\b/g, () => `Hold ${T('view')}`], [/ Press \d\./g, () => ` ${T('y')} switches guns.`],
+  [/Press I\b/g, () => 'Open your backpack'], [/or hold E to/g, () => `or keep holding ${T('x')} to`], [/With one in your hand, F makes more/g, () => 'Your backpack makes more'], [/open the lab with E\b/g, () => 'open the lab'], [/Press T\b/g, () => 'Open the factory view with D-pad up, then press D-pad down'], [/Press O for/g, () => `Open the factory view with D-pad up, then click the left stick for`], [/Press B\b/g, () => `Press ${T('lb')}`], [/Press R\b/g, () => `Tap ${T('x')}`], [/Press N\b/g, () => `Hold ${T('view')}`], [/ Press \d\./g, () => ` ${T('y')} switches guns.`],
   [/^Drive with W A S D and aim with the mouse\. Left mouse fires, F fires the roof gun, right mouse zooms, E gets in and out\./, () => `The left stick drives, the right stick aims. ${T('rt')} fires, ${T('rb')} fires the roof gun, ${T('lt')} zooms, ${T('x')} gets in and out.`], [/F fires the roof gun, E gets out/g, () => ''], [/^E gets out$/, () => ''], [/\bby hand with E\b/g, () => `by hand with ${T('x')}`], [/The fabricator \(I\)/gi, () => 'The fabricator at the core'], [/\bClick (a|one)\b/g, (_, x) => `Pick ${x}`], [/\bclick (a|one)\b/g, (_, x) => `pick ${x}`],
 ];
-export const words = s => { if (typeof s !== 'string' || !/Press|press|Hold E|[Ww]heel|[Cc]lick|mouse|with E|\(I\)|E gets/.test(s)) return s; const k = `${spoken.on}${pads.sony}${s}`; let r = said.get(k); if (r === undefined) { r = s; for (const [a, b] of spoken.on === 'pad' ? SAYPAD : SAY) r = r.replace(a, b); if (said.size > 400) said.clear(); said.set(k, r); } return r; };
+export const words = s => { if (typeof s !== 'string' || !/Press|press|[Hh]old E|[Ww]heel|[Cc]lick|mouse|with E|F makes|\(I\)|E gets/.test(s)) return s; const k = `${spoken.on}${pads.sony}${s}`; let r = said.get(k); if (r === undefined) { r = s; for (const [a, b] of spoken.on === 'pad' ? SAYPAD : SAY) r = r.replace(a, b); if (said.size > 400) said.clear(); said.set(k, r); } return r; };
 
 // Controller buttons: their names in a sentence and their pictures in a hint.
 export const pads = { on: false, sony: false, steam: false };
@@ -182,7 +182,7 @@ export const gun = (id, c = '') => GUNS[id] ? `<svg class="gun ${c}" viewBox="0 
 export const hasGlyph = name => name in GLYPH;
 
 // Item glyph in the item's own colour.
-export const item = (G, id, c = '') => `<span class="it ${c}" style="color:${G.cfg.ITEMS[id]?.hud ?? '#ccc'}">${glyph(hasGlyph('i_' + id) ? 'i_' + id : hasGlyph(id) ? id : 'scrap')}</span>`;
+export const item = (G, id, c = '') => G.cfg.ITEMS[id]?.build ? `<span class="it bi ${c}" style="color:${G.cfg.ITEMS[id].hud}">${icon(G, id)}</span>` : `<span class="it ${c}" style="color:${G.cfg.ITEMS[id]?.hud ?? '#ccc'}">${glyph(hasGlyph('i_' + id) ? 'i_' + id : hasGlyph(id) ? id : 'scrap')}</span>`;
 // Rendered icon of a building or item from factoryview; the flat glyph stands in until it is ready.
 const cache = new Map();
 export function icon(G, type) {

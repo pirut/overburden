@@ -1,12 +1,12 @@
 // Blueprints. Drag a box over something you built to copy it, then put it down again as often as you like, turned or
-// mirrored. What the stock can't pay for yet stays behind as a plan and goes up by itself as the parts come in.
+// mirrored. What you are not carrying yet stays behind as a plan, and goes up by itself once somebody comes by who has it.
 //   G.plans.mode        null | 'copy' | 'cut' | 'paste'      .start(mode)  .stop()  .use(bp)  .turn(by)  .flip()
 //   G.plans.box         {x0, z0, x1, z1} while you drag       .picked  buildings inside it
 //   G.plans.view        {cells, cost, lack, bad, good} what pasting here would do
 //   G.plans.todo        Map 'x,z' → {type, gx, gz, rot, recipe}  waiting for materials
 //   G.plans.lib         saved ones, newest first              .ready  the ones that come with the game
 // A blueprint is {name, w, h, ents: [[type, x, z, rot, recipe?], ...]} from its own corner. Codes start with OB1.
-const KEY = 'overburden.blueprints.v1', MOST = 1200, FAR = 60, SIDE = 128, EVERY = .15;
+const KEY = 'overburden.blueprints.v1', MOST = 1200, FAR = 60, SIDE = 128, EVERY = .15, BY = 34; // BY = how near you have to be for a plan to take things from you
 const ORDER = { pole: 0, pylon: 0, turbine: 2, solar: 2, pump: 2, refinery: 3, hall: 3, belt: 1, splitter: 1, tunnel: 1, generator: 2, drill: 2, furnace: 3, assembler: 3, lab: 3, inserter: 4 };
 
 export function createPlans(G) {
@@ -20,7 +20,7 @@ export function createPlans(G) {
     if (!ents.length) return null; let x0 = 1e9, z0 = 1e9, x1 = 0, z1 = 0; for (const [type, x, z, r] of ents) { const [w, d] = size(type, r); x0 = Math.min(x0, x); z0 = Math.min(z0, z); x1 = Math.max(x1, x + w); z1 = Math.max(z1, z + d); } for (const q of ents) { q[1] -= x0; q[2] -= z0; } return { name: tidy(b.name) || 'Blueprint', w: x1 - x0, h: z1 - z0, ents };
   }
   const store = () => { try { localStorage.setItem(KEY, JSON.stringify(lib)); } catch { /* private window */ } }; try { lib = (JSON.parse(localStorage.getItem(KEY) ?? '[]') ?? []).map(clean).filter(Boolean); } catch { lib = []; }
-  const costOf = b => { const c = {}; for (const [type] of b.ents) for (const k in BUILDINGS[type].cost) c[k] = (c[k] ?? 0) + BUILDINGS[type].cost[k]; return c; };
+  const costOf = b => { const c = {}; for (const [type] of b.ents) c[type] = (c[type] ?? 0) + 1; return c; };
   const nameOf = b => { const n = {}; for (const [type] of b.ents) if (!['belt', 'inserter', 'pole', 'wall', 'sandbag'].includes(type)) n[type] = (n[type] ?? 0) + 1; const top = Object.entries(n).sort((a, b) => b[1] - a[1])[0] ?? [b.ents[0][0], b.ents.length]; return `${BUILDINGS[top[0]].name}${top[1] > 1 ? ` ×${top[1]}` : ''}`; };
 
   // ---- the ones that come with the game ------------------------------------------------------------------------------------
@@ -45,18 +45,20 @@ export function createPlans(G) {
   const blank = { cells: [], cost: {}, lack: '', bad: 0, good: 0, wait: 0, reason: '', rev: 0 };
   function judge(x, z) {
     const V = P.view, ox = x - (clip.w >> 1), oz = z - (clip.h >> 1), f = F(); V.cells = clip.ents.map(([type, a, b, rot, recipe]) => { const q = f.canPlace(type, ox + a, oz + b, rot, true), open = !G.unlocked || G.unlocked.has(type), ok = open && (q.ok || !!q.same || q.reason === 'Someone is standing here'); return { type, gx: ox + a, gz: oz + b, rot, recipe, ok, same: !!q.same, reason: open ? q.reason : `Research ${BUILDINGS[type].name.toLowerCase()} first` }; });
-    V.cost = {}; V.bad = V.good = 0; V.lack = V.reason = ''; for (const c of V.cells) { if (!c.ok) { V.bad++; V.reason ||= c.reason; } else if (!c.same) { V.good++; for (const k in BUILDINGS[c.type].cost) V.cost[k] = (V.cost[k] ?? 0) + BUILDINGS[c.type].cost[k]; } } for (const k in V.cost) if (!(f.stock[k] >= V.cost[k])) V.lack ||= k; V.rev++;
+    V.cost = {}; V.bad = V.good = 0; V.lack = V.reason = ''; for (const c of V.cells) { if (!c.ok) { V.bad++; V.reason ||= c.reason; } else if (!c.same) { V.good++; V.cost[c.type] = (V.cost[c.type] ?? 0) + 1; } } for (const k in V.cost) if (!(f.stock[k] >= V.cost[k])) V.lack ||= k; V.rev++;
   }
   function commit() {
     const L = P.view.cells.filter(c => c.ok); if (!L.some(c => !c.same || c.recipe)) { emit('build:deny', { reason: P.view.reason || 'Already here' }); return; }
     if (G.auth === false) { G.net.request('plan', { ents: L.map(c => [c.type, c.gx, c.gz, c.rot, c.recipe ?? 0]) }); emit('plans:put', { n: 0, wait: L.length, bad: P.view.bad, asked: true }); } else { const r = submit(L); emit('plans:put', { ...r, bad: P.view.bad }); } sig = '';
   }
-  // Host: put down what can be paid for now and remember the rest.
+  const later = type => G.packs.who.queue.reduce((a, q) => a + (q.recipe === type ? q.left : 0), 0);
+  // Host: put down what he has on him now and remember the rest.
   function submit(L) {
-    let n = 0, wait = 0; for (const c of [...L].sort((a, b) => (ORDER[a.type] ?? 5) - (ORDER[b.type] ?? 5))) { const f = F(), q = f.canPlace(c.type, c.gx, c.gz, c.rot); if (q.same) { if (c.recipe && q.ent.recipe !== c.recipe) f.setRecipe(q.ent, c.recipe); continue; } if (q.ok) { if (f.place(c.type, c.gx, c.gz, c.rot, { recipe: c.recipe ?? null, silent: n > 8 })) n++; } else if ((q.lacks || q.reason === 'Someone is standing here') && todo.size < 4000) { todo.set(id(c.gx, c.gz), { type: c.type, gx: c.gx, gz: c.gz, rot: c.rot, recipe: c.recipe ?? null }); wait++; } } if (wait) rev++; return { n, wait };
+    let n = 0, wait = 0; const short = {}; for (const c of [...L].sort((a, b) => (ORDER[a.type] ?? 5) - (ORDER[b.type] ?? 5))) { const f = F(), q = f.canPlace(c.type, c.gx, c.gz, c.rot); if (q.same) { if (c.recipe && q.ent.recipe !== c.recipe) f.setRecipe(q.ent, c.recipe); continue; } if (q.ok) { if (f.place(c.type, c.gx, c.gz, c.rot, { recipe: c.recipe ?? null, silent: n > 8 })) n++; } else if ((q.lacks || q.reason === 'Someone is standing here') && todo.size < 4000) { todo.set(id(c.gx, c.gz), { type: c.type, gx: c.gx, gz: c.gz, rot: c.rot, recipe: c.recipe ?? null }); if (q.lacks) short[c.type] = (short[c.type] ?? 0) + 1; wait++; } }
+    let made = 0; for (const type in short) made += G.packs.craft(G.packs.who, type, Math.max(0, short[type] - later(type))); if (wait) rev++; return { n, wait, made }; // what is missing is made on the spot, as far as the parts go
   }
   function work() { // a few at a time, the cheapest question first: can we pay for it
-    const f = F(), keys = [...todo.keys()]; let left = 5; for (let i = 0; i < Math.min(keys.length, 60) && left; i++) { const k = keys[(round + i) % keys.length], c = todo.get(k), q = f.canPlace(c.type, c.gx, c.gz, c.rot); if (q.ok) { if (f.place(c.type, c.gx, c.gz, c.rot, { recipe: c.recipe })) { left--; todo.delete(k); rev++; if (!todo.size) emit('plans:done', {}); } } else if (!q.lacks && q.reason !== 'Someone is standing here') { todo.delete(k); rev++; } } round = keys.length ? (round + 60) % keys.length : 0;
+    const f = F(), keys = [...todo.keys()]; let left = 5; for (let i = 0; i < Math.min(keys.length, 60) && left; i++) { const k = keys[(round + i) % keys.length], c = todo.get(k), q = f.canPlace(c.type, c.gx, c.gz, c.rot, true); if (q.ok) { const p = G.players.list.find(p => p.alive !== false && Math.hypot(p.pos.x - c.gx, p.pos.z - c.gz) < BY && G.packs.of(p.id).count(c.type) > 0); if (p && G.packs.as(p.id, () => f.place(c.type, c.gx, c.gz, c.rot, { recipe: c.recipe }))) { left--; todo.delete(k); rev++; if (!todo.size) emit('plans:done', {}); } } else if (!q.lacks && q.reason !== 'Someone is standing here') { todo.delete(k); rev++; } } round = keys.length ? (round + 60) % keys.length : 0;
   }
 
   // ---- codes ------------------------------------------------------------------------------------------------------------------------

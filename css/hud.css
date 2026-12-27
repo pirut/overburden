@@ -175,7 +175,7 @@
 #ui[data-mode=infil] .hud>:not(.infil){visibility:hidden}
 #ui[data-mode=paused] .hud,#ui[data-mode=over] .hud{opacity:0}
 #ui[data-panel=research] .hud,#ui[data-panel=fabricate] .hud,#ui[data-panel=pause] .hud,#ui[data-panel=map] .hud,#ui[data-panel=settings] .hud,#ui[data-panel=controls] .hud{opacity:0}
-#ui[data-panel] .centre,#ui[data-panel=recipe] .bcard,#ui[data-panel=recipe] .bc,#ui[data-panel=recipe] .cbr,#ui[data-panel=recipe] .wave,#ui[data-panel=recipe] .info{visibility:hidden}
+#ui[data-panel] .centre,#ui[data-panel=recipe] :is(.bcard,.bc,.cbr,.wave,.info),#ui[data-panel=box] :is(.bcard,.bc,.cbr,.wave,.info,.tl),#ui[data-panel=recipe] .tl{visibility:hidden}
 
 /* ---------------------------------------------------------------- narrower and shorter windows */
 @media (max-width:1700px){ #ui .tool{width:2.95rem;height:2.95rem} } @media (max-width:1380px){ #ui .tool{width:2.6rem;height:2.6rem} }
@@ -196,8 +196,8 @@
 #ui .tb.melee{right:calc(var(--rt) + 9.2em);bottom:calc(var(--dn) + 10.4em);background:rgba(232,89,12,.55)}
 #ui .tb.use{right:calc(var(--rt) + 13.4em);bottom:calc(var(--dn) + 6.5em);width:auto;max-width:15em;min-height:2.9em;height:auto;padding:.5em 1.1em .5em .8em;gap:.5em;border-radius:1.45em;background:rgba(228,223,210,.92);color:var(--ink);border:0;line-height:1.2;text-shadow:none} .tb.use i{display:flex;color:var(--orange)} .tb.use .g{font-size:1.25em} #ui .tb.use.on{background:var(--orange);color:var(--bone)} .tb.use.on i{color:inherit}
 .ttop{position:absolute;left:calc(var(--edge) + 12.9rem);top:.6rem;display:flex;gap:.35rem} #ui .tb.top{position:relative;height:2.7rem;width:auto;min-width:2.9rem;padding:0 .8rem;border-radius:0;border:0;background:rgba(12,14,16,.66);font-size:.95rem;box-shadow:none} #ui .tb.top.on{background:var(--bone);transform:none} .tb.top .g{font-size:1.1rem} .tb.top::before{inset:-.4rem 0}
-#ui .tb:is(.rot,.flip,.del,.done){display:none;width:auto;min-width:6.4em;height:2.9em;border-radius:0;gap:.45em;padding:0 .8em;justify-content:flex-start} .tb:is(.rot,.flip,.del,.done) .g{font-size:1.2em}
-#ui .tpad:is([data-m=tac],[data-m=bding]) .tb:is(.rot,.flip,.del,.done):not([hidden]){display:flex}
+#ui .tb:is(.rot,.flip,.del,.done,.mk){display:none;width:auto;min-width:6.4em;height:2.9em;border-radius:0;gap:.45em;padding:0 .8em;justify-content:flex-start} .tb:is(.rot,.flip,.del,.done,.mk) .g{font-size:1.2em}
+#ui .tpad:is([data-m=tac],[data-m=bding]) .tb:is(.rot,.flip,.del,.done,.mk):not([hidden]){display:flex}
 #ui .tb.done{right:var(--rt);bottom:calc(var(--dn) + 5.6em);background:var(--bone);color:var(--ink);border-color:transparent} #ui .tb.del{right:var(--rt);bottom:calc(var(--dn) + 9em)} #ui .tb.del.held{background:var(--bad);color:#fff;border-color:transparent} #ui .tb.rot{right:var(--rt);bottom:calc(var(--dn) + 12.4em)} #ui .tb.flip{right:calc(var(--rt) + 6.9em);bottom:calc(var(--dn) + 12.4em)}
 .tpad[data-m=tac] .tb:is(.fire,.fire2,.aim,.jump,.crouch,.reload,.frag,.melee,.use,.roof,.brake,.bld,.lab){display:none!important} .tpad:not([data-m=tac]) .tac2,.tpad[data-m=foot] :is(.roof,.brake),.tpad[data-m=bding] :is(.roof,.brake,.aim,.reload,.frag,.crouch,.melee,.lab){display:none!important}
 .tpad[data-m=ride] .tb:is(.jump,.crouch,.reload,.frag,.melee,.bld,.tac){display:none!important} #ui .tb.roof{right:calc(var(--rt) - .6em);bottom:calc(var(--dn) + 10.2em);width:3.9em;height:3.9em} #ui .tb.brake{right:calc(var(--rt) + 6.9em);bottom:calc(var(--dn) + .9em)}
@@ -272,3 +272,9 @@
 .hud:has(.breath:not([hidden])) .prompt{visibility:hidden}
 .cross[data-c=knife] i:not(.dot){display:none} .cross[data-c=knife] .dot{display:block} .ammo.blade :is(.count,.bar){visibility:hidden}
 .touch .slots{left:auto;right:calc(100% + .5rem);bottom:2.7rem;flex-wrap:wrap-reverse;justify-content:flex-end;width:max-content;max-width:16.4rem} .touch .slots .more{font-style:normal;font-weight:700;color:var(--bone);width:2.6rem} .touch .slots.all{max-width:16.4rem}
+
+.tool .lk b{position:absolute;right:0;bottom:-.02rem;font:700 .92rem/1 var(--body);font-stretch:80%;text-shadow:0 0 3px #000,0 0 3px #000} .tool.on .lk b{color:var(--ink);text-shadow:none}
+.bhave{margin-top:.5rem;font-size:1.02rem} .bhave .no{color:var(--bad)} .bhave em{color:var(--dim)} .cost>i{flex-basis:100%;color:var(--dim);font-size:.88rem} #ui .bmake{display:flex;align-items:center;gap:.5rem;margin-top:.6rem;font-weight:650;pointer-events:none} #ui .bmake.off{color:var(--dim)} #ui.touch .bmake,.touch .bcard .bmake{display:none!important} .hud[data-view=tactical] .bmake{pointer-events:auto!important}
+.cell{grid-template-columns:1.5rem auto!important} .cell>span:first-child{display:inline-flex;font-size:1.25rem}
+#ui .tb.mk{right:calc(var(--rt) + 6.9em);bottom:calc(var(--dn) + 9em)} #ui .tpad[data-m=bding] .tb.mk{right:calc(var(--rt) + 5.6em);bottom:calc(var(--dn) + 5em)}
+@media (max-height:820px){.hud[data-build]:has(.bcard:not([hidden])) .obj .hint{display:none}}

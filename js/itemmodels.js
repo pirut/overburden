@@ -61,5 +61,7 @@ Object.assign(SHAPES, {
 });
 
 export function buildItem(id, lod = 0) {
-  const k = new BKit(lod), f = SHAPES[id]; if (f) f(k); else k.box(.2, .14, .2, { c: ITEMS[id]?.color ?? 0x888888, at: [0, 0, 0] }); return k.geometry();
+  const k = new BKit(lod), f = SHAPES[id]; if (f) f(k); else if (ITEMS[id]?.build) { // a building, packed: a crate with a coloured lid and straps
+    k.box(.22, .12, .19, { c: 0x4a5057, m: .35, r: .55, w: .9, b: .01, at: [0, F + .064, 0] }); k.box(.225, .026, .195, { c: ITEMS[id].color, m: .15, r: .55, w: .6, b: .006, at: [0, F + .136, 0] }); for (const s of [-1, 1]) k.box(.022, .15, .2, { ...dark([s * .066, F + .075, 0]), flat: 1, keep: 1 });
+  } else k.box(.2, .14, .2, { c: ITEMS[id]?.color ?? 0x888888, at: [0, 0, 0] }); return k.geometry();
 }

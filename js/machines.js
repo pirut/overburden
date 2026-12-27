@@ -1,21 +1,21 @@
 // Everything that takes items in, works, and gives items back: drills, furnaces, assemblers, labs,
-// generators, loader arms and the core. accepts() is the single rule for "would this thing take that item now?".
-const FEED = ['iron_ore', 'copper_ore', 'stone', 'bauxite', 'scrap', 'iron_plate'];       // what a furnace burns, in the order an arm offers it
+// generators and loader arms. accepts() is the single rule for "would this thing take that item now?".
 const FCAP = { iron_ore: 3, copper_ore: 3, scrap: 6, iron_plate: 9, stone: 6, bauxite: 9 }; // three crafts of each
 const SMELT = ['iron_plate', 'copper_plate', 'concrete', 'aluminium', 'recycle', 'steel'];     // tried in this order when the current one runs dry
 const CRAFTS = 3, OUT_CAP = 6, SLACK = 16, COAL_CAP = 8, LAB_CAP = 2, DRILL_OUT = 2;
-const CORE_KEEP = 40;   // loader arms leave this many iron plates in the core rather than turn your last ones into steel
-export const PLENTY = 400; // the core stops feeding an assembler once this much of what it makes is on the shelf
-const SCRAP_TIME = .6, CLEAR_AFTER = 45;
+const CLEAR_AFTER = 45, LOCKER_CAP = 100;
+const HELD = new Set(['core', 'chest', 'warehouse']); // a core only still holds something in a run from before there were backpacks
 const GIVES = new Set(['core', 'chest', 'warehouse', 'drill', 'pump', 'furnace', 'assembler', 'refinery', 'hall', 'depot', 'station']);
-import { DATA } from './config.js';
+import { DATA, AMMO_PER_BOX } from './config.js';
 const SCI = id => DATA.includes(id), oilOf = D => D.def.fuel ?? 'coal';
 
 // strict: no overfilling of any kind (used when the source is a store that could pour in without end).
 export function accepts(S, D, id, strict, hand) { // hand: you may heap up a generator's hopper, belts and loaders only keep it topped up
   if (D.isBelt) return true; const have = D.inv[id] ?? 0;
   switch (D.type) {
-    case 'core': return true;
+    case 'core': return !!D.show; // only on the title screen
+    case 'locker': return id in AMMO_PER_BOX && have < LOCKER_CAP;
+    case 'transmitter': return !!S.G.finale?.wants(id);
     case 'chest': case 'warehouse': return D.count < D.def.capacity;
     case 'depot': case 'station': return D.to != null && D.count < D.def.capacity;
     case 'terminal': return !!S.G.orders?.wants(id);
@@ -34,11 +34,11 @@ export function accepts(S, D, id, strict, hand) { // hand: you may heap up a gen
 // Would it ever take this item, however full it is right now?
 export function suits(S, D, id) {
   if (D.isBelt) return true;
-  switch (D.type) { case 'core': case 'chest': case 'warehouse': return true; case 'depot': case 'station': return D.to != null; case 'terminal': return id.startsWith('x_'); case 'furnace': return FCAP[id] !== undefined; case 'assembler': case 'refinery': case 'hall': return !!D.need?.[id]; case 'generator': case 'turbine': return id === oilOf(D); case 'lab': return SCI(id); case 'turret': case 'mortar': case 'cannon': return id === D.def.ammo; }
+  switch (D.type) { case 'core': return false; case 'locker': return id in AMMO_PER_BOX; case 'transmitter': return !!S.G.finale?.wants(id); case 'chest': case 'warehouse': return true; case 'depot': case 'station': return D.to != null; case 'terminal': return id.startsWith('x_'); case 'furnace': return FCAP[id] !== undefined; case 'assembler': case 'refinery': case 'hall': return !!D.need?.[id]; case 'generator': case 'turbine': return id === oilOf(D); case 'lab': return SCI(id); case 'turret': case 'mortar': case 'cannon': return id === D.def.ammo; }
   return false;
 }
 export function give(S, D, id) {
-  if (D.type === 'core') S.deliver(id, 1); else if (D.type === 'terminal') { S.note(id, 0, 1); D.shipT = S.tick; if (S.auth()) S.G.orders.put(id); }
+  if (D.type === 'core') return; if (D.type === 'transmitter') { S.note(id, 0, 1); if (S.auth()) S.G.finale.put(id); } else if (D.type === 'terminal') { S.note(id, 0, 1); D.shipT = S.tick; if (S.auth()) S.G.orders.put(id); }
   else if (D.type === 'turret' || D.type === 'mortar' || D.type === 'cannon') { D.ammo += S.perBox(id); S.note(id, 0, 1); }
   else { D.inv[id] = (D.inv[id] ?? 0) + 1; D.count++; }
 }
@@ -106,30 +106,9 @@ export function createMachines(S) {
   }
 
   // ---- loader arms ---------------------------------------------------------------------------------------
-  // The core gives only what the target is asking for, shortest supply first, so no filter is needed.
-  let best = null, low = 0;
-  function look(D, id) {
-    if (!(S.F.stock[id] >= 1) || !accepts(S, D, id, true)) return;
-    if (D.type === 'furnace') { if (!best && id !== 'scrap' && !(id === 'iron_plate' && S.F.stock[id] <= CORE_KEEP)) best = id; return; }
-    const q = (D.inv[id] ?? 0) / (D.need?.[id] ?? 1); if (q < low) { low = q; best = id; }
-  }
-  const stocked = m => { const o = m.recipe && ROUT[m.recipe]?.[0]; return !!o && S.F.stock[o[0]] >= PLENTY; };
-  function fromCore(D) {
-    best = null; low = 9e9;
-    switch (D.type) {
-      case 'assembler': case 'refinery': case 'hall': if (stocked(D)) return null; for (const id in D.need) look(D, id); break;
-      case 'turbine': look(D, 'fuel'); break;
-      case 'terminal': for (const id in G.orders?.cur?.need ?? {}) look(D, id); break;
-      case 'furnace': for (let i = 0; i < FEED.length; i++) look(D, FEED[i]); break;
-      case 'turret': case 'mortar': case 'cannon': look(D, D.def.ammo); break;
-      case 'generator': look(D, 'coal'); break;
-      case 'lab': for (let i = 0; i < DATA.length; i++) look(D, DATA[i]);
-    }
-    if (best && S.auth()) S.F.stock[best]--; return best;
-  }
   function grab(A, D) {
-    if (A.isBelt) return S.belts.pickUp(A, D); if (A.type === 'core') return fromCore(D);
-    const held = A.type === 'chest' || A.type === 'warehouse', box = held ? A.inv : A.out, made = !held; if (made && A.outN <= 0) return null;
+    if (A.isBelt) return S.belts.pickUp(A, D);
+    const held = HELD.has(A.type), box = held ? A.inv : A.out, made = !held; if (made && A.outN <= 0) return null;
     for (const id in box) if (box[id] > 0 && accepts(S, D, id, true)) { box[id]--; if (made) A.outN--; else A.count--; return id; }
     return null;
   }
@@ -151,20 +130,7 @@ export function createMachines(S) {
     const over = m.arm - 1, D = m.dst; m.arm = 1;
     if (D && m.sat > .02 && drop(D, m.held)) { m.held = null; m.arm = 1 - over; m.wait = 0; active(m, true); return; }
     active(m, false); m.wait++;
-    if (D && m.wait > CLEAR_AFTER && !suits(S, D, m.held)) { S.home(m.held, 1); m.held = null; m.wait = 0; } // target changed its recipe: don't hold a useless item for ever
-  }
-
-  // ---- core -----------------------------------------------------------------------------------------------
-  const affordable = rid => { const q = RIN[rid]; for (let i = 0; i < q.length; i++) if (!(S.F.stock[q[i][0]] >= q[i][1])) return false; return true; };
-  function stepCore(c) {
-    const st = S.F.stock, Q = S.F.craftQueue, auth = S.auth();
-    if (st.scrap >= 1) { S.scrapT += STEP; if (S.scrapT >= SCRAP_TIME) { S.scrapT -= SCRAP_TIME; if (auth) { st.scrap--; st.iron_plate++; S.note('scrap', 0, 1); S.note('iron_plate', 1, 0); } } } else S.scrapT = 0;
-    let e = null; for (let i = 0; i < Q.length; i++) if (Q[i].on) { e = Q[i]; break; }
-    if (!e && auth) for (let i = 0; i < Q.length; i++) if (affordable(Q[i].recipe)) { e = Q[i]; e.on = true; e.t = 0; for (const [id, n] of RIN[e.recipe]) { st[id] -= n; S.note(id, 0, n); } break; }
-    c.active = !!e; if (!e) return;
-    e.t += STEP / RECIPES[e.recipe].time; if (e.t < 1) return; if (!auth) { e.t = 1; return; }
-    for (const [id, n] of ROUT[e.recipe]) { st[id] = (st[id] ?? 0) + n; S.note(id, n, 0); G.bus.emit('craft', { ent: c, item: id, hand: true }); }
-    e.t = 0; e.on = false; if (--e.left <= 0) Q.splice(Q.indexOf(e), 1);
+    if (D && m.wait > CLEAR_AFTER && !suits(S, D, m.held)) { const A = m.src, back = A && (A.isBelt ? S.belts.putDown(A, m.held) : HELD.has(A.type)); if (back) { if (!A.isBelt) { A.inv[m.held] = (A.inv[m.held] ?? 0) + 1; A.count++; } m.held = null; m.wait = 0; } } // target changed its recipe: put a useless item back where it came from
   }
 
   // ---- topology ------------------------------------------------------------------------------------------
@@ -176,7 +142,7 @@ export function createMachines(S) {
   }
   const cell = [0, 0];
   function makes(m, D) { // could D ever take what m produces?
-    if (D.isBelt || D.type === 'core' || D.type === 'chest' || D.type === 'warehouse' || D.type === 'depot' || D.type === 'station' || m.type === 'depot' || m.type === 'station') return true;
+    if (D.type === 'core') return false; if (D.isBelt || D.type === 'chest' || D.type === 'warehouse' || D.type === 'depot' || D.type === 'station' || m.type === 'depot' || m.type === 'station') return true;
     if (m.type === 'drill' || m.type === 'pump') return m.ore ? suits(S, D, m.ore) : false; if (m.type === 'furnace') return suits(S, D, 'iron_plate') || suits(S, D, 'copper_plate') || suits(S, D, 'steel') || suits(S, D, 'concrete') || suits(S, D, 'aluminium');
     return !!m.recipe && ROUT[m.recipe].some(([id]) => suits(S, D, id));
   }
@@ -205,7 +171,7 @@ export function createMachines(S) {
       case 'pump': return !m.ore ? 'Seep has run dry' : m.outN >= DRILL_OUT ? (m.outTo ? 'Output blocked' : 'Nothing takes its barrels') : low || 'Pumping';
       case 'drill': return !m.ore ? 'Ore exhausted' : m.outN >= DRILL_OUT ? (m.outTo ? 'Output blocked' : 'Nothing takes its ore') : low || 'Digging';
       case 'assembler': case 'refinery': case 'hall': if (!m.recipe) return 'Pick a recipe'; // falls through
-      case 'furnace': if (m.cur) return low || 'Working'; if (m.outN >= OUT_CAP - 1) return 'Output blocked'; if (m.def.makes && stocked(m)) return `Resting: ${PLENTY} in stock`; if (m.def.makes) for (const k in m.need) if ((m.inv[k] ?? 0) < m.need[k]) return `Waiting for ${G.cfg.ITEMS[k].name.toLowerCase()}`; return 'Waiting for ore';
+      case 'furnace': if (m.cur) return low || 'Working'; if (m.outN >= OUT_CAP - 1) return 'Output blocked'; if (m.def.makes) for (const k in m.need) if ((m.inv[k] ?? 0) < m.need[k]) return `Waiting for ${G.cfg.ITEMS[k].name.toLowerCase()}`; return 'Waiting for ore';
       case 'lab': return m.cur ? low || 'Analysing' : G.research?.active ? 'Waiting for data' : 'Pick a research project';
       case 'terminal': return G.orders?.cur ? low || (S.tick - (m.shipT ?? -999) < 90 ? 'Shipping' : `Waiting for ${G.orders.missing()}`) : 'Every order is out of the door'; case 'depot': return G.freight?.status(m) ?? '';
       case 'generator': case 'turbine': return !m.net ? 'Not connected to a pole' : !(m.fuel > 0 || m.inv[oilOf(m)] > 0) ? `Needs ${oilOf(m)}` : m.load > 0 ? `Running at ${Math.round(m.load * 100)}%` : 'Standing by';
@@ -214,11 +180,11 @@ export function createMachines(S) {
       case 'inserter': return !m.src ? 'Nothing behind it to take from' : !m.dst ? 'Nothing in front to load' : m.held && m.wait > 8 ? 'Target is full' : low || (m.active ? 'Working' : 'Waiting');
       case 'tunnel': return m.pair ? 'Connected' : m.end === 'in' ? 'Needs an exit ahead' : 'Needs an entrance behind';
       case 'radio': return G.radio?.status(m) ?? ''; case 'motorpool': return 'Ready'; case 'pole': case 'pylon': return m.net?.cap > 0 ? 'Live' : 'No power source'; case 'chest': case 'warehouse': return `${m.count} / ${m.def.capacity}`;
-      case 'belt': case 'splitter': case 'wall': case 'bastion': case 'sandbag': case 'razor': case 'step': case 'locker': return ''; case 'gate': return m.ajar ? 'Open' : 'Shut'; case 'mine': return 'Armed'; default: return low;
+      case 'belt': case 'splitter': case 'wall': case 'bastion': case 'sandbag': case 'razor': case 'step': return ''; case 'locker': return `${m.count} / ${m.def.capacity}`; case 'core': return m.count > 0 ? `${m.count} things left in it` : ''; case 'gate': return m.ajar ? 'Open' : 'Shut'; case 'mine': return 'Armed'; default: return low;
     }
   }
   return {
-    RIN, ROUT, frontCell, relink, findOre, stepCraft, stepDrill, stepLab, stepArm, stepCore, statusOf, affordable,
+    RIN, ROUT, frontCell, relink, findOre, stepCraft, stepDrill, stepLab, stepArm, statusOf,
     needOf: rid => rid ? RECIPES[rid].in : null, digs, pushOut,
   };
 }

@@ -129,7 +129,7 @@ export function createCommand(G) {
   }
   function guardIt(g, x, z) { if (g.sq) return true; if (!show(g, x, z)) return false; const sq = g.sq; sq.home = { x, z, r: 26 }; sq.alert = true; sq.alertT = now(); for (const e of sq.members) { e.duty = 'guard'; e.alertT = now() + .2 + rnd() * .5; const p = players().sort((a, b) => hypot(a.pos.x - x, a.pos.z - z) - hypot(b.pos.x - x, b.pos.z - z))[0]; if (p) { e.tp = p; e.contact = now(); e.lx = p.pos.x; e.lz = p.pos.z; } } Q().bark(sq.members[0], 'spotted'); return true; }
   function spoils(g, how) {
-    g.paid = true; file += C.file.convoy; const T = C.truck, k = how === 'taken' ? 1 : .5, loot = {}, base = T.loot(max(1, level + 1)); for (const i in base) loot[i] = round(base[i] * k * (g.n > 1 ? 1.6 : 1)); if (how === 'taken') loot.intel = round(T.intel * (G.mods.intel ?? 1)); for (const i in loot) G.factory.add(i, loot[i]);
+    g.paid = true; file += C.file.convoy; const T = C.truck, k = how === 'taken' ? 1 : .5, loot = {}, base = T.loot(max(1, level + 1)); for (const i in base) loot[i] = round(base[i] * k * (g.n > 1 ? 1.6 : 1)); if (how === 'taken') loot.intel = round(T.intel * (G.mods.intel ?? 1)); G.packs.award(loot, g.trucks?.[0] ?? g);
     for (const t of g.trucks ?? []) { if (t.st !== 'burnt') t.st = 'taken'; t.left = 70; } S.convoys = (S.convoys | 0) + 1; const x = g.trucks?.[0]?.x ?? g.x, z = g.trucks?.[0]?.z ?? g.z; emit('convoy:down', { how, loot, x, z, goal: g.how, level: g.goal.level }); say('c_took', 2);
   }
   function deliver(g) {

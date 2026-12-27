@@ -17,9 +17,23 @@ This is a long campaign, meant for dozens of hours, and it takes a very big fact
 
 After that you can stop, or stay on and deal with whoever takes over. There are four difficulty levels.
 
+## Carrying, crafting and crates
+
+There is no shared stock. A thing is in your backpack, in a crate, in a machine, on a belt, in a truck or on a train, and nowhere else.
+
+- **Backpack (I).** 80 slots. It holds parts, ammunition and packed buildings. You build from it and reload from it.
+- **Crafting.** Everything is an item somebody has to make: conveyors, loader arms, drills, walls, autoguns and all the parts in between. Craft by hand in the backpack, with a queue that makes missing parts first, or put an assembler on it. The smelting, the chemistry and the export orders are left to machines.
+- **Building.** Placing takes the item out of your backpack, and taking a building down puts it back. In build mode F makes one more of what is in your hand.
+- **Crates and warehouses.** 800 and 6,000 things. Put one at the end of a belt. E opens it, holding E takes everything, and a loader arm empties it onto the next belt.
+- **Digging.** Hold E on bare ore to dig by hand, for when you have nothing at all.
+- **The core** is what you protect. It stores nothing. If a run from before this change had goods in the core, they are still in there to take out.
+- Turrets, generators, labs, the export terminal and the transmitter are fed by belt, by loader arm or by hand.
+
+In co-op everybody has a backpack of his own, and gets it back when he rejoins under the same name.
+
 ## Guns
 
-You land with a knife and a pistol. On Veteran and Deniable you land with only the knife, and the pistol is the first thing you make. Every other gun has to be researched and then built at the core, under Fabricator, Guns.
+You land with a knife and a pistol. On Veteran and Deniable you land with only the knife, and the pistol is the first thing you make. Every other gun has to be researched and then made from the parts you carry, under Backpack, Guns.
 
 | Gun | Research tier | Parts |
 | --- | --- | --- |
@@ -31,7 +45,7 @@ You land with a knife and a pistol. On Veteran and Deniable you land with only t
 | HS-9 Hailstorm, light machine gun | III | 80 steel, 80 gears, 10 motors |
 | Anvil launcher | IV | 80 steel, 60 circuits, 20 motors |
 
-One of each is enough for the whole squad: everybody collects theirs at the core or an ammo locker. Guns share number keys by kind, so pressing 1 or 2 again switches to the other one. Runs saved before this change keep the guns they had.
+One of each is enough for the whole squad: everybody else collects theirs at the core or an ammo locker. Reloads come out of your backpack, or out of a locker you stand beside. Guns share number keys by kind, so pressing 1 or 2 again switches to the other one. Runs saved before this change keep the guns they had.
 
 ## The other side
 
@@ -51,7 +65,7 @@ Home is about 150 m across, with cliffs all round. Research Landscaping (tier 2)
 
 ## Trucks and trains
 
-Truck depots stand beside roads. Press E on one, choose another depot, and buy trucks. They drive the real roads, and can be ambushed.
+Truck depots stand beside roads. Press E on one, choose another depot, and buy trucks with parts you carry. They drive the real roads, and can be ambushed. A truck that is lost has to be bought again.
 
 Trains carry far more. Build two rail stations, then pick Railway track from the build menu: click a station's end, then click along the way. Curves, bridges and tunnels are worked out for you. Hold the right button on a line to take it up. Press E on the station that sends, choose where to, and put the train together:
 
@@ -60,13 +74,13 @@ Trains carry far more. Build two rail stations, then pick Railway track from the
 | Cargo | Carries anything |
 | Oil | Crude or fuel, three times as much |
 | Battery | Fills from spare power at one end and feeds the grid at the other, so an outpost needs no pylons |
-| Autogun, mortar, anti-armour gun | Fires at anyone near the line. Loads its own ammunition from stock at a station |
+| Autogun, mortar, anti-armour gun | Fires at anyone near the line. Loads its ammunition out of the goods at a station |
 
 Every train also has a sandbagged wagon you can ride on. Press E beside a slow train to climb aboard, and shoot from it while it moves. There are no signals to set up: a train waits until its line is clear. Do not stand on the track.
 
 ## Blueprints
 
-Press Ctrl+C and drag a box over anything you built to copy it, or Ctrl+X to pick it up. Ctrl+V puts it down again. R turns it and F mirrors it. What you cannot pay for yet stays as a plan and goes up as the parts come in. L opens the library, where you can save blueprints, use the ready-made ones and share them as text codes.
+Press Ctrl+C and drag a box over anything you built to copy it, or Ctrl+X to pick it up. Ctrl+V puts it down again. R turns it and F mirrors it. What you do not carry yet stays as a plan, and goes up when somebody with the pieces comes near. Pieces you have the parts for are crafted by themselves. L opens the library, where you can save blueprints, use the ready-made ones and share them as text codes.
 
 ## Vehicles
 
@@ -81,7 +95,7 @@ They bring them. What stops each one is different:
 
 They come with patrols and convoys, in assaults, and parked in the bigger camps. Tanks stay away until you can build something that kills one.
 
-You can have your own. Research the motor pool (T), build it, give it power and press E. It makes an armoured car from factory parts, and later a battle tank. Drive with W A S D, aim with the mouse, and press E to get in or out. In co-op, others can ride along and shoot. Park beside the pad to repair and rearm.
+You can have your own. Research the motor pool (T), build it, give it power and press E. It makes an armoured car from the parts you carry, and later a battle tank. Drive with W A S D, aim with the mouse, and press E to get in or out. In co-op, others can ride along and shoot. Park beside the pad to repair and rearm.
 
 ## Defending the base
 
@@ -103,7 +117,7 @@ The game saves by itself every couple of minutes while it is quiet, after every 
 
 The country has places people live in: towns with a square and a town hall, cities with streets and blocks of flats, and lake towns with piers and houses on stilts. Each has a name, a sign on the way in, shops, parked cars and a garrison in the square under a statue of the president. Some houses stand open and can be fought through, by both sides.
 
-Clear the garrison and the town is free. The statue comes down, the president loses more of his grip than for a camp, and the town sends the factory what it makes every five minutes: one kind of goods from a town, three from a city, fuel or oil from the lakes, and more of it as the campaign goes on. If a convoy brings soldiers back, that stops until they are cleared out again. Towns are red on the map until they are free, then green.
+Clear the garrison and the town is free. The statue comes down, the president loses more of his grip than for a camp, and every five minutes the town gives you what it makes: one kind of goods from a town, three from a city, fuel or oil from the lakes, and more of it as the campaign goes on. The goods lie in a crate in the square until somebody fetches them. Build a truck depot or a rail station in town, send it somewhere, and the town's own truck loads that instead, so your trucks or your train bring it home. If a convoy brings soldiers back, all of that stops until they are cleared out again, and what is in the crate is theirs. Towns are red on the map until they are free, then green.
 
 New games have towns. A saved game keeps the map it started with.
 
@@ -154,9 +168,9 @@ python3 -m http.server 8000
 | Space | Jump, or vault |
 | Mouse | Left fires, right aims |
 | 1 to 6 | Pick a gun. Again for the other one on that key |
-| I | Fabricator: guns, parts and stock |
+| I | Backpack: what you carry, crafting, guns and production |
 | B | Build |
-| E | Use, load, repair |
+| E | Open, load, repair. Hold it to take everything, or to dig ore by hand |
 | T | Tech tree |
 | M | Map, waypoint and your file |
 | L | Blueprints |
@@ -166,7 +180,7 @@ python3 -m http.server 8000
 | Y | Hold to talk on the radio in co-op |
 | U | Mute, or hold to talk nearby |
 | Tab | Overhead view |
-| F | In a tank: fire the roof gun |
+| F | In build mode: make one more. In a tank: fire the roof gun |
 
 The full list is in the game under Controls.
 
@@ -203,6 +217,7 @@ Reading the controller directly needs a browser with WebHID: Chrome, Edge or Ope
 
 - `js/main.js` starts everything. Each system is one module that attaches to a shared `G` object and talks over an event bus (`js/bus.js`).
 - `js/config.js` holds the numbers: weapons, enemies, machines, recipes, assaults.
+- `js/packs.js` is what people carry and what they make by hand, `js/ui-pack.js` its screens. `js/factory.js`, `js/belts.js` and `js/machines.js` run the factory.
 - `js/arms.js` decides which guns you have and builds the rest.
 - `js/research.js`, `js/waves.js` and `js/finale.js` are the campaign: the tech tree, the assaults and the broadcast.
 - `js/command.js` is the general on the other side: patrols, reports, convoys and how much of it there is. `js/convoys.js` draws and drives the trucks, `js/squads.js` runs each fireteam.

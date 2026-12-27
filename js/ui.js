@@ -73,7 +73,7 @@ export function createUi(G) {
   // ---------------------------------------------------------------- keyboard in menus
   const focusables = () => [...((U.top ?? menus.menu).el.querySelectorAll('button:not([disabled]),input:not([disabled]),a[href],[tabindex="0"]'))].filter(n => n.offsetParent);
   const move = d => { const l = focusables(); if (!l.length) return; const i = l.indexOf(document.activeElement), n = l[(i < 0 ? (d > 0 ? 0 : l.length - 1) : i + d + l.length) % l.length]; n.focus(); n.scrollIntoView({ block: 'nearest' }); };
-  const CLOSES = { recipe: ['Escape', 'KeyE'], setup: ['Escape'], saves: ['Escape'], install: ['Escape'], support: ['Escape'], steam: ['Escape'], brief: ['Escape'], research: ['Escape', 'KeyT'], fabricate: ['Escape', 'KeyI'], map: ['Escape', 'KeyM'], plans: ['Escape', 'KeyL'], motor: ['Escape', 'KeyE'], orders: ['Escape', 'KeyE', 'KeyO'], depot: ['Escape', 'KeyE'], station: ['Escape', 'KeyE'], pause: ['Escape'], settings: ['Escape'], controls: ['Escape'], coop: ['Escape'], air: ['Escape', 'KeyE'], over: [], victory: [] };
+  const CLOSES = { recipe: ['Escape', 'KeyE'], box: ['Escape', 'KeyE', 'KeyI'], setup: ['Escape'], saves: ['Escape'], install: ['Escape'], support: ['Escape'], steam: ['Escape'], brief: ['Escape'], research: ['Escape', 'KeyT'], fabricate: ['Escape', 'KeyI'], map: ['Escape', 'KeyM'], plans: ['Escape', 'KeyL'], motor: ['Escape', 'KeyE'], orders: ['Escape', 'KeyE', 'KeyO'], depot: ['Escape', 'KeyE'], station: ['Escape', 'KeyE'], pause: ['Escape'], settings: ['Escape'], controls: ['Escape'], coop: ['Escape'], air: ['Escape', 'KeyE'], over: [], victory: [] };
   addEventListener('keydown', e => {
     if (!U.blocking || e.ctrlKey || e.metaKey || e.altKey) return; if (loading.on) { e.stopPropagation(); if (e.code === 'Tab') e.preventDefault(); return; }
     const p = U.top, field = e.target?.tagName === 'INPUT' && e.target.type !== 'range' && e.target.type !== 'checkbox';
@@ -99,8 +99,8 @@ export function createUi(G) {
   const setMode = () => { attr(root, 'data-mode', G.state.mode); menus.menu.show(G.state.mode === 'menu'); mark(); };
   G.bus.on('mode', ({ mode }) => { if (mode === 'menu' || mode === 'infil') U.closeAll(); if (mode !== 'play' && mode !== 'paused') for (const t of live.splice(0)) t.el.remove(); setMode(); });
   G.bus.on('research:done', ({ id }) => { U.toast(`Research finished: ${G.cfg.TECH[id].name}`, 'good'); });
-  G.bus.on('unlock', ({ weapon, building }) => { const w = G.cfg.WEAPONS[weapon], b = G.cfg.BUILDINGS[building]; if (G.state.mode !== 'play') return; if (w) U.toast(`${w.name} unlocked. Build it at the core.`, 'good'); if (b) U.toast(`${b.name} can now be built.`, 'good'); });
-  G.bus.on('gun:built', ({ id }) => { if (!G.supply.near && G.state.mode === 'play') U.toast(`${G.cfg.WEAPONS[id].name} is ready. Collect it at the core.`, 'good', 'gun'); }); G.bus.on('gun:take', ({ id }) => { const w = G.cfg.WEAPONS[id]; U.toast(G.input.device === 'keys' ? `${w.name} is yours. Press ${w.slot}.` : `${w.name} is yours.`, 'good', 'gun'); });
+  G.bus.on('unlock', ({ weapon, building }) => { const w = G.cfg.WEAPONS[weapon], b = G.cfg.BUILDINGS[building]; if (G.state.mode !== 'play') return; if (w) U.toast(`${w.name} unlocked. Make one under Guns in your backpack.`, 'good'); if (b) U.toast(`${b.name} can now be crafted.`, 'good'); });
+  G.bus.on('gun:built', ({ id }) => { if (!G.supply.near && G.state.mode === 'play' && G.net.online) U.toast(`${G.cfg.WEAPONS[id].name} is ready. Collect yours at the core.`, 'good', 'gun'); }); G.bus.on('gun:take', ({ id }) => { const w = G.cfg.WEAPONS[id]; U.toast(G.input.device === 'keys' ? `${w.name} is yours. Press ${w.slot}.` : `${w.name} is yours.`, 'good', 'gun'); });
   G.bus.on('net:join', ({ name }) => U.toast(`${name} joined`, 'good')); G.bus.on('net:leave', ({ name }) => U.toast(`${name} left`, 'warn'));
 
   function pollKeys() {
@@ -111,7 +111,6 @@ export function createUi(G) {
     else if (I.pressed('KeyM')) U.open('map');
     else if (I.pressed('KeyL')) U.open('plans');
     else if (I.pressed('KeyO')) U.open('orders');
-    else if (I.pressed('KeyE')) { const e = O(G.build.openable), p = e && { assembler: 'recipe', lab: 'research', core: 'fabricate', refinery: 'recipe', hall: 'recipe', transmitter: G.finale.stage >= G.cfg.FINALE.stages.length && !G.finale.on ? 'air' : null }[e.type]; if (p) U.open(p, e); }
   }
   // Middle click in first person marks what you aim at for the squad.
   let midWas = false; const o = new THREE.Vector3(), d = new THREE.Vector3();

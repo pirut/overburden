@@ -98,7 +98,7 @@ export const RECIPES = {
 // size = [w,d] cells at rot 0. power>0 draws, power<0 supplies (kW).
 export const BUILDINGS = {
   core:      { name: 'Embassy core',   size: [5, 5], hp: 3000, power: -140, supply: 9, solid: true, height: 9, hidden: true,
-               desc: 'Legally an embassy. Everything delivered here joins your stock. Lose it and none of this happened.' },
+               desc: 'Legally an embassy. It powers what stands close to it and holds nothing. Lose it and none of this happened.' },
   belt:      { name: 'Conveyor',      size: [1, 1], hp: 60,  cost: { iron_plate: 1 }, cat: 'logistics', key: '1', drag: true, height: 0.35, speed: 1.6,
                desc: 'Carries items the way it points. Feeds straight into any machine it faces.' },
   splitter:  { name: 'Splitter',      size: [1, 1], hp: 90,  cost: { iron_plate: 4, gear: 1 }, cat: 'logistics', height: 0.6, speed: 1.6,
@@ -107,8 +107,8 @@ export const BUILDINGS = {
                desc: 'Place an entrance, then an exit up to 6 tiles on. Items pass underneath.' },
   inserter:  { name: 'Loader arm',    size: [1, 1], hp: 80,  cost: { iron_plate: 1, gear: 1 }, power: 4, cat: 'logistics', key: '2', height: 1.2, swing: 0.58,
                desc: 'Takes from the tile behind it and drops on the tile in front.' },
-  chest:     { name: 'Crate',         size: [1, 1], hp: 160, cost: { iron_plate: 6 }, cat: 'logistics', height: 0.9, solid: true, capacity: 200,
-               desc: 'Buffers up to 200 items. Loader arms can empty it.' },
+  chest:     { name: 'Crate',         size: [1, 1], hp: 160, cost: { iron_plate: 6 }, cat: 'logistics', height: 0.9, solid: true, capacity: 800,
+               desc: 'Holds 800 items. Belts and loader arms fill it, loader arms empty it, and you can open it with E.' },
   drill:     { name: 'Mining drill',  size: [2, 2], hp: 220, cost: { iron_plate: 8, gear: 3 }, power: 20, cat: 'production', key: '3', height: 2.6, solid: true, rate: 0.9,
                desc: 'Stands on ore. Pushes what it digs out of its front.' },
   furnace:   { name: 'Arc furnace',   size: [2, 2], hp: 260, cost: { iron_plate: 10 }, power: 25, cat: 'production', key: '4', height: 2.4, solid: true,
@@ -127,8 +127,8 @@ export const BUILDINGS = {
                desc: 'Gives 60 kW and asks for nothing. Good for outposts.' },
   pylon:     { name: 'Pylon',         size: [2, 2], hp: 260, cost: { steel: 5, copper_plate: 8, concrete: 4 }, cat: 'power', height: 12, solid: true, supply: 4, link: 42, tech: 'motors',
                desc: 'Carries power 42 tiles to the next one. For outposts, and for making a point.' },
-  warehouse: { name: 'Warehouse',     size: [3, 3], hp: 520, cost: { iron_plate: 24, steel: 6, concrete: 8 }, cat: 'logistics', height: 3, solid: true, capacity: 2400, tech: 'motors',
-               desc: 'Buffers 2,400 items. Belts and loader arms fill it, loader arms empty it.' },
+  warehouse: { name: 'Warehouse',     size: [3, 3], hp: 520, cost: { iron_plate: 24, steel: 6, concrete: 8 }, cat: 'logistics', height: 3, solid: true, capacity: 6000, tech: 'motors',
+               desc: 'Holds 6,000 items. Belts and loader arms fill it, loader arms empty it, and you can open it with E.' },
   terminal:  { name: 'Export terminal', size: [5, 5], hp: 1400, cost: { iron_plate: 60, gear: 20, circuit: 6 }, power: 30, cat: 'operation', height: 4.6, solid: true,
                desc: 'Officially you export things. Feed it whatever the current order asks for, by belt or loader arm.' },
   station:   { name: 'Rail station',  size: [7, 7], hp: 1500, cost: { steel: 40, concrete: 80, gear: 20, circuit: 12 }, power: 60, cat: 'logistics', height: 5.6, solid: true, tech: 'railway', capacity: 4800,
@@ -168,24 +168,25 @@ export const BUILDINGS = {
   tesla:     { name: 'Arc tower',     size: [2, 2], hp: 480, cost: { steel: 8, wire: 20, circuit: 8 }, power: 60, cat: 'defence', height: 5.2, solid: true, tech: 'arc',
                range: 15, dmg: 55, chain: 4, rof: 1.1, desc: 'Chains lightning through packs. Runs on power alone.' },
   transmitter: { name: 'Transmitter', size: [5, 5], hp: 9000, cost: { steel: 200, concrete: 400, motor: 40, board: 40 }, power: 10000, cat: 'operation', height: 3.4, solid: true, tech: 'broadcast', single: true, reach: 42, frail: 2.2,
-               desc: 'Tells the whole country he has resigned. Draws parts from stock while it goes up, then needs 10,000 kW to speak.' },
+               desc: 'Tells the whole country he has resigned. Goes up in five stages from parts you belt or carry into it, then needs 10,000 kW to speak.' },
   radio:     { name: 'Radio tower',   size: [2, 2], hp: 360, cost: { iron_plate: 16, gear: 4, circuit: 4 }, power: 20, cat: 'operation', height: 2.6, solid: true,
                desc: 'Carries squad radio 190 m each way and passes it on to towers up to 380 m off. Silent without power.' },
   motorpool: { name: 'Motor pool',    size: [5, 5], hp: 700, cost: { iron_plate: 60, steel: 10, gear: 20, circuit: 6 }, power: 40, cat: 'operation', height: .25, tech: 'motorpool',
-               desc: 'Builds your vehicles out of stock. Park beside it to repair and rearm.' },
-  locker:    { name: 'Ammo locker',   size: [1, 1], hp: 200, cost: { iron_plate: 8, gear: 2 }, cat: 'defence', key: '0', height: 1.6, solid: true, radius: 3,
-               desc: 'Refills your guns from stock when you stand near it.' },
+               desc: 'Builds your vehicles from what you carry. Park beside it to repair and rearm.' },
+  locker:    { name: 'Ammo locker',   size: [1, 1], hp: 200, cost: { iron_plate: 8, gear: 2 }, cat: 'defence', key: '0', height: 1.6, solid: true, radius: 3, capacity: 400,
+               desc: 'Holds ammunition for everybody. Belt or carry it in, then stand near to refill your guns.' },
   lamp:      { name: 'Floodlight',    size: [1, 1], hp: 70,  cost: { iron_plate: 2, copper_plate: 1 }, power: 3, cat: 'power', height: 5, supply: 0,
                desc: 'Lights the ground after dark.' },
 };
 export const BUILD_CATS = { logistics: 'Logistics', production: 'Production', power: 'Power', walls: 'Walls', defence: 'Turrets', operation: 'Operation' };
 
 export const LAB_TIME = 5; // seconds per data item
-export const START_STOCK = { iron_plate: 180, copper_plate: 60, gear: 50, circuit: 16, rounds: 14, shells: 0, coal: 20 };
-export const REFUND = 1; // full refund on removal: experimenting is the fun
+// What you carry. A slot holds one stack of one thing. START_STOCK is what everybody lands with.
+export const PACK = { slots: 80, digEvery: .45, stack: { ore: 50, barrel: 50, plate: 100, gear: 100, coil: 200, board: 200, box: 100, tube: 50, brick: 100, bar: 100, can: 50, rail: 100, motor: 50, chip: 100, frame: 50, flask: 200 } };
+export const START_STOCK = { iron_plate: 180, copper_plate: 60, gear: 50, circuit: 16, rounds: 14, coal: 20 };
 
 // spread in degrees, recoil in degrees/shot, times in seconds
-// Guns share keys by kind: press the key again for the other one. start = you land with it. parts and make = what the core needs to build one, and for how long.
+// Guns share keys by kind: press the key again for the other one. start = you land with it. parts and make = what one takes, and how long.
 export const WEAPONS = {
   sidekick: { name: 'M9 Sidekick', cls: 'Sidearm', slot: 1, ammo: null, mag: 15, auto: false, rof: 450, dmg: 34, crit: 1.8, range: 60, falloff: [18, 45, 0.55],
               hip: 1.6, ads: 0.15, adsTime: 0.13, adsFov: 66, recoil: [0.8, 0.3], reload: 1.15, reloadEmpty: 1.55, move: 1.0, parts: { iron_plate: 20, gear: 6 }, make: 4, desc: 'Never runs dry in reserve.' },
@@ -240,7 +241,7 @@ export const ENEMIES = {
 };
 
 export const WAVES = {
-  first: 240, gap: 270, gapMost: 510, gapEach: 12, earlyBonus: 5, // seconds of quiet, longer with every assault held: a big factory needs time, and N calls them early; score per second skipped
+  first: 330, gap: 285, gapMost: 510, gapEach: 12, earlyBonus: 5, // seconds of quiet, longer with every assault held: a big factory needs time, and N calls them early; score per second skipped
   budget: w => Math.round(8 + w * 5.5 + Math.pow(w, 1.75) * 1.25), // before signature and G.state.pressure
   hp: w => 1 + Math.max(0, w - 5) * 0.045,
   dmg: w => 1 + Math.max(0, w - 6) * 0.035,
@@ -490,11 +491,10 @@ export const COMMAND = {
 export const FINALE = {
   floor: 25, rally: 20,                 // percent he keeps for as long as nobody has told the country
   perPercent: 20,            // seconds on the air for every percent he has left
-  stages: [                  // parts drawn from stock, one stage after another, never touching the last `keep` of an item
+  stages: [                  // parts it has to be fed, one stage after another
     { name: 'Foundations', need: { concrete: 6000, steel: 3000 } }, { name: 'Legs', need: { steel: 5000, gear: 5000 } }, { name: 'Mast', need: { frame: 1500, aluminium: 4000 } },
     { name: 'Dishes', need: { board: 3000, cpu: 1500, wire: 12000 } }, { name: 'The speech', need: { sci_white: 400, plastic: 8000, motor: 1500 } },
   ],
-  keep: 10, rate: 30,        // parts a second
   surge: 32, share: .36,     // seconds between surges in the last assault, and how big each is against a normal one
   bonus: 10000,
 };
@@ -513,3 +513,15 @@ export const QUALITY = {
   high:   { pixel: 1,    shadow: 2048, gtao: true,  bloom: true, smaa: true,  particles: 1,   props: 1 },
   ultra:  { pixel: 1.5,  shadow: 4096, gtao: true,  bloom: true, smaa: true,  particles: 1.4, props: 1 },
 };
+
+// Every building is also a thing: made by hand or in an assembler, carried, belted, stored, put down, and yours again when you take it up.
+const TINT = { logistics: ['#d9b45c', 0xb98f3a], production: ['#e4dfd2', 0xcfc8b4], power: ['#f0c23a', 0xc79a1e], walls: ['#a99f82', 0x8d8468], defence: ['#ff8a45', 0xc75a20], operation: ['#8fcf4f', 0x5f9a3a] };
+for (const [id, b] of Object.entries(BUILDINGS)) {
+  if (b.hidden || b.tool) continue; const n = Object.values(b.cost).reduce((a, q) => a + q, 0), size = b.size[0] * b.size[1];
+  ITEMS[id] = { name: b.name, shape: 'crate', color: TINT[b.cat][1], hud: TINT[b.cat][0], build: b.cat, stack: size > 9 ? 5 : size > 4 ? 20 : size > 1 ? 50 : 100 };
+  RECIPES[id] = { at: 'assembler', in: b.cost, out: { [id]: 1 }, time: n <= 2 ? .3 : Math.round(Math.min(20, Math.max(.5, n * .045)) * 10) / 10, tech: b.tech, build: b.cat };
+}
+export const stackOf = id => ITEMS[id]?.stack ?? PACK.stack[ITEMS[id]?.shape] ?? 100;
+// The crafting menu, tab by tab.
+export const CRAFT_TABS = [...Object.entries(BUILD_CATS).map(([id, name]) => ({ id, name, list: Object.keys(RECIPES).filter(k => RECIPES[k].build === id) })),
+  { id: 'parts', name: 'Parts', list: ['gear', 'wire', 'circuit', 'motor', 'rail', 'board', 'cpu'] }, { id: 'ammo', name: 'Ammo', list: ['rounds', 'shells', 'rockets', 'cshell'] }, { id: 'science', name: 'Science', list: ['sci_red', 'sci_green', 'sci_blue', 'sci_purple', 'sci_yellow', 'sci_white'] }];

@@ -31,7 +31,7 @@ const REGIMES = [
 ];
 
 const LINES = {
-  knifeonly: 'Customs have kept your luggage. They let you have the letter opener. The core can make you a pistol.',
+  knifeonly: 'Customs have kept your luggage. They let you have the letter opener. You can make yourself a pistol.',
   gun_wasp: 'The paperwork calls that a stapler. Please keep it away from the paperwork.',
   gun_brute: 'A shotgun. For the pigeons, if anybody asks. There are no pigeons.',
   gun_kestrel: 'That is an assault rifle. You were not issued an assault rifle, and we would like that to remain true.',
@@ -79,7 +79,7 @@ const LINES = {
   t_free: ['The town is free. They pulled the statue down in four minutes. It had taken eleven years to put up.', 'They have asked who to thank. We said nobody. They have thanked nobody twice.', 'The mayor has resigned in your favour. We have declined, and he has resigned again to make sure.'],
   t_city: 'A whole city, and most of it still standing. State television has moved on from geese to ducks.',
   t_lost: 'They have taken a town back and stood the statue up again. It leans.',
-  t_gift: 'That was a delivery from the town. There was also a cake, which we have had to impound.',
+  t_gift: 'The town has left you a crate in the square. A truck depot or a rail station there would save you the walk. There was also a cake, which we have had to impound.',
   c_call: 'That one is calling for help. It would be convenient if he were interrupted.',
   c_help: 'His friends are on their way. You might want to be somewhere solid.',
   c_raid: 'Some people with satchels are walking up to one of your buildings.',

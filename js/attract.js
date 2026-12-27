@@ -23,7 +23,7 @@ export function createAttract(G) {
     let n = 0; const recipes = ['gear', 'circuit']; for (let k = 1; k < 4 && n < 2; k++) { const face = ((D?.r ?? 3) + [0, 1, 3, 2][k]) & 3; for (const o of [0, -2, 1]) if (P.shop(face, o, 'assembler', recipes[n])) { n++; break; } }
     const S = createShotFinder(G), list = lowShots(S, lines, all); dress(list); P.wireUp(); G.factory.flush?.(); P.dropDark(); list.push(...highShots(S, lines)); P.prime();
     const order = ['work', 'iron', 'walk', 'wide', 'fight']; shots = list.filter(Boolean).sort((p, q) => order.indexOf(p.tag) - order.indexOf(q.tag)); if (!shots.length) shots = null;
-    const F = G.factory; for (const item in G.cfg.ITEMS) F.add?.(item, 4000); // the core shares freely today
+    const c = G.factory.core; if (c) { c.show = true; for (const item of ['iron_plate', 'copper_plate', 'gear', 'wire', 'coal', 'rounds']) { c.inv[item] = 4000; c.count += 4000; } } // for the picture, the core takes and gives
     for (const e of P.ents) { mine.add(e); if (e.type === 'turret') { e.ammo = 180; e.yaw = home; } if (e.type === 'generator' && e.inv) { e.inv.coal = 6; e.count = 6; } e.born = -99; }
   }
   const middle = list => { let x = 0, z = 0; for (const e of list) { x += e.cx / list.length; z += e.cz / list.length; } return [x, z]; };

@@ -37,7 +37,7 @@ export function createFreight(G) {
   }
   function drive(t, dt) {
     const a = get(t.a), b = a && get(a.to); if (!a || !b) { gone(t); t.gone = true; return; }
-    if (t.st === 'dead') { if ((t.wait -= dt) <= 0) { if (F().spend(TRUCK.cost)) { t.st = 'load'; t.hp = TRUCK.hp; t.s = 0; } else t.wait = 6; } return; }
+    if (t.st === 'dead') { if ((t.wait -= dt) <= 0) { a.trucks = max(0, a.trucks - 1); t.gone = true; } return; } // what is lost is lost: the depot has one less
     const r = route(a, b); if (r.why) return; const rev = r.from !== a.id;
     if (t.st === 'load') {
       t.hp = min(TRUCK.hp, t.hp + dt * 60); if (a.sat < .1 || trucks.some(q => q !== t && q.a === t.a && q.st === 'load' && q.turn < t.turn)) { stand(t, r, 0, rev); return; }
@@ -54,7 +54,7 @@ export function createFreight(G) {
     if ((t.look -= dt) <= 0) { t.look = .5; const d = danger(t.x, t.z); if (d) { t.hp -= d * .5; t.hot = G.time.now; if (t.hp <= 0) { kill(t); return; } } } show(t);
   }
   function stand(t, r, s, rev) { const k = max(4.2, min(r.len - 4.2, s)), q = place(r, rev ? r.len - k : k, false); t.x = q.x; t.z = q.z; t.rot = q.rot; show(t); }
-  function muster() { for (const e of depots()) { const mine = trucks.filter(t => t.a === e.id), n = e.to != null && get(e.to) ? e.trucks : 0; for (let i = mine.length; i < n; i++) trucks.push({ id: ++uid, a: e.id, st: 'load', s: 0, v: 0, n: 0, cargo: {}, hp: TRUCK.hp, wait: 0, acc: 0, look: 0, turn: ++uid, x: e.cx, z: e.cz, rot: 0, body: null }); for (const t of mine.slice(n)) { for (const k in t.cargo) F().add(k, t.cargo[k]); gone(t); t.gone = true; } } }
+  function muster() { for (const e of depots()) { const mine = trucks.filter(t => t.a === e.id), n = e.to != null && get(e.to) ? e.trucks : 0; for (let i = mine.length; i < n; i++) trucks.push({ id: ++uid, a: e.id, st: 'load', s: 0, v: 0, n: 0, cargo: {}, hp: TRUCK.hp, wait: 0, acc: 0, look: 0, turn: ++uid, x: e.cx, z: e.cz, rot: 0, body: null }); for (const t of mine.slice(n)) { for (const k in t.cargo) if (t.cargo[k] > 0) { e.inv[k] = (e.inv[k] ?? 0) + t.cargo[k]; e.count += t.cargo[k]; } gone(t); t.gone = true; } } }
 
   const X = {
     get trucks() { return trucks; }, danger, depots, home, TRUCK, most: MOST, cap,
@@ -64,7 +64,7 @@ export function createFreight(G) {
     rate(e) { const r = X.routeOf(e); if (!r || r.why || !e.trucks) return 0; return e.trucks * cap() / (r.len * 2 / speed() + cap() / LOAD * 2 + 10) * 60; },
     setTo(e, id) { if (!e || id === e.id) return false; if (!live()) { G.net.request('depot', { id: e.id, to: id, n: e.trucks }); return true; } e.to = id ?? null; if (id != null) { const b = get(id); if (b?.to === e.id) { b.to = null; } } muster(); return true; },
     setTrucks(e, n) { n = max(0, min(MOST, n | 0)); if (!e || n === e.trucks) return ''; if (!live()) { G.net.request('depot', { id: e.id, to: e.to, n }); return ''; } if (n > e.trucks) { if (!F().spend(TRUCK.cost)) return 'A truck takes 8 steel, 10 gears and 2 motors'; n = e.trucks + 1; } else for (const k in TRUCK.cost) F().add(k, TRUCK.cost[k]); e.trucks = n; muster(); return ''; },
-    status(e) { const r = X.routeOf(e); if (e.sat < .02) return ''; if (e.to == null) return depots().some(d => d.to === e.id) ? e.outN >= e.def.capacity ? 'Full: belt it away from the front' : 'Receiving' : 'Press E to choose where its trucks go'; if (!r) return 'Its other end is gone'; if (r.why) return r.why; if (!e.trucks) return 'No trucks. Press E to buy one'; const d = trucks.filter(t => t.a === e.id && t.st === 'dead').length; return d ? `${d === 1 ? 'A truck' : `${d} trucks`} lost, replacing` : e.count > 0 || trucks.some(t => t.a === e.id && t.st !== 'load') ? 'Running' : 'Waiting for something to carry'; },
+    status(e) { const r = X.routeOf(e); if (e.sat < .02) return ''; if (e.to == null) return depots().some(d => d.to === e.id) ? e.outN >= e.def.capacity ? 'Full: belt it away from the front' : 'Receiving' : 'Press E to choose where its trucks go'; if (!r) return 'Its other end is gone'; if (r.why) return r.why; if (!e.trucks) return 'No trucks. Press E to buy one'; const d = trucks.filter(t => t.a === e.id && t.st === 'dead').length; return d ? `${d === 1 ? 'A truck' : `${d} trucks`} lost` : e.count > 0 || trucks.some(t => t.a === e.id && t.st !== 'load') ? 'Running' : 'Waiting for something to carry'; },
     serialize: () => ({ uid, told, t: trucks.map(t => ({ id: t.id, a: t.a, st: t.st, s: round(t.s), n: t.n, cargo: t.cargo, hp: round(t.hp), wait: round(t.wait), turn: t.turn })) }),
     load(d) { X.reset(); if (!d) return; uid = d.uid | 0; told = !!d.told; for (const q of d.t ?? []) if (get(q.a)) trucks.push({ v: 0, acc: 0, look: 0, x: get(q.a).cx, z: get(q.a).cz, rot: 0, body: null, ...q, cargo: { ...q.cargo } }); muster(); },
     reset() { for (const t of trucks) gone(t); trucks = []; routes.clear(); told = false; },

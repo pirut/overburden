@@ -437,7 +437,7 @@ export function createFactoryview(G) {
   }
   const POSES = { inserter: [.75, 0, 0, .02], turret: [-.35, .12, 0, 0], mortar: [-.3, .5, 0, 0], assembler: [.15, .1, .1, 0], drill: [0, .12, 0, 0], locker: [1.1, 0, 0, 0], core: [.6, 0, 0, 0], terminal: [.4, .3, -.6, 0], hall: [.6, 0, 0, 0], cannon: [-.4, .08, 0, 0], pump: [.12, .6, 0, 0], station: [.5, 0, 0, 0] };
   function icon(type) {
-    if (icons[type] !== undefined) return icons[type]; const item = G.cfg.ITEMS[type], b = G.cfg.BUILDINGS[type]; if (!item && !b) return ''; let url = '';
+    if (icons[type] !== undefined) return icons[type]; const b = G.cfg.BUILDINGS[type], item = b ? null : G.cfg.ITEMS[type]; if (!item && !b) return ''; let url = '';
     try {
       const S = studio ?? openStudio(), R = G.renderer, bits = [], add = (key, yaw = 0, at = [0, 0, 0], pose) => { const t = kind(key), g = new THREE.BufferGeometry(); for (const k in t.geo.attributes) g.setAttribute(k, t.geo.attributes[k]); g.setIndex(t.geo.index); g.setAttribute('iA', new THREE.InstancedBufferAttribute(new Float32Array(pose ?? [0, 0, 0, 0]), 4)); g.setAttribute('iB', new THREE.InstancedBufferAttribute(new Float32Array([1, .8, 0, 1]), 4)); const m = new THREE.InstancedMesh(g, t.mat, 1); m.setMatrixAt(0, bm.makeRotationY(yaw).setPosition(...at)); m.box = t.geo.boundingBox; m.yaw = yaw; m.at = at; bits.push(m); };
       if (item) { const g = buildItem(type, 0); g.setAttribute('iA', REST); g.setAttribute('iB', RESTB); const m = new THREE.InstancedMesh(g, itemMat, 1); m.setMatrixAt(0, bm.identity()); m.box = g.boundingBox; m.at = [0, 0, 0]; m.yaw = 0; bits.push(m); }

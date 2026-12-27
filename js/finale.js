@@ -1,4 +1,4 @@
-// The way out: a transmitter that goes up in five stages out of your stock, then tells the country the government has
+// The way out: a transmitter that goes up in five stages from the parts you feed it, then tells the country the government has
 // resigned while everyone it has left comes to object. When the regime's grip reaches zero, you have won.
 //
 //   G.finale.ent           the transmitter, or null          G.finale.on     true while on the air
@@ -54,19 +54,16 @@ export function createFinale(G) {
 
   // ---- going up ------------------------------------------------------------------------------------------------------------
   const need = () => C.stages[stage]?.need ?? NONE, done = () => { let a = 0, b = 0; const q = need(); for (const k in q) { a += min(q[k], parts[k] ?? 0); b += q[k]; } return b ? a / b : 1; };
-  function build(dt) {
-    acc = min(acc + dt * C.rate, 6); const q = need(), F = G.factory; lacks = '';
-    while (acc >= 1) {
-      let best = '', low = 2; for (const k in q) { const h = (parts[k] ?? 0) / q[k]; if (h >= 1) continue; if (F.stock[k] > C.keep) { if (h < low) { low = h; best = k; } } else lacks ||= k; }
-      if (!best) { acc = min(acc, 1); return; } F.take(best, 1); parts[best] = (parts[best] ?? 0) + 1; acc--; if (done() >= 1) { stage++; parts = {}; acc = 0; raised(); return; }
-    }
-  }
+  // Fed like any machine: by belt, by loader arm or by hand (machines.js asks wants, and hands over with put).
+  const wants = id => stage < END && !!ent() && (parts[id] ?? 0) < (need()[id] ?? 0);
+  function put(id) { if (!wants(id)) return false; parts[id] = (parts[id] ?? 0) + 1; acc = 1.5; if (done() >= 1) { stage++; parts = {}; raised(); } return true; }
+  function build(dt) { acc = max(0, acc - dt); const q = need(); let low = 2; lacks = ''; for (const k in q) { const h = (parts[k] ?? 0) / q[k]; if (h < 1 && h < low) { low = h; lacks = k; } } }
   function raised() { const e = ent(); if (e) { G.fx?.ring?.(TMP.set(e.cx, 0, e.cz).setY(G.world.heightAt?.(e.cx, e.cz) ?? 0), 5, 0xffb070); } G.audio?.play?.('camp_clear', { vol: .8 }); G.bus.emit('finale:stage', { stage }); }
 
   // ---- on the air ------------------------------------------------------------------------------------------------------------
   const spare = e => { const n = e?.net; return n ? n.cap - n.dem : 0; };
   function why() {
-    const e = ent(), S = G.state; if (!e) return 'There is no transmitter'; if (stage < END) return lacks ? `Waiting for ${ITEMS[lacks].name.toLowerCase()}` : `Going up: ${C.stages[stage].name.toLowerCase()} ${Math.floor(done() * 100)}%`;
+    const e = ent(), S = G.state; if (!e) return 'There is no transmitter'; if (stage < END) return lacks && !(acc > 0) ? `${C.stages[stage].name}: waiting for ${ITEMS[lacks].name.toLowerCase()}` : `Going up: ${C.stages[stage].name.toLowerCase()} ${Math.floor(done() * 100)}%`;
     if (on) return 'On the air'; if (!G.waves.beaten('guard')) return 'First beat the Presidential Guard'; if (S.phase === 'assault') return 'Not while an assault is on'; if (!e.net) return 'Needs a power pole within 5 tiles'; return '';
   }
   function start() {
@@ -83,7 +80,7 @@ export function createFinale(G) {
     root, get ent() { return ent(); }, get on() { return on; }, get stage() { return stage; }, get done() { return done(); }, get won() { return won; }, get lacks() { return lacks; }, get deaths() { return deaths; },
     get parts() { const q = need(); return Object.keys(q).map(k => ({ item: k, have: min(q[k], parts[k] ?? 0), n: q[k] })); },
     get left() { return (G.story?.regime?.stability ?? 100) * C.perPercent * (G.mods.air ?? 1); }, get spare() { return spare(ent()); }, get weak() { return on && (ent()?.sat ?? 1) < .95; },
-    why, start, off, look, height: Y[3] + 5.5,
+    why, start, off, look, wants, put, need, height: Y[3] + 5.5,
     status() { const e = ent(); if (!e) return ''; if (on) return (e.sat ?? 1) < .95 ? `On the air at ${Math.round((e.sat ?? 0) * 100)}% power` : 'On the air'; return why() || (spare(e) < e.def.power * .95 ? `Ready, but short of ${Math.ceil((e.def.power - spare(e)) / 10) * 10} kW` : 'Ready to broadcast'); },
     // The road to a win, for the research screen and the pause menu.
     get plan() {
@@ -105,7 +102,7 @@ export function createFinale(G) {
       if (on) {
         if (G.auth === false) return; if (!e) { off('lost'); return; } e.want = true; e.active = e.sat > .02; aired += dt; const k = e.sat >= .95 ? 1 : max(0, e.sat); // short of power, it goes slower
         if (k < .9) { weak += dt; if (weak > 5 && weak - dt <= 5) S.say('weak'); } else weak = 0; if (S.drain(dt * k / C.perPercent / (G.mods.air ?? 1))) win();
-      } else if (e) { e.want = false; e.active = stage < END && !lacks; if (stage < END && G.auth !== false) build(dt); }
+      } else if (e) { e.want = false; e.active = stage < END && acc > 0; if (stage < END && G.auth !== false) build(dt); }
     },
   };
   G.bus.on('place', ({ ent: e, silent }) => { if (e?.type === 'transmitter' && !silent) G.story?.say?.('placed', 2); });

@@ -162,7 +162,7 @@ export function createBelts(S) {
   const ramp = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
 
   return {
-    order, entry, make, free, push, pickUp, putDown, relink, tunnelEnd, itemPos, target,
+    order, entry, make, free, drop, push, pickUp, putDown, relink, tunnelEnd, itemPos, target,
     step() { for (let i = 0; i < order.length; i++) { const b = order[i]; if (b.items.length) b.type === 'splitter' ? stepSplitter(b) : stepRun(b); else b.stuck = 0; } },
   };
 }

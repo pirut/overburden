@@ -1,24 +1,25 @@
-// The factory: a deterministic 30 Hz simulation with no rendering in it. This file owns the entities, the stock,
+// The factory: a deterministic 30 Hz simulation with no rendering in it. This file owns the entities,
 // placement, damage, saving and co-op packing; belts.js, machines.js and power.js do the moving parts; grid.js finds things.
 //
-// One tick runs: power → belts (downstream first) → machines → loader arms → core. Networks and links between
+// One tick runs: power → belts (downstream first) → machines → loader arms. Networks and links between
 // buildings are worked out only when something is placed, removed or turned (relink).
+// Nothing here owns a common stock. What a building costs, gives back or hands over goes through the backpack of whoever is
+// acting (packs.js): F.stock, F.has, F.spend, F.add and F.take all mean that backpack.
 import { createGrid } from './grid.js';
 import { createBelts } from './belts.js';
 import { createMachines, accepts, suits, give } from './machines.js';
 import { createPower } from './power.js';
 
 const STEP = 1 / 30, BUCKETS = 30, BUCKET_TICKS = 60; // rates look back 30 × 2 s
-const MOVERS = new Set(['belt', 'splitter', 'tunnel']), SINKS = new Set(['core', 'chest', 'warehouse', 'furnace', 'assembler', 'refinery', 'hall', 'generator', 'turbine', 'lab', 'turret', 'mortar', 'cannon', 'terminal', 'depot', 'station']);
+const MOVERS = new Set(['belt', 'splitter', 'tunnel']), SINKS = new Set(['core', 'chest', 'warehouse', 'furnace', 'assembler', 'refinery', 'hall', 'generator', 'turbine', 'lab', 'turret', 'mortar', 'cannon', 'terminal', 'depot', 'station', 'locker', 'transmitter']), STORES = new Set(['core', 'chest', 'warehouse']);
 const MAKERS = new Set(['drill', 'pump', 'furnace', 'assembler', 'refinery', 'hall', 'depot', 'station']), DIGS = new Set(['drill', 'pump']);
-const PLURAL = { iron_plate: 'iron plates', copper_plate: 'copper plates', gear: 'gears', circuit: 'circuits', wire: 'wire', steel: 'steel' };
 const OK = Object.freeze({ ok: true, reason: '' });
 
 export function createFactory(G) {
-  const { BUILDINGS, ITEMS, RECIPES, DIRS, START_STOCK, REFUND, AMMO_PER_BOX } = G.cfg, IDS = Object.keys(ITEMS), ROW = Object.fromEntries(IDS.map((id, i) => [id, i]));
-  const entities = new Map(), types = {}, stock = {}, craftQueue = [], rates = {};
-  const S = { G, STEP, tick: 0, alpha: 0, scrapT: 0, savedDem: null, auth: () => G.auth !== false, perBox: id => AMMO_PER_BOX[id] ?? 1 };
-  const grid = S.grid = createGrid(S), F = S.F = { entities, stock, craftQueue, rates, core: null, alpha: 0, version: 0, tickMs: 0 };
+  const { BUILDINGS, ITEMS, RECIPES, DIRS, AMMO_PER_BOX } = G.cfg, IDS = Object.keys(ITEMS), ROW = Object.fromEntries(IDS.map((id, i) => [id, i]));
+  const entities = new Map(), types = {}, rates = {}, who = () => G.packs.who;
+  const S = { G, STEP, tick: 0, alpha: 0, savedDem: null, auth: () => G.auth !== false, perBox: id => AMMO_PER_BOX[id] ?? 1 };
+  const grid = S.grid = createGrid(S), F = S.F = { entities, rates, core: null, alpha: 0, version: 0, tickMs: 0, get stock() { return who().items; }, get craftQueue() { return who().queue; } };
   for (const t in BUILDINGS) types[t] = [];
   let nextId = 1, acc = 0, dirty = true, hpMul = 1, beltMul = 0, dead = false;
   const runners = [], makers = [], arms = [], hurt = [], mined = new Map();
@@ -26,24 +27,18 @@ export function createFactory(G) {
   const emit = (name, data) => G.bus.emit(name, data);
 
   // ---- counting ------------------------------------------------------------------------------------------
-  const ring = new Float64Array(IDS.length * 2 * BUCKETS), sum = new Float64Array(IDS.length * 2), incoming = new Float64Array(IDS.length); let bucket = 0, seen = 0;
+  const ring = new Float64Array(IDS.length * 2 * BUCKETS), sum = new Float64Array(IDS.length * 2); let bucket = 0, seen = 0;
   S.note = (id, made, used) => { const i = ROW[id] * 2; if (made) { ring[bucket * sum.length + i] += made; sum[i] += made; } if (used) { ring[bucket * sum.length + i + 1] += used; sum[i + 1] += used; } };
   function stepRates() {
     seen++; if (seen % BUCKET_TICKS === 0) { bucket = (bucket + 1) % BUCKETS; const o = bucket * sum.length; for (let i = 0; i < sum.length; i++) { sum[i] -= ring[o + i]; ring[o + i] = 0; } }
     if (seen % 30) return; const secs = Math.min(BUCKETS * BUCKET_TICKS, Math.max(300, seen)) * STEP;
     for (let i = 0; i < IDS.length; i++) { const a = sum[i * 2] * 60 / secs, b = sum[i * 2 + 1] * 60 / secs, r = rates[IDS[i]]; if (r) { r.made = a; r.used = b; } else if (a || b) rates[IDS[i]] = { made: a, used: b }; }
   }
-  // Items reaching the core count at once; the event is batched five times a second.
-  S.deliver = (id, n) => { if (S.auth()) stock[id] = (stock[id] ?? 0) + n; incoming[ROW[id]] += n; };
-  S.home = (id, n) => { if (S.auth()) stock[id] = (stock[id] ?? 0) + n; };
+  F.note = S.note; S.home = (id, n) => { if (S.auth()) who().add(id, n); };
   S.mined = (x, z, n) => { const k = grid.key(x, z); mined.set(k, (mined.get(k) ?? 0) + n); };
-  function flushIncoming() { for (let i = 0; i < IDS.length; i++) if (incoming[i]) { const n = incoming[i]; incoming[i] = 0; emit('deliver', { item: IDS[i], n }); } }
 
-  // ---- stock ---------------------------------------------------------------------------------------------
-  F.has = cost => { for (const k in cost) if (!(stock[k] >= cost[k])) return false; return true; };
-  F.spend = cost => { if (!S.auth() || !F.has(cost)) return false; for (const k in cost) stock[k] -= cost[k]; return true; };
-  F.add = (id, n = 1) => { if (S.auth() && ITEMS[id]) stock[id] = (stock[id] ?? 0) + n; };
-  F.take = (id, n = 1) => { if (!S.auth()) return 0; n = Math.max(0, Math.min(n, Math.floor(stock[id] ?? 0))); if (n) stock[id] -= n; return n; };
+  // ---- the acting player's backpack --------------------------------------------------------------------------
+  F.has = cost => who().has(cost); F.spend = cost => who().spend(cost); F.add = (id, n = 1) => who().add(id, n); F.take = (id, n = 1) => who().take(id, n);
 
   // ---- entities ------------------------------------------------------------------------------------------
   function make(type, gx, gz, rot, id = nextId++) {
@@ -71,7 +66,7 @@ export function createFactory(G) {
   const touch = () => { dirty = true; F.version++; };
   // Everything inside a building, as (item, count) calls.
   function contents(e, fn) {
-    for (const s of e.items) fn(s.id, 1); if (e.held) fn(e.held, 1); if (e.type === 'core') return;
+    for (const s of e.items) fn(s.id, 1); if (e.held) fn(e.held, 1); if (e.type === 'transmitter') return;
     for (const k in e.inv) if (e.inv[k] > 0) fn(k, e.inv[k]); for (const k in e.out) if (e.out[k] > 0) fn(k, e.out[k]);
     if (e.cur) { if (e.type === 'lab') fn(e.cur, 1); else for (const [k, n] of M.RIN[e.cur]) fn(k, n); }
     if (e.def.ammo && e.ammo > 0) { const n = Math.floor(e.ammo / S.perBox(e.def.ammo)); if (n) fn(e.def.ammo, n); }
@@ -86,8 +81,6 @@ export function createFactory(G) {
 
   // ---- placement -----------------------------------------------------------------------------------------
   const no = (reason, more) => ({ ok: false, reason, ...more });
-  const lacking = cost => { for (const k in cost) if (!(stock[k] >= cost[k])) return k; return null; };
-  const short = k => `Not enough ${PLURAL[k] ?? ITEMS[k].name.toLowerCase()}`;
   function canPlace(type, gx, gz, rot = 0, free = false) {
     const def = BUILDINGS[type]; if (!def || def.hidden || def.tool) return no('Locked'); if (!free && G.unlocked && !G.unlocked.has(type)) return no('Locked: needs research');
     const [w, d] = def.size; let old = null; if (def.single && types[type]?.length) return no('One is enough'); if (def.reach && F.core && Math.hypot(gx + w / 2 - F.core.cx, gz + d / 2 - F.core.cz) > def.reach) return no(`Has to stand within ${def.reach} m of the core`);
@@ -105,7 +98,7 @@ export function createFactory(G) {
     if (DIGS.has(type)) { let ore = 0, wet = 0; for (let i = 0; i < w * d; i++) { const q = G.world.oreAt(gx + i % w, gz + (i / w | 0)); if (q?.left > 0) if (M.digs(def, q.item)) ore++; else wet++; } if (!ore) return no(type === 'pump' ? 'Needs an oil seep underneath' : wet ? 'That is oil: it takes a pump' : 'Needs ore underneath'); }
     if (def.road) { const r = G.freight?.toRoad(gx + w / 2, gz + d / 2) ?? 0; if (r > def.road) return no(`Has to stand within ${def.road} m of a road`); }
     if (def.solid) for (const p of G.players?.list ?? [G.player]) if (p?.alive && p.pos.y < def.height - .05 && Math.abs(p.pos.x - gx - w / 2) < w / 2 + .3 && Math.abs(p.pos.z - gz - d / 2) < d / 2 + .3) return no('Someone is standing here');
-    if (!free) for (const k in def.cost) if (!((stock[k] ?? 0) + (old?.def.cost[k] ?? 0) * REFUND >= def.cost[k])) return no(short(k), { lacks: k });
+    if (!free && !(who().count(type) >= 1)) return no(`No ${def.name.toLowerCase()} in your backpack`, { lacks: type });
     return old ? { ok: true, reason: '', replace: old } : OK;
   }
   const def0 = t => BUILDINGS[t];
@@ -114,13 +107,14 @@ export function createFactory(G) {
     rot &= 3; const c = canPlace(type, gx, gz, rot, free); if (!c.ok) return null;
     if (c.turn) { turn(c.replace, rot, silent); if (recipe && recipe !== c.replace.recipe) F.setRecipe(c.replace, recipe); return c.replace; }
     if (c.replace) F.remove(c.replace, { refund: true, silent: true });
-    if (!free) F.spend(BUILDINGS[type].cost);
+    if (!free) who().take(type, 1);
     const e = make(type, gx, gz, rot); if (def0(type).makes && RECIPES[recipe]?.at === def0(type).makes) { e.recipe = recipe; e.need = M.needOf(recipe); }
     return insert(e, silent);
   };
   F.remove = (e, { refund = true, silent = false } = {}) => {
     if (!e || e.type === 'core' || !entities.has(e.id)) return false;
-    contents(e, S.home); if (refund) for (const k in e.def.cost) S.home(k, Math.floor(e.def.cost[k] * REFUND));
+    if (STORES.has(e.type) && e.count > 0 && !silent) { F.takeOut(e, '*'); if (e.count > 0) { G.packs.deny(`Your backpack is full. ${e.count} things are still in there`); return false; } } // a full warehouse does not fit in a backpack
+    contents(e, S.home); if (refund && !e.def.hidden) S.home(e.type, 1);
     erase(e, silent ? { silent: true } : { refund }); empty(e); return true;
   };
   // Listeners see a turn as the building leaving and coming back, so nothing needs a special case.
@@ -153,16 +147,21 @@ export function createFactory(G) {
   F.repair = (e, amount) => { if (!e || !entities.has(e.id) || e.hp <= 0 || e.hp >= e.maxHp) return 0; const n = Math.min(amount, e.maxHp - e.hp); e.hp += n; emit('ent:repair', { ent: e, amount: n }); return n; };
 
   // ---- by hand -------------------------------------------------------------------------------------------
-  F.insertByHand = (e, id, n = 1) => { if (!e || !entities.has(e.id) || !S.auth()) return 0; let k = 0; while (k < n && stock[id] >= 1 && accepts(S, e, id, true, true)) { stock[id]--; if (e.type === 'core') { stock[id]++; break; } give(S, e, id); k++; } return k; };
+  F.insertByHand = (e, id, n = 1) => { if (!e || !entities.has(e.id) || !S.auth()) return 0; const p = who(); let k = 0; n = Math.min(n, p.count(id)); while (k < n && accepts(S, e, id, true, true)) { give(S, e, id); k++; } p.take(id, k); return k; };
   F.accepts = (e, id) => accepts(S, e, id, true, true); F.suits = (e, id) => suits(S, e, id);
-  F.byHand = id => { const r = RECIPES[id]; return !!r && r.at !== 'hall' && r.at !== 'refinery' && !id.startsWith('x_') && !id.startsWith('sci_') && (!r.tech || G.research?.done.has(r.tech)); }; // the core makes parts, not shipments
-  F.handCraft = (id, n = 1) => {
-    const r = RECIPES[id]; if (!r || id === 'recycle' || !F.byHand(id) || !(n >= 1) || !S.auth()) return 0; n = Math.floor(n);
-    if (!craftQueue.length && !M.affordable(id)) return 0;
-    const last = craftQueue.at(-1); if (last?.recipe === id) last.left += n; else craftQueue.push({ recipe: id, left: n, t: 0, on: false }); return n;
+  // Out of a crate or a machine and into the backpack. id = one kind, or '*' for all of a crate, or for whatever a machine has finished.
+  F.takeOut = (e, id = '*', n = 1e9) => {
+    if (!e || !entities.has(e.id) || !S.auth()) return 0; const p = who(); let got = 0; const store = STORES.has(e.type), boxes = [];
+    const pull = (box, k, made) => { const q = Math.min(Math.floor(box[k] ?? 0), n - got, p.room(k)); if (!(q > 0)) return; box[k] -= q; if (!(box[k] > 0)) delete box[k]; if (made) e.outN -= q; else e.count -= q; p.add(k, q); got += q; boxes.push([k, q]); };
+    if (id === '*') { for (const k of Object.keys(store || e.type === 'locker' ? e.inv : e.out)) pull(store || e.type === 'locker' ? e.inv : e.out, k, !(store || e.type === 'locker')); }
+    else if (ITEMS[id]) { if (e.out[id] > 0) pull(e.out, id, true); if (e.inv[id] > 0) pull(e.inv, id, false); if (e.def.ammo === id) { const per = S.perBox(id), q = Math.min(Math.floor(e.ammo / per), n, p.room(id)); if (q > 0) { e.ammo -= q * per; p.add(id, q); got += q; boxes.push([id, q]); } } }
+    for (const [item, q] of boxes) emit('pack:take', { item, n: q, by: p.id, ent: e }); return got;
   };
-  F.cancelCraft = i => { const q = craftQueue[i]; if (!q || !S.auth()) return false; if (q.on) for (const [id, n] of M.RIN[q.recipe]) S.home(id, n); craftQueue.splice(i, 1); return true; };
-  F.affordable = M.affordable;
+  // Off the belts round this one, as long as there is room
+  F.gather = e => { if (!e?.isBelt || !entities.has(e.id) || !S.auth()) return 0; const p = who(); let got = 0; for (const b of entities.values()) { if (!b.isBelt || Math.hypot(b.cx - e.cx, b.cz - e.cz) > 2.6) continue; for (let i = b.items.length - 1; i >= 0; i--) { const s = b.items[i]; if (p.room(s.id) < 1) continue; p.add(s.id, 1); emit('pack:take', { item: s.id, n: 1, by: p.id, ent: b }); belts.free(s); belts.drop(b.items, i); got++; } } return got; };
+  // Digging by hand: slow, and always possible
+  F.dig = (gx, gz) => { const p = who(), t = G.time.now; if (!S.auth() || t - p.dug < G.cfg.PACK.digEvery * .8) return 0; const o = G.world.oreAt(gx, gz); if (!o || o.item === 'crude' || p.room(o.item) < 1 || !(G.world.takeOre(gx, gz, 1) > 0)) return 0; p.dug = t; p.add(o.item, 1); S.mined(gx, gz, 1); S.note(o.item, 1, 0); emit('pack:take', { item: o.item, n: 1, by: p.id }); return 1; };
+  F.byHand = G.packs.byHand; F.handCraft = (id, n = 1) => S.auth() ? G.packs.craft(who(), id, n) : 0; F.cancelCraft = i => G.packs.cancel(who(), i); F.affordable = id => G.packs.can(who(), id) > 0;
 
   // ---- queries for other systems ---------------------------------------------------------------------------
   Object.assign(F, { power: power.P, wires: power.wires, itemPos: belts.itemPos, raycast: grid.raycast, pick: grid.pick, collide: grid.collide, topAt: grid.topAt, beltPush: grid.beltPush, statusOf: M.statusOf });
@@ -186,9 +185,8 @@ export function createFactory(G) {
     for (let i = 0; i < makers.length; i++) { const m = makers[i]; if (m.type === 'drill' || m.type === 'pump') M.stepDrill(m); else if (m.type === 'depot' || m.type === 'station') { m.want = m.trucks > 0; m.active = m.want && m.sat > .02; if (m.outN > 0) M.pushOut(m); else m.pend = false; } else M.stepCraft(m); }
     const labs = types.lab; for (let i = 0; i < labs.length; i++) M.stepLab(labs[i]);
     for (let i = 0; i < arms.length; i++) M.stepArm(arms[i]);
-    if (F.core && !dead) M.stepCore(F.core);
     for (let i = hurt.length - 1; i >= 0; i--) { const e = hurt[i]; if (e.hp >= e.maxHp) { hurt[i] = hurt[hurt.length - 1]; hurt.pop(); } else if (G.mods.autoRepair > 0 && !dead && e.net && e.net.sat > .1) e.hp = Math.min(e.maxHp, e.hp + G.mods.autoRepair * STEP); }
-    if (S.tick % 6 === 0) flushIncoming(); stepRates();
+    stepRates();
   }
   F.update = dt => {
     if (dirty) relink(); acc += Math.min(Math.max(dt, 0), .3); let n = 0; while (acc >= STEP - 1e-9 && n++ < 10) { tick(); acc -= STEP; } if (acc < 0) acc = 0;
@@ -234,30 +232,31 @@ export function createFactory(G) {
     e = make(o.y, o.x, o.z, rot, o.id); nextId = Math.max(nextId, o.id + 1); if (o.y === 'tunnel') e.end = o.e === 'out' ? 'out' : 'in'; if (silent) e.born -= 10; unpack(e, o); if (e.hp < e.maxHp) hurt.push(e); return insert(e, silent);
   };
   F.dropEnt = (id, silent, die) => { const e = entities.get(id); if (!e) return; if (die) emit('ent:die', { ent: e, net: true }); erase(e, { silent: !!silent, died: !!die }); empty(e); };
-  F.packGlobals = () => ({ stock: { ...stock }, queue: craftQueue.map(q => [q.recipe, q.left, r3(q.t), q.on ? 1 : 0]), scrap: r3(S.scrapT), rates: Object.fromEntries(Object.entries(rates).map(([k, v]) => [k, [r3(v.made), r3(v.used)]])) });
+  F.packGlobals = () => ({ rates: Object.fromEntries(Object.entries(rates).map(([k, v]) => [k, [r3(v.made), r3(v.used)]])) });
   F.applyGlobals = o => {
-    if (!o) return; for (const k of IDS) if (o.stock) stock[k] = +o.stock[k] || 0; if (Number.isFinite(o.scrap)) S.scrapT = o.scrap;
-    if (Array.isArray(o.queue)) { craftQueue.length = 0; for (const [recipe, left, t, on] of o.queue) if (RECIPES[recipe]) craftQueue.push({ recipe, left, t, on: !!on }); }
+    if (!o) return;
     for (const k in o.rates ?? {}) if (ITEMS[k]) rates[k] = { made: o.rates[k][0], used: o.rates[k][1] };
   };
 
   // ---- saving ----------------------------------------------------------------------------------------------
   F.serialize = () => {
     F.flush();
-    return { v: 1, tick: S.tick, acc, nextId, hpMul, scrapT: S.scrapT, stock: { ...stock }, queue: craftQueue.map(q => ({ ...q })), dem: power.P.nets.map(n => n.dem), mined: [...mined].map(([k, n]) => [grid.unkeyX(k), grid.unkeyZ(k), n]), ents: [...entities.values()].map(e => pack(e, true)) };
+    return { v: 1, tick: S.tick, acc, nextId, hpMul, dem: power.P.nets.map(n => n.dem), mined: [...mined].map(([k, n]) => [grid.unkeyX(k), grid.unkeyZ(k), n]), ents: [...entities.values()].map(e => pack(e, true)) };
   };
   function wipe() {
-    for (const e of [...entities.values()]) { erase(e, { silent: true }); empty(e); } grid.clear(); hurt.length = craftQueue.length = 0; for (const k in rates) delete rates[k]; ring.fill(0); sum.fill(0); incoming.fill(0);
-    bucket = seen = 0; for (const id of IDS) stock[id] = 0; acc = S.tick = S.scrapT = S.alpha = F.alpha = 0; S.savedDem = null; nextId = 1; hpMul = G.mods.buildHp; dead = false; touch();
+    for (const e of [...entities.values()]) { erase(e, { silent: true }); empty(e); } grid.clear(); hurt.length = 0; for (const k in rates) delete rates[k]; ring.fill(0); sum.fill(0);
+    bucket = seen = 0; acc = S.tick = S.alpha = F.alpha = 0; S.savedDem = null; nextId = 1; hpMul = G.mods.buildHp; dead = false; touch();
   }
   F.load = d => {
     if (!d || d.v !== 1) return F.reset(); const before = new Map(mined); wipe(); mined.clear();
     S.tick = d.tick; hpMul = d.hpMul ?? 1;
     for (const [x, z, n] of d.mined ?? []) { const k = grid.key(x, z), more = n - (before.get(k) ?? 0); mined.set(k, n); if (more > 0) G.world.takeOre(x, z, more); } // dig the pit back out
     for (const o of d.ents) F.applyEnt(o, true); if (!F.core) insert(make('core', -2, -2, 0), true);
-    for (const k of IDS) stock[k] = d.stock[k] ?? 0; for (const q of d.queue ?? []) craftQueue.push({ ...q }); acc = d.acc ?? 0; S.scrapT = d.scrapT ?? 0; nextId = d.nextId; S.savedDem = d.dem; relink();
+    acc = d.acc ?? 0; nextId = d.nextId; S.savedDem = d.dem; relink();
   };
-  F.reset = () => { wipe(); mined.clear(); for (const id in START_STOCK) stock[id] = START_STOCK[id]; insert(make('core', -2, -2, 0), true); relink(); };
+  // A run from when the core had a stock: it keeps what was in it, as a crate would, and you get your pockets filled out of it.
+  F.settleOld = d => { const c = F.core, st = clean(d?.stock); if (!c || !Object.keys(st).length) return; const p = G.packs.me; p.items = {}; for (const k in st) { const n = Math.min(Math.floor(st[k]), G.cfg.stackOf(k) * (/_ore$|^(stone|coal|scrap|crude|bauxite)$/.test(k) ? 1 : 2)); if (n > 0) { p.items[k] = n; st[k] = Math.floor(st[k]) - n; } if (!(st[k] > 0)) delete st[k]; } c.inv = st; c.count = total(st); G.bus.emit('stock:old', { left: c.count }); };
+  F.reset = () => { wipe(); mined.clear(); insert(make('core', -2, -2, 0), true); relink(); };
   F.reset();
   return F;
 }
