@@ -134,6 +134,7 @@ export class Store {
       if (at) { yield* pitch(at[0], at[1], at[2], 1, false); yield* more(); }
     }
     if (W.gen < 3) { yield; rest(true); }
+    yield; this.placeSigns(g, roads, out, add);
     let x0 = g.x, x1 = g.x, z0 = g.z, z1 = g.z; for (const s of out.solids) { const r = s.r ?? hypot(s.hw, s.hd); x0 = min(x0, s.x - r); x1 = max(x1, s.x + r); z0 = min(z0, s.z - r); z1 = max(z1, s.z + r); } for (const p of out.patches) { x0 = min(x0, p.x - 12); x1 = max(x1, p.x + 12); z0 = min(z0, p.z - 12); z1 = max(z1, p.z + 12); } Object.assign(out, { x0, x1, z0, z1 }); return out;
   }
   solidsOf(p, def, c, q, out) {
@@ -163,7 +164,24 @@ export class Store {
       else if (u < .56) { yield* put(rnd() < .5 ? 'sandbags' : 'barrier', i, side, -.4); yield* put(rnd() < .5 ? 'sandbags' : 'barrier', i + 1, -side, -.4); yield* put(pick(LEFT), i + 2, side, .2); }
       else { yield* put(pick(own), i, side, 0); yield* put(pick(own), i + 1, -side, 0); if (rnd() < .6) yield* put(pick(own), i + 2, side, .2); }
     }
-    if (this.E.size > 400) this.E.clear(); this.E.set(e.key, out); return out; }
+    yield* this.roadSigns(e, out); if (this.E.size > 400) this.E.clear(); this.E.set(e.key, out); return out; }
+
+  // Advertising. It has dice of its own and only ever stands where nobody can build, so it can turn up in worlds that were
+  // made before there was any. How level is the ground under a board of half width w at (x, z), across (tx, tz)? Low is good.
+  stand(x, z, tx, tz, w, y = this.height(x, z)) { let up = 0, dn = 0; for (const k of [-1, -.6, -.3, .3, .6, 1]) { const d = this.height(x + tx * w * k, z + tz * w * k) - y; up = max(up, d); dn = max(dn, -d); } for (const s of [-2.6, 2.6]) up = max(up, this.height(x - tz * s, z + tx * s) - y); return up * 1.4 + dn * .8; }
+  *roadSigns(e, out) { // big boards square to the road, on the verge, where a driver has them in front of him for a while
+    const rnd = seeded(mix(e.seed, 23)), want = max(1, round(e.len / 210 + rnd() * .7)), L = [], def = PROPS.billboard, got = [];
+    for (let i = 4; i < e.pts.length - 5; i++) { const [x, z] = e.pts[i]; if (hypot(x - e.a.x, z - e.a.z) < e.a.rMax + 9 || hypot(x - e.b.x, z - e.b.z) < e.b.rMax + 9) continue; const dx = e.pts[i + 1][0] - e.pts[i - 1][0], dz = e.pts[i + 1][1] - e.pts[i - 1][1], l = hypot(dx, dz), ux = dx / l, uz = dz / l;
+      for (const s of [-1, 1]) for (const o of [e.half + 4.6, e.half + 6.6]) { const cx = x - uz * o * s, cz = z + ux * o * s; yield* this.fieldsGen(tileOf(cx), tileOf(cz)); const y = this.height(cx, cz), t = this.stand(cx, cz, -uz, ux, 4.2, y); if (t > 3) continue; if (out.props.some(p => hypot(p.x - cx, p.z - cz) < p.rad + 3)) continue; let hid = 0; for (const d of [-7, 7]) { const q = e.pts[clamp(i + d, 0, e.pts.length - 1)], y0 = this.height(q[0], q[1]) + 1.7; for (let k = 1; k < 8; k++) if (this.height(lerp(q[0], cx, k / 8), lerp(q[1], cz, k / 8)) > lerp(y0, y + 4.2, k / 8)) { hid++; break; } } L.push({ x: cx, z: cz, y, i, s, ux, uz, v: t + hid * 2.6 + (o - e.half - 4.6) * .3 + rnd() * 1.5 }); } }
+    L.sort((a, b) => a.v - b.v); for (const q of L) { if (got.length >= want) break; if (got.some(g => abs(g.i - q.i) < 13)) continue; got.push(q); const p = { k: 'billboard', x: q.x, y: q.y, z: q.z, rot: -datan2(-q.uz, -q.ux) + q.s * (.1 + rnd() * .12), s: 1, c: null, tx: 0, tz: 0, rad: def.rad }; out.props.push(p); this.solidsOf(p, def, dcos(p.rot), dsin(p.rot), out); }
+  }
+  placeSigns(g, roads, out, add) { // notice boards where a road comes in; round home, boards against the rock as well, facing the core
+    const rnd = seeded(mix(g.h, 1301)), D = (x, z) => this.D(x, z), clear = (x, z, r) => !out.props.some(p => hypot(p.x - x, p.z - z) < (p.rad || .6) + r) && !out.patches.some(p => hypot(p.x - x, p.z - z) < p.r + r);
+    if (g.kind !== 'lake' && g.kind !== 'wild') for (const e of roads) { if (!g.home && rnd() < .3) continue; const P = e.a === g ? e.pts : [...e.pts].reverse(); let ok = false; for (let i = 2; i < P.length - 3 && !ok; i++) { const [x, z] = P[i], d = hypot(x - g.x, z - g.z); if (d < g.rMin * .8 || d > g.rMax + 16) continue; const dx = P[i + 1][0] - P[i - 1][0], dz = P[i + 1][1] - P[i - 1][1], l = hypot(dx, dz), ux = dx / l, uz = dz / l, s0 = rnd() < .5 ? 1 : -1;
+      for (const s of [s0, -s0]) { for (let o = 3.4; o < 15; o += .3) { const X = x - uz * o * s, Z = z + ux * o * s, q = D(X, Z); if (q < -1.9) continue; if (q > -.3) break; if (abs(this.height(X, Z)) > .5 || !clear(X, Z, 1.1) || this.lat(X, Z) < 3.2) continue; add('poster', X, Z, -datan2(-ux * s + uz * .9, uz * s + ux * .9), { s: 1.06 }); ok = true; break; } if (ok) break; } } }
+    if (!g.home) return; const L = []; for (let i = 0; i < 72; i++) { const a = (i + rnd() * .5) / 72 * TAU; if (roads.some(e => abs(wrapA(e.angle - a)) < .3)) continue; const ca = dcos(a), sa = dsin(a); for (let d = basinR(g, a) - 5; d < basinR(g, a) + 9; d += .5) { const x = ca * d, z = sa * d, q = D(x, z); if (q < -1.7) continue; if (q > 1.6) break; const t = this.stand(x, z, -sa, ca, 6.4); if (t > 2.4 || D(x - sa * 3.75, z + ca * 3.75) < -2.4 || D(x + sa * 3.75, z - ca * 3.75) < -2.4 || !clear(x, z, 4.6)) continue; L.push({ a, x, z, v: t + abs(q) * .4 + rnd() }); break; } }
+    L.sort((a, b) => a.v - b.v); const got = []; for (const q of L) { if (got.length >= 3) break; if (got.some(p => abs(wrapA(p.a - q.a)) < 1.25)) continue; got.push(q); add('billboard', q.x, q.z, -datan2(-q.z, -q.x), { s: 1.5 }); }
+  }
 
   // ---------------------------------------------------------------- everything standing in one tile
   *tileGen(tx, tz) {

@@ -101,7 +101,10 @@ export function decalAtlas(R, noise, soft) {
   bake(R, m, rt); return rt.texture;
 }
 
-function bake(R, m, rt) {
+const again = []; // a lost graphics context takes everything that was painted on the card with it: paint it once more
+export const rebake = () => { for (const f of again) f(); };
+function bake(R, m, rt) { again.push(() => draw(R, m, rt)); draw(R, m, rt); }
+function draw(R, m, rt) {
   const q = new FullScreenQuad(m), old = R.getRenderTarget(), auto = R.autoClear; R.autoClear = false; R.setRenderTarget(rt); q.render(R); R.setRenderTarget(old); R.autoClear = auto; m.dispose(); q.dispose();
 }
 export function isSoftwareGL(R) { try { const g = R.getContext(), e = g.getExtension('WEBGL_debug_renderer_info'); return /swiftshader|llvmpipe|software/i.test(g.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : g.RENDERER)); } catch { return false; } }

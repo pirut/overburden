@@ -15,7 +15,7 @@ import { createNet } from './net.js';
 import { createApp } from './app.js';
 
 const Q = new URLSearchParams(location.search), only = Q.get('only')?.split(','), stubbed = Q.get('stub')?.split(',') ?? [], testing = Q.has('test');
-const MODULES = ['audio', 'world', 'fx', 'post', 'player', 'weapons', 'factory', 'build', 'factoryview', 'turrets', 'enemies', 'avatars', 'orders', 'waves', 'objectives', 'attract', 'finale', 'rebuild', 'plans', 'defences', 'radio', 'voice', 'convoys', 'vehicles', 'command', 'freight', 'rails', 'land', 'ui', 'story'];
+const MODULES = ['audio', 'world', 'fx', 'post', 'player', 'weapons', 'factory', 'build', 'factoryview', 'turrets', 'enemies', 'avatars', 'orders', 'waves', 'objectives', 'attract', 'finale', 'rebuild', 'plans', 'defences', 'radio', 'voice', 'convoys', 'vehicles', 'command', 'freight', 'rails', 'land', 'ui', 'story', 'billboards'];
 const progress = (f, text) => dispatchEvent(new CustomEvent('boot', { detail: { f, text } }));
 
 async function boot() {
@@ -78,16 +78,18 @@ async function boot() {
   addEventListener('resize', resize); G.post.setQuality(G.settings.quality); resize();
 
   const I = G.input;
+  // One system that throws must not take the rest of the frame with it: the fault goes in the console, everything else carries on.
+  const FIRST = ['player', 'weapons', 'build', 'factory', 'turrets', 'waves', 'enemies', 'combat', 'supply', 'arms', 'streaks', 'research', 'objectives', 'story', 'finale', 'rebuild', 'plans', 'defences', 'radio', 'command', 'orders', 'freight', 'rails', 'land', 'convoys', 'vehicles', 'attract', 'world', 'factoryview', 'avatars', 'billboards', 'fx'], faults = G.faults = new Map();
+  const each = (id, fn, a, b) => { const m = G[id]; if (!m?.[fn]) return; try { m[fn](a, b); } catch (e) { const n = (faults.get(id) ?? 0) + 1; faults.set(id, n); if (n < 4 || n % 1000 === 0) console.error(`[${id}] ${fn} (${n})`, e?.stack ?? e); } };
   G.sim = dt => { // one simulation step of scaled time
     const t = G.time, play = G.state.mode === 'play', live = play || G.state.mode === 'menu' || G.state.mode === 'infil' || G.state.mode === 'over'; t.dt = dt; if (live) t.now += dt; if (play) G.state.time += dt;
     if (play && !G.ui.blocking) { if (I.pressed('Tab')) G.director.setView(G.view === 'fps' ? 'tactical' : 'fps'); if (I.pressed('KeyN')) G.waves.callEarly(); }
     if (live) {
-      G.rails.carry(dt); G.player.update(dt); G.weapons.update(dt); G.build.update(dt); G.factory.update(dt); G.turrets.update(dt); if (play && G.auth) G.waves.update(dt); G.enemies.update(dt); G.combat.update(dt); G.supply.update(dt); G.arms.update(dt); G.streaks.update(dt); G.research.update(dt); G.objectives.update?.(dt); G.story.update?.(dt); G.finale.update?.(dt); G.rebuild.update?.(dt); G.plans.update(dt); G.defences.update?.(dt); G.radio.update(dt); G.command.update(dt); G.orders.update(dt); G.freight.update(dt); G.rails.update(dt); G.land.update(dt); G.convoys.update(dt); G.vehicles.update(dt); G.attract.update?.(dt);
-      G.world.update(dt); G.factoryview.update(dt); G.avatars.update(dt); G.fx.update(dt);
+      each('rails', 'carry', dt); for (const id of FIRST) if (id !== 'waves' || play && G.auth) each(id, 'update', dt);
     }
   };
   G.frame = (real, draw = true) => {
-    G.time.real = real; G.ui.pad?.poll(real); G.net.update(real); G.sim(Math.min(.05, real) * G.time.scale); G.director.update(G.time.dt, real); G.audio.update(real); G.voice.update(real); G.ui.update(real);
+    G.time.real = real; G.ui.pad?.poll(real); each('net', 'update', real); G.sim(Math.min(.05, real) * G.time.scale); each('director', 'update', G.time.dt, real); each('audio', 'update', real); each('voice', 'update', real); each('ui', 'update', real);
     if (draw) { G.renderer.info.reset(); G.post.render(real); } I.endFrame();
   };
   progress(1, 'ready'); setMode('menu'); G.attract.start?.();

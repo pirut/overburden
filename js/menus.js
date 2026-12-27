@@ -22,7 +22,7 @@ export function createMenus(G, U) {
   const fresh = button('New game', () => U.open('setup'), 'item', ''), freshS = fresh.lastChild, best = el('p', 'best');
   const older = button('Saved runs', () => U.open('saves'), 'item'), items = el('nav', 'rail', cont, fresh, older, button('Co-op', () => U.open('coop'), 'item', 'Up to four players'), button('Settings', () => U.open('settings'), 'item'), button('Controls', () => U.open('controls'), 'item'));
   const scItem = button('Steam Controller', () => U.open('steam'), 'item', 'Connect it for trackpads, gyro and more'); scItem.hidden = true; items.append(scItem); G.bus.on('steam:typed', () => { if (U.steam.can) show(scItem, true); U.toast(U.steam.can ? 'Holding a Steam Controller? Connect it under Settings, Steam Controller.' : 'This looks like a Steam Controller. See Settings, Steam Controller.', 'info', 'steam'); }); G.bus.on('steam:on', () => show(scItem, false));
-  const inst = button('Install the app', async () => { if (G.app.byHand) U.open('install'); else if (await G.app.install()) U.toast('Installed. It is with your other apps now.', 'good'); }, 'item', 'Full screen, and works offline'); items.append(inst); const upd = el('p', 'best upd', 'Updating to the latest version'); G.app.changed = () => { show(inst, G.app.canInstall); show(upd, G.app.updating); }; G.app.changed();
+  const inst = button('Install the app', async () => { if (G.app.byHand) U.open('install'); else if (await G.app.install()) U.toast('Installed. It is with your other apps now.', 'good'); }, 'item', 'Full screen, and works offline'); items.append(inst); const supItem = button('Support the game', () => U.open('support'), 'item', 'It is free. Help keep it that way'); supItem.hidden = true; items.append(supItem); const upd = el('p', 'best upd', 'Updating to the latest version'); G.app.changed = () => { show(inst, G.app.canInstall); show(upd, G.app.updating); }; G.app.changed();
   const menuEl = el('div', 'menu', el('div', 'col', MARK(''), items, best, upd));
   const menu = {
     el: menuEl,
@@ -126,6 +126,17 @@ export function createMenus(G, U) {
   // ================================================================ putting it on a home screen
   const install = { rail: true, el: sheet('installsheet', 'Install the app', el('p', 'sub', 'Overburden becomes an app with its own icon. It fills the whole screen and starts without a connection.'), el('ol', 'steps', el('li', '', el('b', '', 'Tap Share'), ' in Safari. It is the square with an arrow pointing up. In a newer Safari it is behind the three dots.'), el('li', '', el('b', '', 'Tap Add to Home Screen.'), ' You may have to scroll down.'), el('li', '', el('b', '', 'Tap Add.'), ' Then open Overburden from your home screen.')), el('p', 'sub', 'The app keeps its own saves. To bring a run along, download it under Saved runs and open the file in the app.')) };
 
+  // ================================================================ keeping the lights on. The links and the sponsors come from data/ads.json (billboards.js)
+  const link = (label, href, c) => { const n = el('a', c, el('span', 'l', label)); n.href = href; if (/^https:/.test(href)) { n.target = '_blank'; n.rel = 'noopener noreferrer'; } return n; };
+  const supBody = el('div', 'co'), support = { rail: true, el: sheet('support', 'Support the game', supBody), open() {
+    const I = G.billboards?.info ?? {}, S2 = G.billboards?.sponsors?.() ?? [], names = new Map(S2.map(s => [s.name, s])), kids = [];
+    if (I.support?.url) kids.push(el('p', '', 'Overburden is free, and all of it is included. If you like it, you can chip in to pay for more of it.'), link(I.support.name ? `Support it on ${I.support.name}` : 'Chip in', I.support.url, 'btn main'));
+    if (I.contact) kids.push(el('div', '', el('h3', '', 'Buy ad space'), el('p', '', 'Put your business on a billboard in Tarvania. They stand along every road, and the biggest ones look down on the player’s own base. Paid signs always say that they are ads.')), link('Ask about ad space', I.contact, 'btn'));
+    if (names.size) kids.push(el('div', '', el('h3', '', 'On the billboards now'), el('p', 'sponsors', ...[...names.values()].map(s => s.link ? link(s.name, s.link, 'splink') : el('span', 'splink', s.name)))));
+    supBody.replaceChildren(...kids); setTimeout(() => supBody.querySelector('a')?.focus({ preventScroll: true }));
+  } };
+  const supShow = () => { const I = G.billboards?.info ?? {}, on = !!(I.support?.url || I.contact); show(supItem, on); show(vSup, !!I.support?.url); }; G.bus.on('ads:info', supShow);
+
   // ================================================================ co-op
   const net = G.net, name = el('input', 'field'), code = el('input', 'field code'), coBody = el('div', 'co'); let sig = '', copied = 0, busyT = 0;
   Object.assign(name, { type: 'text', maxLength: 16, placeholder: 'Your name', autocomplete: 'off', spellcheck: false }); Object.assign(code, { type: 'text', maxLength: 5, placeholder: 'Code', autocomplete: 'off', spellcheck: false, autocapitalize: 'characters' });
@@ -181,13 +192,13 @@ export function createMenus(G, U) {
 
   // ================================================================ he has resigned
   const vTitle = el('h2'), vPress = el('p', 'press'), vGrade = el('p', 'grade'), vScore = el('b', 'big'), vBest = el('span', 'bestline'), vStats = el('dl', 'stats'), stay = button('Stay on', () => { U.closeAll(); G.stayOn(); }, 'btn main'), vNext = el('p', 'note2'); stay.dataset.focus = '';
-  const fresh2 = button('New operation', () => { const seed = U.typeSeed(roll()); U.closeAll(); G.director.orbit(null); G.net.role === 'host' ? G.net.start(null, seed) : G.deploy(null, null, seed); }, 'btn'), vMenu = button('Main menu', () => { U.closeAll(); G.toMenu(); }, 'btn');
+  const fresh2 = button('New operation', () => { const seed = U.typeSeed(roll()); U.closeAll(); G.director.orbit(null); G.net.role === 'host' ? G.net.start(null, seed) : G.deploy(null, null, seed); }, 'btn'), vMenu = button('Main menu', () => { U.closeAll(); G.toMenu(); }, 'btn'), vSup = button('Support the game', () => window.open(G.billboards.info.support.url, '_blank', 'noopener'), 'btn'); vSup.hidden = true;
   const grade = r => r.deaths === 0 ? 'Unsettlingly good' : r.time < 3000 && r.deaths <= 5 ? 'Exceeds expectations' : r.time < 5400 ? 'Meets expectations' : 'Got there in the end';
-  const victory = { locked: true, el: el('section', 'over victory', el('div', 'plate2', vTitle, vPress, el('div', 'sc', vScore, vBest), vGrade, vStats, el('div', 'line', stay, fresh2, vMenu), vNext)), open() {
+  const victory = { locked: true, el: el('section', 'over victory', el('div', 'plate2', vTitle, vPress, el('div', 'sc', vScore, vBest), vGrade, vStats, el('div', 'line', stay, fresh2, vMenu, vSup), vNext)), open() {
     const s = G.state, r = s.result ?? {}, g = r.regime ?? {}, next = G.story.regime; text(vTitle, `${g.short ?? 'He'} has resigned`); text(vPress, `The palace: ${LETTER[(N(g.n, 1) - 1) % LETTER.length]}`); text(vScore, num(s.score)); const nb = s.score >= N(s.best); text(vBest, nb ? 'New best score' : `Best ${num(N(s.best))}`); cls(vBest, 'new', nb); text(vGrade, `Performance review: ${grade(r)}`);
     vStats.replaceChildren(...[['Time to overthrow', clock(r.time)], ['Assaults held', num(r.wave)], ['On the air', clock(r.aired)], ['Camps cleared', num(r.camps)], ['Hostiles stopped', num(r.kills)], ['Times shot dead', num(r.deaths)], ['Research finished', `${r.tech} of ${Object.keys(C.TECH).length}`], ['Governments overthrown', num(N(s.won, 1))], ['World', worldLine().replace(/^./, c => c.toUpperCase())]].map(([k, v]) => el('div', '', el('dt', '', k), el('dd', '', v))));
     text(vNext, `Stay on and you keep everything, and ${next.name} takes over with a better army. This run is saved either way.`); show(fresh2, S(G.net.role, 'solo') !== 'client');
   } };
 
-  return { menu, panels: { setup, brief, pause, settings, controls, coop, saves, install, steam, over, victory } };
+  return { menu, panels: { setup, brief, pause, settings, controls, coop, saves, install, support, steam, over, victory } };
 }

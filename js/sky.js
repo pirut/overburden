@@ -84,6 +84,7 @@ export function createSky(G, tex) {
   const cur = copyMood(ALL.frost.dawn), mixA = copyMood(ALL.frost.dawn), mixB = copyMood(ALL.frost.dawn);
   const over = (out, mood) => { for (const k in out) { if (Array.isArray(out[k])) out[k].fill(0); else out[k] = 0; } for (let b = 0; b < LIST.length; b++) { const w = wts[b]; if (w < .002) continue; const m = LIST[b][mood]; for (const k in out) { const v = m[k]; if (Array.isArray(v)) for (let i = 0; i < v.length; i++) out[k][i] += v[i] * w; else out[k] += v * w; } } };
   const blend = k => { over(mixA, fromMood); over(mixB, name); for (const q in cur) { const a = mixA[q], c = mixB[q]; if (Array.isArray(a)) for (let i = 0; i < a.length; i++) cur[q][i] = lerp(a[i], c[i], k); else cur[q] = lerp(a, c, k); } };
+  renderer.domElement.addEventListener('webglcontextrestored', () => { envDirty = true; });
   let name = 'dawn', t = 1, dur = 1, clock = 0, envAge = 0, envDirty = true, dirA = SUN_DIR, dirB = SUN_DIR;
   const dir = SUN_DIR.clone(), wind = new THREE.Vector3(2, 0, 1.2), off = new THREE.Vector3(), flow = envUniforms.uFlow.value, W = new THREE.Vector2(.848, .53);
 

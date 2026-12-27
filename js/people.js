@@ -26,7 +26,7 @@ function reader(buf) { // undoes the byte planes and deltas written by the expor
 }
 export async function loadPack(url = new URL('../data/people.bin', import.meta.url)) {
   const raw = new Uint8Array(await (await fetch(url)).arrayBuffer()), view = new DataView(raw.buffer), hl = view.getUint32(4, true), head = JSON.parse(new TextDecoder().decode(raw.subarray(8, 8 + hl))), blob = raw.subarray(8 + hl), cut = ([a, n]) => blob.subarray(a, a + n), N = head.looks.length;
-  const geo = reader(await inflate(cut(head.geo))), maps = new Uint8Array(MAP * MAP * 4 * N), skins = head.skins, NS = skins.length, heads = new Uint8Array(HW * HH * 4 * NS), looks = [];
+  const geo = reader(await inflate(cut(head.geo))), skins = head.skins, NS = skins.length, looks = [];
   head.looks.forEach((L, layer) => {
     const n = L.nv, q = geo(Uint16Array, n * 3)(3), nor = geo(Int8Array, n * 3)(3), uv = geo(Uint16Array, n * 2)(2), fuv = geo(Int16Array, n * 2)(2), col = geo(Uint8Array, n * 4)(4), mt = geo(Uint8Array, n * 2)(2), si = geo(Uint8Array, n * 4)(4), sw = geo(Uint8Array, n * 4)(4), al = geo(Int8Array, n * 3)(3), alt = new Int8Array(n * 4), pos = new Float32Array(n * 3), nr = new Int8Array(n * 4), mat = new Uint8Array(n * 4), f = new Float32Array(n * 2);
     for (let i = 0; i < n; i++) { for (let k = 0; k < 3; k++) { pos[i * 3 + k] = L.lo[k] + q[i * 3 + k] / 16383 * (L.hi[k] - L.lo[k]); nr[i * 4 + k] = nor[i * 3 + k] * 2; alt[i * 4 + k] = al[i * 3 + k]; } f[i * 2] = fuv[i * 2] / 2048; f[i * 2 + 1] = fuv[i * 2 + 1] / 2048; uv[i * 2] *= 8; uv[i * 2 + 1] *= 8; mat[i * 4] = mt[i * 2]; mat[i * 4 + 1] = mt[i * 2 + 1]; mat[i * 4 + 2] = layer; }
@@ -35,16 +35,23 @@ export async function loadPack(url = new URL('../data/people.bin', import.meta.u
     const geometry = L.ni.map((c, l) => { const z = geo(Uint16Array, c)(1, l > 0), ix = new Uint16Array(c); let v = 0; if (!l) for (let i = 0; i < c; i++) { ix[i] = v - z[i]; if (!z[i]) v++; } else for (let i = 0; i < c; i++) { v += z[i] >> 1 ^ -(z[i] & 1); ix[i] = v; } const g = new THREE.BufferGeometry(); for (const a in attr) g.setAttribute(a, attr[a]); g.setIndex(new THREE.BufferAttribute(ix, 1)); return g; });
     looks.push({ ...L, layer, geometry });
   });
-  await Promise.all([...head.looks.map(async (L, layer) => {
+  const paint = async (maps, heads) => {
+    await Promise.all([...head.looks.map(async (L, layer) => {
     const [n, o] = await Promise.all(L.tex.map(t => pixels(cut(t)))), a = layer * MAP * MAP * 4, W = n.w, w = o.w, hw = w >> 1;
     for (let y = 0; y < MAP; y++) for (let x = 0; x < MAP; x++) { const i = a + (y * MAP + x) * 4, p = y * W + x, r = (y >> 1) * w + (x >> 1); maps[i] = n.d[p * 4]; maps[i + 1] = n.d[(p + MAP) * 4]; maps[i + 2] = o.d[r * 4]; maps[i + 3] = o.d[(r + hw) * 4]; }
   }), ...skins.map(async (S, layer) => {
     const [c, h] = await Promise.all(S.tex.map(t => pixels(cut(t)))), b = layer * HW * HH * 4; for (let i = 0; i < HW * HH; i++) { heads[b + i * 4] = c.d[i * 4]; heads[b + i * 4 + 1] = c.d[i * 4 + 1]; heads[b + i * 4 + 2] = c.d[i * 4 + 2]; heads[b + i * 4 + 3] = h.d[i * 4]; }
   })]);
+    return [maps, heads];
+  }, fresh = () => paint(new Uint8Array(MAP * MAP * 4 * N), new Uint8Array(HW * HH * 4 * NS)), [maps, heads] = await fresh();
   const arr = (d, w, h, n, srgb, wrap) => { const t = new THREE.DataArrayTexture(d, w, h, n); t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 4; if (srgb) t.colorSpace = THREE.SRGBColorSpace; if (wrap) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.needsUpdate = true; return t; };
   const palette = new THREE.DataTexture(new Float32Array(COLS * ROWS * 4).fill(.5), COLS, ROWS, THREE.RGBAFormat, THREE.FloatType); palette.minFilter = palette.magFilter = THREE.NearestFilter; palette.needsUpdate = true;
   const uniforms = { uMaps: { value: arr(maps, MAP, MAP, N, false) }, uHeads: { value: arr(heads, HW, HH, NS, true) }, uWeave: { value: arr(weaves(), TS, TS, WEAVES.length, false, true) }, uPrint: { value: arr(prints(), TS, TS, 3, false, true) }, uPal: { value: palette } };
-  return { looks, skins, dims: head.dims, bind: Float32Array.from(head.bind), uniforms, palette, material: () => peopleMaterial(uniforms) };
+  // These two are over 100 MB. Once they are on the graphics card the copy here goes, which is what keeps a phone from throwing the page out.
+  // If the card loses them (webglcontextlost), refill() decodes them again; until then people are drawn plain.
+  const big = [uniforms.uMaps.value, uniforms.uHeads.value], lean = () => { for (const t of big) t.onUpdate = () => { t.onUpdate = null; t.image.data = null; }; }; lean(); let filling = null;
+  const refill = () => { if (big.every(t => t.image.data)) return null; for (const t of big) t.version = 0; return filling ??= fresh().then(L => { big.forEach((t, i) => { t.image.data = L[i]; }); lean(); for (const t of big) t.needsUpdate = true; }).catch(e => console.error('[people]', e)).finally(() => { filling = null; }); };
+  return { refill, looks, skins, dims: head.dims, bind: Float32Array.from(head.bind), uniforms, palette, material: () => peopleMaterial(uniforms) };
 }
 
 // ---- surfaces --------------------------------------------------------------------------------------------------------
@@ -190,7 +197,8 @@ export function outfits(role, biome, seed, side, team) {
 }
 // Called once by enemies.js. A look serves several roles; geometry, textures and shader are shared between them.
 export async function loadPeople(G, register) {
-  const p = await open(), biomeOf = (e, g) => g.world?.biomeAt?.(e.pos.x, e.pos.z)?.id ?? g.world?.biome?.id ?? 'forest', person = new Map();
+  const p = await open(); G.renderer?.domElement?.addEventListener?.('webglcontextlost', () => p.refill());
+  const biomeOf = (e, g) => g.world?.biomeAt?.(e.pos.x, e.pos.z)?.id ?? g.world?.biome?.id ?? 'forest', person = new Map();
   const make = (L, kind) => person.get(L.name) ?? person.set(L.name, { inverseBind: p.bind, dims: p.dims, irregular: kind === 'irregular', row: (e, g) => paletteRow(L, biomeOf(e, g), variantOf(e.look)), scale: L.small ? .945 : 1, meshes: [0, 1, 2].map(l => ({ lod: l, geometry: L.geometry[l], material: p.material(), shadow: true })) }).get(L.name);
   for (const kind in CAST) for (const role in CAST[kind]) for (const n of CAST[kind][role]) { const L = p.looks.find(l => l.name === n); if (L) register(role + ':' + n, make(L, kind)); }
 }

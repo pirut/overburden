@@ -73,6 +73,16 @@ const MODEL = {
     k.pop();
   },
   sign1(k) { MODEL.sign0(k, 1); }, sign2(k) { MODEL.sign0(k, 2); },
+  billboard(k) { // two steel posts, a boxed frame, a catwalk and lamps on arms along the bottom of both sides
+    const S = 0x5a6066, B = 0x3c4146; for (const z of [-2.5, 2.5]) { k.box(.3, 5.9, .3, { at: [0, .45, z], c: S, m: .7, r: .55, w: .9 }); k.box(1.0, .5, .9, { at: [0, -.05, z], c: CONC, r: .9, w: .3 }); bar(k, [0, .4, z], [0, 3.2, -z * .1], .07, { c: S, m: .7 }); }
+    k.box(.1, 4.0, 8.0, { at: [0, 5.4, 0], c: B, r: .75, m: .3, w: .3 }); for (const y of [3.34, 7.46]) k.box(.5, .13, 8.34, { at: [0, y, 0], c: S, m: .6, w: .9 }); for (const z of [-4.1, 4.1]) k.box(.5, 4.2, .13, { at: [0, 5.4, z], c: S, m: .6, w: .9 });
+    for (const s of [-1, 1]) { k.box(.62, .05, 7.9, { at: [s * .62, 2.62, 0], c: 0x43484d, m: .7, r: .6 }); for (const z of [-3.6, -1.2, 1.2, 3.6]) bar(k, [0, 2.46, z], [s * .92, 2.6, z], .05, { c: S, m: .7 }); bar(k, [s * .92, 3.24, -3.95], [s * .92, 3.24, 3.95], .035, { c: S, m: .7 }); for (let i = 0; i < 5; i++) bar(k, [s * .92, 2.62, -3.95 + i * 1.975], [s * .92, 3.24, -3.95 + i * 1.975], .035, { c: S, m: .7 });
+      for (const z of [-2.7, 0, 2.7]) { bar(k, [s * .9, 2.7, z], [s * 1.5, 2.95, z], .05, { c: S, m: .7 }); k.push([s * 1.55, 3.02, z], [0, 0, s * .75]); k.box(.26, .13, .5, { c: 0x2a2d31, m: .5 }); slab(k, .2, .02, .42, { at: [0, .075, 0], c: 0xffe9c4, e: 2.2 }); k.pop(); } }
+    for (let i = 0; i < 7; i++) slab(k, .04, .04, .42, { at: [.2, .5 + i * .32, 2.5], c: S, m: .8 });
+  },
+  poster(k) { // a framed notice board on two posts, with a little roof
+    const W = 0x5b4a38; for (const z of [-.76, .76]) k.box(.1, 3.2, .1, { at: [0, 1.4, z], c: W, r: .85, w: .3 }); k.box(.07, 2.08, 1.44, { at: [0, 1.75, 0], c: 0x3a3128, r: .9, w: .2 }); for (const y of [.71, 2.79]) k.box(.12, .09, 1.6, { at: [0, y, 0], c: W, r: .85, w: .3 }); for (const s of [-1, 1]) slab(k, .34, .035, 1.86, { at: [s * .13, 2.99, 0], rot: [0, 0, -s * .5], c: 0x44474a, m: .5, r: .7 });
+  },
 
   // --- camps
   tent(k) { // ridge tent, door at +X, stove pipe, guy lines
@@ -118,7 +128,7 @@ const MODEL = {
 };
 
 // ---------------------------------------------------------------- the batch
-const CAP = 1100, FAR = new Set(['headframe', 'stacks', 'radio', 'dish', 'excavator', 'gantry', 'crusher', 'tower', 'portal', 'mast', 'comms', 'truck', 'container']);
+const CAP = 1100, FAR = new Set(['billboard', 'headframe', 'stacks', 'radio', 'dish', 'excavator', 'gantry', 'crusher', 'tower', 'portal', 'mast', 'comms', 'truck', 'container']);
 export function makeProps() {
   const geos = {}, ids = {}; let verts = 0; for (const k in MODEL) { const q = new Kit(); MODEL[k](q); geos[k] = q.geometry(); verts += geos[k].attributes.position.count; }
   const mat = batchHull(hullMaterial({ snow: true, unique: true, grime: .85, scale: 1.5 }), 'hullbatch'), mesh = new THREE.BatchedMesh(CAP, verts, 0, mat), M = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), s = new THREE.Vector3(), c = new THREE.Color();

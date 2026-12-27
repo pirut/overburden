@@ -16,7 +16,7 @@
 //   explosion(..., kind)            repeated calls for the same spot in the same instant are merged
 import * as THREE from 'three';
 import { Kit, hullMaterial } from './kit.js';
-import { noise3D, smokeAtlas, decalAtlas, isSoftwareGL } from './fxtex.js';
+import { noise3D, smokeAtlas, decalAtlas, isSoftwareGL, rebake } from './fxtex.js';
 import { FX, Puffs, Sparks, Chunks, Lines, Flash } from './particles.js';
 import { Decals, Ground } from './decals.js';
 
@@ -80,6 +80,7 @@ const BLAST = {
 export function createFx(G) {
   const soft = isSoftwareGL(G.renderer), noise = noise3D(), atlas = smokeAtlas(G.renderer, noise, soft); FX.n3.value = noise; FX.tA.value = atlas[0]; FX.tB.value = atlas[1];
   const scene = new THREE.Scene(); scene.matrixAutoUpdate = false; scene.matrixWorldAutoUpdate = false;
+  G.renderer.domElement.addEventListener('webglcontextrestored', rebake);
   const puffs = new Puffs(4096), sparks = new Sparks(3072), lines = new Lines(1536), live = new Lines(128, 27), flash = new Flash(160), decals = new Decals(decalAtlas(G.renderer, noise, soft)), ground = new Ground(64), hand = new Flash(24, true);
   scene.add(decals.mesh, ground.mesh, puffs.mesh, sparks.mesh, lines.mesh, live.mesh, flash.mesh); G.vmScene.add(hand.mesh);
   const P = G.cfg.PAL, scrap = makeScrap(P), brass = makeBrass(P), mags = makeMags(P); G.scene.add(scrap.mesh, brass.mesh, mags.mesh);
