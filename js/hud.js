@@ -5,7 +5,7 @@ import { el, svg, glyph, gun, item, icon, key, text, tr, css, cls, attr, show, h
 import { createMinimap } from './minimap.js';
 
 const TAU = Math.PI * 2, DEG = Math.PI / 180, wrap = a => ((a + Math.PI) % TAU + TAU) % TAU - Math.PI;
-const CLASS = { Sidearm: 'side', 'Assault rifle': 'rifle', Shotgun: 'shot', 'Marksman rifle': 'mark', 'Rotary cannon': 'rotary', Launcher: 'launch' };
+const CLASS = { Sidearm: 'side', Knife: 'knife', 'Assault rifle': 'rifle', Shotgun: 'shot', 'Marksman rifle': 'mark', 'Rotary cannon': 'rotary', Launcher: 'launch' };
 
 export function createHud(G, U, survey, paint) {
   const C = G.cfg, B = C.BUILDINGS, W = C.WEAPONS, v = new THREE.Vector3(), scr = { x: 0, y: 0, behind: false, off: false };
@@ -60,7 +60,7 @@ export function createHud(G, U, survey, paint) {
   const aMag = el('b', 'mag'), aRes = el('span', 'res'), aName = el('span', 'gn'), aGun = el('span', 'gi'), aBar = el('i', 'fill'), aNote = el('div', 'note'), aNade = el('div', 'nades'), aSlots = el('div', 'slots'), aGain = el('div', 'gain');
   const vN = el('b'), vHp = el('i', 'fill'), vHpT = el('span'), vMain = el('b'), vMainL = el('span'), vBelt = el('b'), vRe = el('i', 'fill'), vNote = el('span', 'vn2'), vBox = el('div', 'vbox', el('div', 'vh', vN, vHpT), el('div', 'bar', vHp), el('div', 'vg', el('div', '', vMain, vMainL, el('i', 'bar thin', vRe)), el('div', '', vBelt, el('span', '', 'rounds, .50'))), vNote), vDot = el('i', 'vdot'), vRing = el('i', 'vring'); let rideT = 0; vBox.hidden = vDot.hidden = vRing.hidden = true;
   const ammo = el('div', 'ammo', aGain, aNote, aSlots, el('div', 'count', aMag, aRes), el('div', 'bar thin', aBar), el('div', 'gunrow', aGun, aName, aNade)); let gainT = 0, gains = {};
-  const slotEls = Object.entries(W).map(([id, d]) => { const n = el('i', '', G.input.touch ? null : String(d.slot)); if (G.input.touch) { n.innerHTML = gun(id); n.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); G.weapons.equip(id); }); } n.dataset.id = id; aSlots.append(n); return n; });
+  const slotEls = Object.entries(W).map(([id, d]) => { const n = el('i', '', G.input.touch ? null : String(d.slot)); if (G.input.touch) { n.innerHTML = gun(id); n.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); G.weapons.equip(id); }); } n.dataset.id = id; aSlots.append(n); return n; }); let recent = [], rack = false; const more = el('i', 'more'); if (G.input.touch) { aSlots.append(more); more.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); rack = !rack; mid(true, true); }); } G.bus.on('weapon:switch', ({ id }) => { recent = [id, ...recent.filter(q => q !== id)]; rack = false; }); // thumbs get the last three guns, and the rest behind a button
   if (G.input.touch) ammo.addEventListener('pointerdown', e => { e.preventDefault(); if (G.state.mode === 'play' && !U.blocking) { G.input.press('KeyR'); G.input.next.push(() => G.input.release('KeyR')); } }); // the magazine is the reload button too
   const streaks = el('div', 'streaks'), sk = Object.entries(C.STREAKS).map(([id, d]) => { const fill = el('i', 'lvl'), n = el('button', 'sk', fill, svg(glyph(id)), key(d.key), el('span', 'pc')); n.type = 'button'; n.tabIndex = -1; n.title = `${d.name}. ${d.desc}`; n.addEventListener('click', () => G.streaks.use(id)); streaks.append(n); return { id, d, n, fill, pc: n.lastChild }; });
 
@@ -242,11 +242,11 @@ for (const q of camps) near(put(q.x, q.z, 'camp', 'camp'), `${C.COMMAND.camps[q.
     // ammo
     if (d) {
       const cost = d.cost ?? 1, full = wp.magOf?.(wp.cur) ?? d.mag, mag = N(wp.mag?.[wp.cur], full), left = d.ammo ? Math.floor(N(wp.reserve?.[d.ammo]) / cost) : Infinity, low = mag <= Math.ceil(full * .25) && full > 1, rl = typeof wp.reloading === 'number';
-      text(aRes, left === Infinity ? '∞' : num(left)); text(aName, d.name); html(aGun, gun(wp.cur)); cls(ammo, 'low', low || mag <= 0);
+      text(aRes, left === Infinity ? '∞' : num(left)); text(aName, d.name); html(aGun, gun(wp.cur)); cls(ammo, 'low', !d.melee && (low || mag <= 0)); cls(ammo, 'blade', d.melee);
       const near = G.supply.near === true;
       text(aNote, rl ? 'Reloading' : mag <= 0 && left <= 0 ? 'No ammo. Refill at the core or a locker' : mag <= 0 ? 'Empty. Press R' : low && left > 0 ? 'Low. Press R' : near && left <= 0 ? `No ${C.ITEMS[d.ammo]?.name.toLowerCase()} in stock` : left <= 0 ? 'Last magazine' : ''); cls(aNote, 'on', aNote._t);
       const cap = C.GRENADE.max + N(G.mods.grenades), n = N(wp.grenades); let g = ''; for (let i = 0; i < cap; i++) g += glyph('grenade', i < n ? 'has' : ''); html(aNade, g);
-      const own = Array.isArray(wp.owned) ? wp.owned : []; for (const s of slotEls) { show(s, own.includes(s.dataset.id)); cls(s, 'on', s.dataset.id === wp.cur); }
+      const own = Array.isArray(wp.owned) ? wp.owned : [], near3 = [...new Set([wp.cur, ...recent, ...own])].filter(id => own.includes(id)).slice(0, 3); if (G.input.touch) { show(more, own.length > 3); text(more, rack ? 'Less' : `+${own.length - 3}`); cls(aSlots, 'all', rack); } for (const s of slotEls) { const L = wp.slots?.[W[s.dataset.id].slot], mine = own.includes(s.dataset.id); show(s, G.input.touch ? mine && (rack || own.length < 4 || near3.includes(s.dataset.id)) : mine && L?.[0] === s.dataset.id); cls(s, 'on', G.input.touch ? s.dataset.id === wp.cur : W[s.dataset.id].slot === d.slot); }
     }
     // killstreaks
     const score = N(G.streaks.score), gs = O(G.streaks.gunship);

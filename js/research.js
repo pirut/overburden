@@ -25,7 +25,7 @@ export function createResearch(G) {
     finish(id) {
       if (over(id)) return; if (T[id].repeat) { R.times[id] = (R.times[id] ?? 0) + 1; R.progress[id] = {}; } R.done.add(id); G.unlocked.add(id); const t = T[id];
       for (const [k, v] of Object.entries(t.fx ?? {})) G.mods[k] = ADDS.has(k) ? (G.mods[k] ?? 0) + v : (G.mods[k] ?? 1) * v;
-      if (t.unlock?.weapon) { G.unlocked.add(t.unlock.weapon); G.weapons.give(t.unlock.weapon); G.bus.emit('unlock', { weapon: t.unlock.weapon }); }
+      if (t.unlock?.weapon) { G.unlocked.add(t.unlock.weapon); G.bus.emit('unlock', { weapon: t.unlock.weapon }); }
       for (const b of [t.unlock?.building ?? []].flat()) { G.unlocked.add(b); G.bus.emit('unlock', { building: b }); }
       if (t.fx?.playerHp) G.player.maxHp = G.cfg.PLAYER.hp * G.mods.playerHp;
       if (t.fx?.reveal) G.world.survey?.(G.mods.reveal); if (t.fx?.survey) G.world.prospect?.(G.mods.survey);

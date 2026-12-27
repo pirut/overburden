@@ -280,11 +280,11 @@ export function aimLimb(bone, from, to, back) {
 // How each gun sits in the hands. fore = where the left hand supports it, mag = what it reaches for on a reload, both in
 // the gun model's space (origin on the grip, muzzle toward -Z). They match the handguards in gunmodels.js.
 export const HOLD = {
-  sidekick: { pistol: true, mag: [0, -.05, .005] }, kestrel: { fore: [0, .074, -.25], mag: [0, -.02, -.085] }, brute: { fore: [0, .05, -.27], mag: [0, .03, -.06] }, longbow: { fore: [0, .066, -.27], mag: [0, 0, -.1] },
+  sidekick: { pistol: true, mag: [0, -.05, .005] }, knife: { pistol: true, mag: [0, 0, 0] }, wasp: { fore: [0, .072, -.22], mag: [0, -.03, -.08] }, kestrel: { fore: [0, .074, -.25], mag: [0, -.02, -.085] }, brute: { fore: [0, .05, -.27], mag: [0, .03, -.06] }, longbow: { fore: [0, .066, -.27], mag: [0, 0, -.1] },
   hailstorm: { low: true, fore: [-.07, .055, -.12], mag: [-.04, -.06, -.12] }, anvil: { shoulder: true, fore: [0, .03, -.215], mag: [0, .12, .3] }, tool: { low: true, fore: [0, .06, -.095] },
 };
 export function fallbackGun(id) {
-  const k = new Kit(), g = PAL.gun, p = id === 'sidekick';
+  const k = new Kit(), g = PAL.gun, p = id === 'sidekick' || id === 'knife';
   if (p) k.box(.028, .036, .19, { at: [0, .05, -.06], c: g, m: .7, r: .4 }).box(.026, .03, .15, { at: [0, .025, -.05], c: 0x33383d }).box(.028, .1, .045, { at: [0, -.02, .0], rot: [-.2, 0, 0], c: PAL.rubber }).cyl(.008, .008, .02, { at: [0, .052, -.16], rot: [PI / 2, 0, 0], c: 0x111111 });
   else {
     const long = { longbow: 1.45, anvil: 1.1, hailstorm: 1.15 }[id] ?? 1, fat = { anvil: 1.9, hailstorm: 1.7, brute: 1.15 }[id] ?? 1;

@@ -185,19 +185,24 @@ export const START_STOCK = { iron_plate: 180, copper_plate: 60, gear: 50, circui
 export const REFUND = 1; // full refund on removal: experimenting is the fun
 
 // spread in degrees, recoil in degrees/shot, times in seconds
+// Guns share keys by kind: press the key again for the other one. start = you land with it. parts and make = what the core needs to build one, and for how long.
 export const WEAPONS = {
   sidekick: { name: 'M9 Sidekick', cls: 'Sidearm', slot: 1, ammo: null, mag: 15, auto: false, rof: 450, dmg: 34, crit: 1.8, range: 60, falloff: [18, 45, 0.55],
-              hip: 1.6, ads: 0.15, adsTime: 0.13, adsFov: 66, recoil: [0.8, 0.3], reload: 1.15, reloadEmpty: 1.55, move: 1.0, start: true, desc: 'Never runs dry in reserve.' },
+              hip: 1.6, ads: 0.15, adsTime: 0.13, adsFov: 66, recoil: [0.8, 0.3], reload: 1.15, reloadEmpty: 1.55, move: 1.0, parts: { iron_plate: 20, gear: 6 }, make: 4, desc: 'Never runs dry in reserve.' },
+  knife:    { name: 'Field knife', cls: 'Knife', slot: 1, ammo: null, melee: 160, time: .42, mag: 1, auto: true, rof: 140, dmg: 160, crit: 1, range: 3, falloff: [3, 3, 1],
+              hip: 0, ads: 0, adsTime: 0.2, adsFov: 80, recoil: [0, 0], reload: 1, move: 1.08, start: true, desc: 'Declared at customs as a letter opener.' },
   kestrel:  { name: 'KR-7 Kestrel', cls: 'Assault rifle', slot: 2, ammo: 'rounds', mag: 32, reserve: 192, auto: true, rof: 760, dmg: 27, crit: 1.75, range: 120, falloff: [35, 80, 0.6],
-              hip: 2.1, ads: 0.08, adsTime: 0.2, adsFov: 60, recoil: [0.34, 0.16], reload: 1.7, reloadEmpty: 2.3, move: 0.96, start: true, desc: 'Honest, flat-shooting, hungry.' },
+              hip: 2.1, ads: 0.08, adsTime: 0.2, adsFov: 60, recoil: [0.34, 0.16], reload: 1.7, reloadEmpty: 2.3, move: 0.96, tech: 'kestrel', parts: { steel: 15, gear: 40, circuit: 10 }, make: 12, desc: 'Honest, flat-shooting, hungry.' },
+  wasp:     { name: 'Wasp 9', cls: 'Submachine gun', slot: 2, ammo: 'rounds', mag: 30, reserve: 180, auto: true, rof: 940, dmg: 20, crit: 1.6, range: 70, falloff: [14, 38, 0.5],
+              hip: 1.7, ads: 0.14, adsTime: 0.15, adsFov: 64, recoil: [0.26, 0.2], reload: 1.45, reloadEmpty: 1.95, move: 1.03, tech: 'wasp', parts: { iron_plate: 40, gear: 20, circuit: 4 }, make: 8, desc: 'Fast, light, and rude at close range.' },
   brute:    { name: 'Brute 12', cls: 'Shotgun', slot: 3, ammo: 'shells', mag: 8, reserve: 40, auto: false, rof: 88, dmg: 17, pellets: 9, crit: 1.4, range: 32, falloff: [8, 22, 0.25],
-              hip: 4.2, ads: 2.6, adsTime: 0.2, adsFov: 62, recoil: [3.4, 0.8], reload: 0.5, perShell: true, pump: true, move: 0.96, tech: 'brute', desc: 'Doorway etiquette.' },
+              hip: 4.2, ads: 2.6, adsTime: 0.2, adsFov: 62, recoil: [3.4, 0.8], reload: 0.5, perShell: true, pump: true, move: 0.96, tech: 'brute', parts: { iron_plate: 60, gear: 24 }, make: 9, desc: 'Doorway etiquette.' },
   longbow:  { name: 'Longbow .50', cls: 'Marksman rifle', slot: 4, ammo: 'rounds', cost: 4, mag: 6, reserve: 36, auto: false, rof: 62, dmg: 190, crit: 2.4, range: 260, falloff: [200, 260, 0.9], pierce: 3,
-              hip: 6, ads: 0, adsTime: 0.32, adsFov: 16, scope: true, recoil: [4.2, 0.7], reload: 2.6, reloadEmpty: 3.2, bolt: true, move: 0.9, tech: 'longbow', desc: 'One round, three problems.' },
+              hip: 6, ads: 0, adsTime: 0.32, adsFov: 16, scope: true, recoil: [4.2, 0.7], reload: 2.6, reloadEmpty: 3.2, bolt: true, move: 0.9, tech: 'longbow', parts: { steel: 40, gear: 40, circuit: 15 }, make: 16, desc: 'One round, three problems.' },
   hailstorm:{ name: 'HS-9 Hailstorm', cls: 'Light machine gun', slot: 5, ammo: 'rounds', mag: 125, reserve: 375, auto: true, rof: 820, spin: 0.16, dmg: 33, crit: 1.5, range: 90, falloff: [25, 70, 0.55],
-              hip: 3, ads: 0.3, adsTime: 0.32, adsFov: 60, recoil: [0.36, 0.26], reload: 4.2, reloadEmpty: 4.2, move: 0.78, tech: 'hailstorm', desc: 'A production problem with a trigger.' },
+              hip: 3, ads: 0.3, adsTime: 0.32, adsFov: 60, recoil: [0.36, 0.26], reload: 4.2, reloadEmpty: 4.2, move: 0.78, tech: 'hailstorm', parts: { steel: 80, gear: 80, motor: 10 }, make: 20, desc: 'A production problem with a trigger.' },
   anvil:    { name: 'Anvil launcher', cls: 'Launcher', slot: 6, ammo: 'rockets', mag: 1, reserve: 8, auto: false, rof: 60, dmg: 340, splash: 6.5, speed: 48, projectile: 'rocket', range: 300, crit: 1,
-              hip: 1, ads: 0, adsTime: 0.3, adsFov: 45, recoil: [5, 1], reload: 2.4, reloadEmpty: 2.4, move: 0.86, tech: 'anvil', desc: 'For anything with a health bar.' },
+              hip: 1, ads: 0, adsTime: 0.3, adsFov: 45, recoil: [5, 1], reload: 2.4, reloadEmpty: 2.4, move: 0.86, tech: 'anvil', parts: { steel: 80, circuit: 60, motor: 20 }, make: 24, desc: 'For anything with a health bar.' },
 };
 export const MELEE = { dmg: 160, range: 2.8, time: 0.5 };
 export const GRENADE = { dmg: 170, radius: 6.5, fuse: 2.6, max: 3, regen: 22, speed: 17 };
@@ -263,12 +268,12 @@ export const VEHICLES = {
   },
 };
 
-// How hard the government tries. budget = how many come, hp and dmg = how good they are, gap = how long you get between assaults.
+// arms = guns you land with besides the knife. How hard the government tries. budget = how many come, hp and dmg = how good they are, gap = how long you get between assaults.
 export const DIFFS = {
-  recruit:  { name: 'Recruit',  budget: .7,  hp: .85, dmg: .65, gap: 1.25, desc: 'Fewer of them, worse shots, and longer to build. A good first run.' },
-  regular:  { name: 'Regular',  budget: 1,   hp: 1,   dmg: 1,   gap: 1,    desc: 'The intended fight. You will need walls, autoguns and a working factory.' },
-  veteran:  { name: 'Veteran',  budget: 1.35, hp: 1.12, dmg: 1.25, gap: .9, desc: 'Bigger assaults, closer together. Expect to rebuild.' },
-  deniable: { name: 'Deniable', budget: 1.75, hp: 1.25, dmg: 1.55, gap: .8, final: true, desc: 'We told them you were coming. If the core falls, the run is over for good.' },
+  recruit:  { name: 'Recruit',  budget: .7,  hp: .85, dmg: .65, gap: 1.25, arms: ['sidekick'], desc: 'Fewer of them, worse shots, and longer to build. A good first run.' },
+  regular:  { name: 'Regular',  budget: 1,   hp: 1,   dmg: 1,   gap: 1,    arms: ['sidekick'], desc: 'The intended fight. You will need walls, autoguns and a working factory.' },
+  veteran:  { name: 'Veteran',  budget: 1.35, hp: 1.12, dmg: 1.25, gap: .9, desc: 'You land with only a knife. Bigger assaults, closer together. Expect to rebuild.' },
+  deniable: { name: 'Deniable', budget: 1.75, hp: 1.25, dmg: 1.55, gap: .8, final: true, desc: 'You land with only a knife, and we told them you were coming. If the core falls, the run is over for good.' },
 };
 // The assaults he plans himself, one for every order you ship. after = orders delivered; it is the next assault after that.
 export const SETS = [
@@ -302,17 +307,19 @@ export const STREAKS = {
   gunship: { name: 'Overwatch',    need: 4000, key: 'KeyV', desc: 'A gunship circles and fires for 25 s.' },
 };
 
-// Research. Thirteen branches, ten tiers. cost = data items the labs work through; intel is taken, everything else is made.
+// Research. Fourteen branches, ten tiers. cost = data items the labs work through; intel is taken, everything else is made.
 // fx keys multiply into G.mods, except the ones in ADDS (research.js), which add. path = on the shortest road to the transmitter.
 // repeat = can be studied again and again, each time this much dearer.
-export const BRANCHES = [['industry', 'Industry', 'New machines and materials'], ['factory', 'Factory', 'More, faster'], ['mining', 'Mining', 'What is under it all'], ['power', 'Power', 'Keeps the rest moving'], ['science', 'Science', 'Faster research'], ['rail', 'Railway', 'Bulk, at speed'], ['motor', 'Motor pool', 'Vehicles and trucks'], ['defence', 'Defence', 'Walls and turrets'], ['guns', 'Guns', 'New weapons'], ['ammo', 'Handling', 'Every gun you carry'], ['asset', 'Asset 11', 'You'], ['sky', 'Air support', 'Friends in high places'], ['operation', 'Operation', 'How this ends']];
+export const BRANCHES = [['industry', 'Industry', 'New machines and materials'], ['factory', 'Factory', 'More, faster'], ['mining', 'Mining', 'What is under it all'], ['power', 'Power', 'Keeps the rest moving'], ['science', 'Science', 'Faster research'], ['rail', 'Railway', 'Bulk, at speed'], ['motor', 'Motor pool', 'Vehicles and trucks'], ['defence', 'Defence', 'Walls and turrets'], ['arms', 'Automatics', 'Guns to build at the core'], ['guns', 'Guns', 'More of them, then better'], ['ammo', 'Handling', 'Every gun you carry'], ['asset', 'Asset 11', 'You'], ['sky', 'Air support', 'Friends in high places'], ['operation', 'Operation', 'How this ends']];
 export const TIERS = [['Arrival', 'Field data'], ['Foothold', 'Supply data'], ['Expansion', 'Supply data'], ['Escalation', 'Combat data'], ['Industry', 'Industrial data'], ['Overreach', 'Industrial data'], ['Signals', 'Signals data'], ['Leverage', 'State secrets'], ['Collapse', 'State secrets'], ['Regime change', 'All of it, by the thousand']];
 export const DATA = ['sci_red', 'sci_green', 'sci_blue', 'sci_purple', 'sci_yellow', 'sci_white', 'intel']; // what a lab takes
 export const TECH = {
-  brute: { name: 'Brute 12 shotgun', branch: 'guns', tier: 1, cost: { sci_red: 25 }, unlock: { weapon: 'brute' }, short: 'Unlocks a shotgun', desc: 'Settles things at close range. Needs shells: copper, iron and coal.' },
-  longbow: { name: 'Longbow .50', branch: 'guns', tier: 2, cost: { sci_red: 100, sci_green: 50 }, req: ['brute'], unlock: { weapon: 'longbow' }, short: 'Unlocks a sniper rifle', desc: 'Punches through three targets in a line. Uses four rifle rounds a shot.' },
-  hailstorm: { name: 'HS-9 Hailstorm', branch: 'guns', tier: 3, cost: { sci_red: 200, sci_green: 150 }, req: ['longbow'], unlock: { weapon: 'hailstorm' }, short: 'Unlocks a light machine gun', desc: 'A belt of 125 and no interest in saving any of it.' },
-  anvil: { name: 'Anvil launcher', branch: 'guns', tier: 4, cost: { sci_red: 350, sci_green: 350, sci_blue: 150, intel: 12 }, req: ['hailstorm'], unlock: { weapon: 'anvil' }, short: 'Unlocks a rocket launcher', desc: 'For excavators, and anyone standing near one. Needs rockets.' },
+  wasp: { name: 'Wasp 9 submachine gun', branch: 'arms', tier: 1, cost: { sci_red: 20 }, unlock: { weapon: 'wasp' }, short: 'A submachine gun to build', desc: 'Your first automatic. Fires rifle rounds, eats them quickly, and prefers company at close range.' },
+  kestrel: { name: 'KR-7 Kestrel', branch: 'arms', tier: 2, cost: { sci_red: 90 }, req: ['wasp'], unlock: { weapon: 'kestrel' }, short: 'An assault rifle to build', desc: 'The one the brochure had on the cover. It needs steel: put iron plates through a furnace a second time.' },
+  hailstorm: { name: 'HS-9 Hailstorm', branch: 'arms', tier: 3, cost: { sci_red: 200, sci_green: 150 }, req: ['kestrel'], unlock: { weapon: 'hailstorm' }, short: 'A light machine gun to build', desc: 'A belt of 125 and no interest in saving any of it.' },
+  brute: { name: 'Brute 12 shotgun', branch: 'guns', tier: 1, cost: { sci_red: 25 }, unlock: { weapon: 'brute' }, short: 'A shotgun to build', desc: 'Settles things at close range. Needs shells: copper, iron and coal.' },
+  longbow: { name: 'Longbow .50', branch: 'guns', tier: 2, cost: { sci_red: 100, sci_green: 50 }, req: ['brute'], unlock: { weapon: 'longbow' }, short: 'A sniper rifle to build', desc: 'Punches through three targets in a line. Uses four rifle rounds a shot.' },
+  anvil: { name: 'Anvil launcher', branch: 'guns', tier: 4, cost: { sci_red: 350, sci_green: 350, sci_blue: 150, intel: 12 }, req: ['longbow'], unlock: { weapon: 'anvil' }, short: 'A rocket launcher to build', desc: 'For excavators, and anyone standing near one. Needs rockets.' },
   match: { name: 'Match barrels', branch: 'guns', tier: 5, cost: { sci_red: 500, sci_green: 500, sci_blue: 400, sci_purple: 150 }, req: ['anvil'], fx: { recoil: .6, crit: 1.3 }, short: '40% less recoil, 30% harder headshots', desc: 'Every gun you own, built the way the brochure showed it.' },
   apcore: { name: 'Penetrator rounds', branch: 'guns', tier: 6, cost: { sci_red: 700, sci_green: 700, sci_blue: 600, sci_purple: 400 }, req: ['match'], fx: { ap: 2.5 }, short: 'Bullets do 2.5 times as much to armour', desc: 'A rifle still will not stop a tank. It will now be noticed by one.' },
   trigger: { name: 'Lighter triggers', branch: 'guns', tier: 7, cost: { sci_red: 900, sci_green: 900, sci_blue: 800, sci_purple: 600, sci_yellow: 300 }, req: ['apcore'], fx: { rof: 1.15 }, short: 'Every gun fires 15% faster', desc: 'The safety officer has asked for it in writing. We have sent him a pen.' },

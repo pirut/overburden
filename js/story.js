@@ -14,7 +14,7 @@ export const BRIEF = {
   lead: 'In mining, overburden is whatever sits on top of the thing you came for and has to be removed. In Tarvania, that is the government.',
   body: [
     'You are Asset 11, the one success of a military program that was officially a study of back pain. You are stronger, faster and harder to discourage than a person ought to be. Assets 1 to 10 went into consulting.',
-    'You will land alone and hold your ground until President for Life Orlo Vant is no longer either of those things.',
+    'You will land alone, with a knife and at best a pistol, because anything larger would have needed a form. Every other gun you build yourself. Hold your ground until President for Life Orlo Vant is no longer either of those things.',
     'The budget committee approved the invasion but not the ammunition, so you have been issued a factory.',
     'On paper you are in exports. Fill six orders, each bigger than the last, and the country will quietly stop being his. That takes thousands of crates, so it takes a very large factory, and more than one hole in the ground.',
     'Then build a transmitter the size of the problem and announce that he has resigned. He will find out when everybody else does.',
@@ -31,6 +31,12 @@ const REGIMES = [
 ];
 
 const LINES = {
+  knifeonly: 'Customs have kept your luggage. They let you have the letter opener. The core can make you a pistol.',
+  gun_wasp: 'The paperwork calls that a stapler. Please keep it away from the paperwork.',
+  gun_brute: 'A shotgun. For the pigeons, if anybody asks. There are no pigeons.',
+  gun_kestrel: 'That is an assault rifle. You were not issued an assault rifle, and we would like that to remain true.',
+  gun_hailstorm: 'We have costed that trigger. Please think of it as a subscription.',
+  gun_anvil: 'The launcher is ready. The safety leaflet is in Tarvanian and mostly pictures of people running.',
   land: 'Asset 11, this is Control. Welcome to Tarvania. Officially, you are a trade delegation.',
   climate: 'Tarvania has seven climates and one export. We are here about the export.',
   drill: 'That is a mining drill. Good. Legal says it only counts as looting if you leave.',
@@ -169,12 +175,12 @@ export function createStory(G) {
 
   G.bus.on('mode', ({ mode, prev }) => { if (mode === 'play' && prev === 'over' && heir) { queue = [{ text: `There is a new one: ${heir.name}. We like this one even less.`, at: G.time.now + 1.5 }]; t = 0; heir = null; } });
   const on = (e, f) => G.bus.on(e, d => { if (G.state.mode === 'play') f(d ?? {}); });
-  G.bus.on('mode', ({ mode, prev }) => { if (mode === 'play' && prev === 'infil' && (G.state.wave | 0) === 0) S.say('land', 1.5); });
+  G.bus.on('mode', ({ mode, prev }) => { if (mode === 'play' && prev === 'infil' && (G.state.wave | 0) === 0) { S.say('land', 1.5); if (!G.arms.has('sidekick')) S.say('knifeonly', 7); } });
   on('place', ({ ent, silent }) => { if (silent) return; if (ent?.type === 'drill') S.say('drill', 2); if (ent?.type === 'turret') S.say('turret', 2); if (ent?.type === 'solar') S.say('sunny', 2); if (ent?.type === 'turbine') S.say('turbine', 3); if (ent?.type === 'radio' && G.net?.online) S.say('relay', 2); });
   on('craft', ({ item }) => { if (item === 'rounds') S.say('rounds', 1); if (item === 'crude') S.say('oil', 1.5); if (item === 'bauxite') S.say('bauxite', 1.5); });
   on('order:done', ({ id }) => S.say(`o_${id}`, 2)); on('order:put', () => { if ((G.orders?.frac ?? 0) >= .5) S.say('half', 1); }); on('freight:go', () => S.say('freight', 1)); on('freight:lost', () => S.say('truckgone', 2));
   on('rail:lay', () => { S.say('track', 1.5); if ([...G.rails.segs.values()].some(s => s.k.includes(2))) S.say('tunnel', 5); }); on('land:done', () => S.say('blast', 1)); on('rail:go', () => S.say('train', 2)); on('rail:in', () => S.say('trainin', 2)); on('rail:lost', () => S.say('traingone', 2)); on('rail:board', () => S.say('board', 3)); on('enemy:kill', ({ src }) => { if (src === 'train') S.say('trainkill', 2); });
-  on('biome', () => S.say('climate', 3));
+  on('gun:take', ({ id }) => S.say(`gun_${id}`, 2)); on('biome', () => S.say('climate', 3));
   on('wave:warn', ({ wave, set }) => { if (set) { S.say(`s_${set}`); return; } if (wave === 1) S.say('warn1'); if (wave === 4) S.say('army'); if (wave % G.cfg.WAVES.bossEvery === 0) S.say('dredge'); });
   on('command:level', ({ level }) => S.say(`g${level}`, 3)); on('enemy:backup', () => S.say('c_help', .5)); on('convoy:go', ({ seen }) => { if (seen) S.say('c_convoy', 1); });
   on('enemy:spawn', ({ enemy: e }) => { if (e?.vehicle && G.state.mode === 'play') S.say(`v_${e.type}`, 2.5); }); on('enemy:kill', ({ enemy: e }) => { if (e?.type === 'tank') S.say('v_tankdown', 2); }); on('veh:ready', ({ kind }) => S.say(kind === 'tank' ? 'v_minetank' : 'v_mine', 1));

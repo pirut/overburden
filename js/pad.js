@@ -80,7 +80,7 @@ export function createPad(G, U) {
   const turnBy = r => { G.player.yaw -= r; };
   // The left trackpad is a wheel of your guns: slide to one, press to take it. In the middle: the one you had before.
   let pickAt = -2, wheelSig = ''; function guns() {
-    const t = sx.L, own = G.weapons.owned ?? [], on = t.on && SC.kind !== 2015 && own.length > 1; show(wheel, on); if (!on) { pickAt = -2; return; } const sig = own.join() + G.weapons.cur; if (sig !== wheelSig) { wheelSig = sig; wheel.replaceChildren(...own.map((id, i) => { const n = el('span', id === G.weapons.cur ? 'cur' : '', svg(gun(id)), el('b', '', C.WEAPONS[id].name)), a = i / own.length * Math.PI * 2; n.style.transform = `translate(-50%,-50%) translate(${(Math.sin(a) * 8.6).toFixed(2)}rem,${(-Math.cos(a) * 6.4).toFixed(2)}rem)`; return n; })); }
+    const t = sx.L, own = G.weapons.owned ?? [], on = t.on && SC.kind !== 2015 && own.length > 1; show(wheel, on); if (!on) { pickAt = -2; return; } const sig = own.join() + G.weapons.cur; if (sig !== wheelSig) { wheelSig = sig; wheel.replaceChildren(...own.map((id, i) => { const n = el('span', id === G.weapons.cur ? 'cur' : '', svg(gun(id)), el('b', '', C.WEAPONS[id].name)), a = i / own.length * Math.PI * 2; n.style.transform = `translate(-50%,-50%) translate(${(Math.sin(a) * (own.length > 5 ? 12.4 : 8.6)).toFixed(2)}rem,${(-Math.cos(a) * (own.length > 5 ? 8.6 : 6.4)).toFixed(2)}rem)`; return n; })); }
     const r = Math.hypot(t.x, t.y), i = r < .32 ? -1 : Math.round(((Math.atan2(t.x, -t.y) / (Math.PI * 2) + 1) % 1) * own.length) % own.length; if (i !== pickAt) { if (pickAt !== -2) SC.tick(1); pickAt = i; [...wheel.children].forEach((n, j) => n.classList.toggle('on', j === i)); }
     if (hitL) { if (i < 0) tap('KeyQ'); else G.weapons.equip(own[i]); }
   }
@@ -142,6 +142,7 @@ export function createPad(G, U) {
     if (map) { if (steam) { top.pan(mv.rx * .45, mv.ry * .45); if (mv.ly) top.zoom(Math.pow(3, mv.ly)); if (sx.R.click && !leftWas) top.point(); leftWas = sx.R.click; } top.pan(ax.lx * dt, ax.ly * dt); if (Math.abs(ax.ry) > .1) top.zoom(Math.pow(4, ax.ry * dt)); if (hit(A)) top.point(); if (hit(X)) top.home(); if (hit(B) || hit(VIEW)) U.close(); return; }
     const x = on(RIGHT) || ax.lx > .55 ? 1 : on(LEFT) || ax.lx < -.55 ? -1 : 0, y = on(DOWN) || ax.ly > .55 ? 1 : on(UP) || ax.ly < -.55 ? -1 : 0, d = x || y ? Math.abs(ax.ly) > Math.abs(ax.lx) || !x ? [0, y] : [x, 0] : null, key = d ? d.join() : null; // one step, then a pause, then steady steps
     if (d) { free = false; curT = 0; } if (key !== repDir) { repDir = key; rep = .36; if (d) go(...d); } else if (d && (rep -= dt) <= 0) { rep = .1; go(...d); }
+    if (top?.tab && (hit(LB) || hit(RB))) { top.show(top.tab === 'guns' ? 'parts' : 'guns'); focusSoon(); }
     if (steam) pointer(dt); if (Math.abs(ax.ry) > .15) scroller()?.scrollBy(0, ax.ry * 900 * dt); if (Math.abs(ax.rx) > .15) { const s = scroller(); if (s) s.scrollLeft += ax.rx * 900 * dt; }
     if (hit(A)) { const a = document.activeElement, L = list(); if (!L.includes(a)) focusSoon(); else press_(a); }
     if (hit(B) || hit(MENU) && top?.name === 'pause') { if (top) U.close(); } if (hit(X) && top?.name === 'research') U.close();

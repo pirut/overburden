@@ -136,7 +136,8 @@ export function createViewmodel(G) {
       g.mat.userData.uHeat.value = clamp((A.heat ?? 0) * 1.25 - .22, 0, 1);
 
       // -- left hand off the gun
-      let prop = null, act = 0; if (A.melee != null) { track(MELEE_SWING.g, A.melee, g6); acc(g6, 1); track(MELEE_SWING.l, A.melee, m6); act = smoothstep(A.melee, 0, .1) * (1 - smoothstep(A.melee, .8, 1)); prop = props.pick; }
+      let prop = null, act = 0; if (A.melee != null && W.swings) { track(W.swings[A.slash], A.melee, g6); acc(g6, 1); }
+      else if (A.melee != null) { track(MELEE_SWING.g, A.melee, g6); acc(g6, 1); track(MELEE_SWING.l, A.melee, m6); act = smoothstep(A.melee, 0, .1) * (1 - smoothstep(A.melee, .8, 1)); prop = props.pick; }
       else if (A.nade != null) { track(NADE.g, A.nade, g6); acc(g6, 1); track(NADE.l, A.nade, m6); act = smoothstep(A.nade, 0, .16) * (1 - smoothstep(A.nade, .78, 1)); prop = A.nade < NADE.release ? props.grenade : null; }
       if (tool) { pos.y += A.placed > 0 ? Math.sin(A.placed * PI) * 6 : 0; }
 
@@ -180,5 +181,5 @@ export function createViewmodel(G) {
     G.vmScene.environmentRotation.set(-(P.pitch ?? 0), -(P.yaw ?? 0), 0, 'YXZ'); if (G.scene.environmentIntensity !== undefined) G.vmScene.environmentIntensity = G.scene.environmentIntensity * 1.15;
     light = damp(light, 0, 26, dt); if (light < .02) light = 0; flash.intensity = light * (cur.id === 'brute' || cur.id === 'longbow' || cur.id === 'anvil' ? .62 : .36); const m = cur.D.muzzle; flash.position.set(m[0] * MM - .05, m[1] * MM + .09, -m[2] * MM - .07).applyMatrix4(cur.holder.matrix);
   }
-  M.show('kestrel'); return M;
+  M.show('knife'); return M;
 }

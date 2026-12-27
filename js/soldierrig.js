@@ -66,7 +66,7 @@ export function createRig(G, { height = () => 0, step } = {}) {
 
   // ---- being hit ------------------------------------------------------------------------------------------------------
   // enemies.js gives every hit a push along the bullet; this adds what depends on where it landed. x y z are kept relative to his feet.
-  const CALIBRE = { sidekick: .85, kestrel: .95, hailstorm: 1.15, longbow: 1.3, brute: 1, melee: 1.05 };
+  const CALIBRE = { sidekick: .85, wasp: .8, kestrel: .95, hailstorm: 1.15, longbow: 1.3, brute: 1, melee: 1.05 };
   G.bus?.on?.('enemy:hit', ({ enemy: e, point: p, by, weapon, amount = 10, weak, killed, explosive }) => {
     const a = e?.a; if (!a?.hit || !e.soldier || !p || explosive) return; const H = a.hit, sz = e.size || 1, from = by !== undefined ? G.players?.byId?.(by)?.pos : null; H.x = p.x - e.pos.x; H.y = p.y - e.pos.y; H.z = p.z - e.pos.z; H.at = G.time.now; H.gun = weapon; H.near = from ? hypot(p.x - from.x, p.z - from.z) : 9; if (killed || !from) return;
     let dx = e.pos.x - from.x, dz = e.pos.z - from.z; const l = hypot(dx, dz) || 1, h = H.y / sz, k = clamp(amount / 45, .3, 1.5) / (e.type === 'heavy' ? 1.5 : 1); dx /= l; dz /= l; const c = cos(e.yaw), s = sin(e.yaw), side = H.x * c - H.z * s, back = -(dx * s + dz * c);

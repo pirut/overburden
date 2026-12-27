@@ -44,7 +44,7 @@ export function createTouch(G, U) {
   btn('pau', 'Pause', art('M8 5v14M16 5v14'), null, () => { G.pause(); if (!U.blocking) U.open('pause'); }, { top: true });
   const bldB = btn('bld', 'Build', null, pulse('KeyB'), null, { top: true, word: 'Build' }), tacB = btn('tac', 'Factory view', null, null, back, { top: true, word: 'Factory' });
   btn('lab', 'Research', null, null, () => U.open('research'), { top: true, word: 'Research' });
-  btn('stk tac2', 'Stock and hand crafting', null, null, () => U.open('fabricate'), { top: true, word: 'Stock' }); btn('ord tac2', 'Export orders', null, null, () => U.open('orders'), { top: true, word: 'Orders' });
+  btn('stk tac2', 'Fabricator: guns, parts, stock', null, null, () => U.open('fabricate'), { top: true, word: 'Stock' }); btn('ord tac2', 'Export orders', null, null, () => U.open('orders'), { top: true, word: 'Orders' });
   const radB = btn('rad', 'Radio, hold to talk', glyph('radio'), () => I.press('KeyY'), () => I.release('KeyY'), { top: true }); radB.hidden = true; G.bus.on('net:state', () => { radB.hidden = !G.net.voiceLine?.(); });
   // building
   let del = false; const setDel = on => { del = on; cls(delB, 'held', on); };
@@ -111,7 +111,7 @@ export function createTouch(G, U) {
 
   let semi = 0, burst = 0, pause = 0; rest();
   function auto(dt) { // automatic fire: hold the trigger while the sights are on somebody, and pull it again and again for guns that need it
-    const w = C.WEAPONS[G.weapons.cur], P = G.player, can = set.autofire && !G.build.active && !P.ride && P.alive && !U.tactical && !w.projectile && (!w.scope || P.adsT > .9), on = can && aid.on; semi -= dt;
+    const w = C.WEAPONS[G.weapons.cur], P = G.player, can = set.autofire && !G.build.active && !P.ride && P.alive && !U.tactical && !w.projectile && !w.melee && (!w.scope || P.adsT > .9), on = can && aid.on; semi -= dt;
     if (!on) { trigger('auto', false); return; } if (lock) running(false); if (w.auto) { /* from the hip it fires in short bursts, because a long one hits nothing */ if ((pause -= dt) > 0) { trigger('auto', false); return; } trigger('auto', true); burst = P.adsT < .5 && aid.near > 7 ? burst + dt : 0; if (burst > .42) { burst = 0; pause = .24; } } else if (holds.has('auto')) trigger('auto', false); else if (semi <= 0) { semi = Math.max(.12, 60 / w.rof); I.next.push(() => trigger('auto', true)); }
   }
   return {

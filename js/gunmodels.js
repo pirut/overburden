@@ -1,4 +1,4 @@
-// The six guns, the build projector and what a left hand carries. Authored in millimetres
+// The seven guns, the knife, the build projector and what a left hand carries. Authored in millimetres
 // (x right, y up, z toward the muzzle, origin at the pistol grip) with GunKit; see gunkit.js.
 // Present-day finishes: anodised and parkerised blacks, tan polymer. Bare metal only where metal rubs metal.
 //
@@ -104,6 +104,40 @@ const build = {
     k.prof([...L.map(y => [mz(y, 0), y]), ...[...L].reverse().map(y => [mz(y, 1), y - 7 * (60 - y) / 157])], 22.6, { ...POLY, b: 2.4, n: 2 }); for (let i = 0; i < 6; i++) { const y = 0 - i * 15; k.prof([[mz(y, 0) + 1, y], [mz(y, 0) + 1.6, y - 5], [mz(y, 1) - 22, y - 8.6], [mz(y, 1) - 22, y - 3.4]], 24.4, { ...POLY, b: .8 }); }
     for (const s of [-1, 1]) for (let i = 0; i < 9; i++) { const y = 2 - i * 9.6; k.box(1.2, 10.2, 13, { ...HOLE, c: 0x171410, at: [s * 11.2, y - 4, mz(y, 1) - 13.5], rot: [.05 + i * .02, 0, 0], b: .3 }).rod(3.2, 3.2, mz(y, 1) - 19, mz(y, 1) - 8.4, s * 8.9, y - 4, { ...BRASS, seg: 10 }); }
     k.prof([[121, -92], [120, -103], [186, -112], [190, -100], [182, -96]], 27, { ...POLY, b: 2.6, n: 2 }); round(k, 3.4, 62, 106, 52, 4.8); round(k, -3.4, 55, 106, 52, 4.8);
+  },
+
+  // Compact submachine gun: black receiver, grey handguard, slim straight magazine, stock on two rods
+  wasp(k) {
+    const GREY = { c: 0x55585b, m: .1, r: .6, w: .2 }; grip(k, { w: 28.4 }); trigger(k); guard(k, 30, 90, 50, 13, 11.4);
+    k.prof([[-58, 66], [-58, 57], ...smooth([[-52, 51], [-42, 47], [-34, 44]], 3), [92, 44], [96, 58], [96, 66]], 23, { ...ANO, b: 2.4, n: 2 }).prof([[90, 66], [90, 40], ...smooth([[93, 28], [95, 20], [96, 14]], 2), [146, 11], ...smooth([[148, 22], [150, 36], [154, 48]], 2), [154, 66]], 27, { ...ANO, b: 3, n: 3 }).prof([[94, 20], [94, 10], [147, 7], [149, 18]], 30.4, { ...ANO, b: 2.6, n: 2, w: .62 });
+    for (const s of [-1, 1]) { k.prof([[103, 56], [103, 30], [141, 28], [141, 56]], .9, { ...ANO, x: s * 13.6, b: .4 }).pin(3.6, 1.4, s * 12.6, 55, -46, { ...NIT, w: .5 }).pin(3.6, 1.4, s * 13.4, 60, 147, { ...NIT, w: .5 }).pin(2.1, .8, s * 11.8, 51, 33, NIT).pin(2.1, .8, s * 11.8, 57, 52, NIT); if (!k.lite) for (let i = 0; i < 4; i++) k.box(1, 1.3, 26, { ...ANO, at: [s * 14, 33 + i * 5, 122], b: .3 }); }
+    selector(k, 11.6, 55, 4); k.prof([[98, 62], [114, 62], [114, 50], [98, 48]], 4, { ...ANO, x: 13, b: 1.6, n: 2 }).pin(4.4, 4, 15.4, 55.6, 106, { ...NIT, w: .6 }).text('SAFE', -11.75, 65, 24, 1.8).text('W9  40817', -14.2, 47, 138, 2.6).text('9 MM', -14.2, 42.4, 138, 1.9);
+    // one-piece upper with a short port
+    const U = [[-12, 60], [12, 60], [15.6, 65], [16, 84], [13.6, 94], [10.4, 104.8], [-10.4, 104.8], [-13.6, 94], [-16, 84], [-15.6, 65]], O = [[-12, 60], [12, 60], [15.6, 65], [15.8, 71], [7.4, 71], [7.4, 88], [15, 88], [13.6, 94], [10.4, 104.8], [-10.4, 104.8], [-13.6, 94], [-16, 84], [-15.6, 65]];
+    k.sec(U, -60, 48, { ...ANO, b: 1.4, n: 2, soft: .72 }).sec(O, 48, 92, { ...ANO, b: .25, soft: .72 }).sec(U, 92, 168, { ...ANO, b: 1.2, n: 2, soft: .72 }).chip(.8, 16.4, 44, { ...HOLE, at: [6.8, 79.4, 70] }).line(32, .5, 164, [0, 67.8, 34]).rail(-56, 164, 104.6);
+    k.prof([[34, 92], [47, 92], [47, 74], ...smooth([[42, 73], [37, 80], [34, 90]], 3)], 6.4, { ...ANO, x: 16.2, b: 2, n: 2, w: .5 }).box(.7, 6, 74, { ...HOLE, at: [-15.95, 82, 112], b: .1 }).box(1, 1.2, 76, { ...ANO, w: .7, at: [-16.1, 85.8, 112], b: .3 }).box(1, 1.2, 76, { ...ANO, w: .7, at: [-16.1, 78.2, 112], b: .3 });
+    // short grey handguard with a hand stop
+    const R = rrect(42, 45, 11, 0, 79, 4); k.sec(R, 168, 300, { ...GREY, b: 2.4, n: 3, holes: [circle(14, 20, 0, 78)] }).sec(rrect(43.6, 46.6, 11.6, 0, 79, 4), 168, 176, { ...GREY, b: 1.2, holes: [circle(14, 20, 0, 78)] }).rail(170, 298, 104.6, { ...GREY, w: .3 });
+    for (const s of [-1, 1]) { for (let i = 0; i < 3; i++) k.prof(slot(184 + i * 37, 212 + i * 37, 75.6, 82.4, 4), 1.6, { ...HOLE, x: s * 20.7, b: .2 }); if (!k.lite) for (let i = 0; i < 8; i++) k.box(1.2, 11, 2, { ...GREY, at: [s * 20.8, 64, 186 + i * 13], rot: [.3, 0, 0], b: .4 }); }
+    k.prof([[270, 58], ...smooth([[276, 48], [283, 36], [292, 31]], 3), [299, 33], [301, 58]], 24, { ...POLY, b: 4, n: 3 });
+    // barrel, collar and brake
+    k.rod(9, 8.4, 168, 330, 0, 78, HEAT).pipe(9, 13.4, 298, 306, 0, 78, { ...PARK, w: .5, seg: 22 }); flider(k, 0, 78, 324, 10.4, 34, 4);
+    // stock: end plate, two rods, a thin shoulder piece with a pad
+    k.bar(32, 50, -68, -58, 0, 82, 7, { ...PARK, w: .45, b: 2 }); for (const s of [-1, 1]) k.rod(4.6, 4.6, -262, -60, s * 12.4, 86, { ...STEEL, c: 0x3b3d3f, w: .4 }).pin(2.6, 1.2, s * 17, 86, -63, NIT); for (let i = 0; i < 4; i++) k.pin(1.6, 1, 17, 86, -110 - i * 24, HOLE);
+    k.prof([[-254, 100], [-250, 92], [-250, 74], ...smooth([[-253, 50], [-258, 22], [-262, -6]], 3), [-276, -6], [-276, 100]], 30, { ...POLY, b: 5, n: 3, holes: [[[-260, 62], [-265, 24], [-268, 12], [-270, 14], [-270, 64], [-266, 68]]] }).prof([[-275, -9], ...smooth([[-284, -4], [-288, 30], [-288, 70], [-284, 98]], 3), [-275, 102]], 31, { ...RUB, b: 5, n: 3 }).bar(34, 13, -252, -238, 0, 86, 5, { ...POLY, b: 2.4, n: 2 });
+    dot(k, 112, 58, 33.6);
+    k.bone('bolt').rod(8, 8, -10, 88, 0, 79, { ...STEEL, c: 0x4d4f51 }).box(8, 14, 40, { ...STEEL, c: 0x54575a, at: [4, 79, 66], b: 1.4 }).box(8, 6, 11, { ...NIT, at: [-18.6, 82, 142], b: 1.2 }); k.push([-21.6, 82, 142], [0, -Math.PI / 2, 0]).sec(toothed(5.4, 12, .6, 0, 0, .6), 0, 19, { ...NIT, w: .7, b: .8 }).pop();
+    k.bone('mag', [0, 20, 121]).prof([[105, 64], [106, -30], [110, -132], [140, -136], [137, -30], [136, 58]], 20, { ...PARK, b: 1.8, n: 2 }).prof([[108, -131], [107, -143], [145, -148], [143, -134]], 25, { ...POLY, b: 2.4, n: 2 }); for (const s of [-1, 1]) { k.prof([[112, 0], [116, -122], [119, -122], [115, 0]], 1, { ...PARK, x: s * 10.1, b: .4 }); for (let i = 0; i < 8; i++) k.pin(1.8, .5, s * 10, -8 - i * 14, 127 + i * .5, BRASS); } round(k, 0, 66, 107, 29, 4.7);
+  },
+
+  // Fighting knife, held like a hammer: handle on the axis of the pistol grips, blade up, edge forward
+  knife(k) {
+    k.prof([...smooth([[15, 40], [11, 27], [15, 10], [10, -8], [10, -30], [5, -58]], 4), ...smooth([[-27, -60], [-26, -40], [-24, -16], [-19, 6], [-18, 24], [-17, 40]], 4)], 24, { ...FDE, b: 8, n: 4 }).prof([...smooth([[17, 42], [13, 27], [17, 10], [12, -8], [12, -30], [7, -61]], 4), ...smooth([[-29, -63], [-28, -40], [-26, -16], [-21, 6], [-20, 24], [-19, 42]], 4)], 6, { ...PARK, b: 1.2 });
+    if (!k.lite) for (let i = 0; i < 12; i++) { const y = 30 - i * 7; for (const s of [-1, 1]) k.box(1.4, 2, 20 - i * .2, { ...FDE, c: 0x5c4e3a, at: [s * 11.8, y, -1 - i * .9], b: .5 }); } for (const s of [-1, 1]) for (const p of [[-3, 26], [-9, -42]]) k.pin(3, 1.6, s * 11.6, p[1], p[0], { ...NIT, w: .6 });
+    k.prof([[-28, 40], [-31, 46], [-28, 50], [24, 50], [31, 47], [33, 42], [26, 41]], 19, { ...PARK, w: .55, b: 2, n: 2 }).prof([[9, -59], [7, -69], [-30, -72], [-32, -61]], 17, { ...PARK, w: .55, b: 2.6, n: 2, holes: [circle(3, 12, -16, -66)] });
+    // blade: dark flats, a bright ground edge, a clipped point, serrations at the root of the spine
+    const D = { c: 0x2c2e30, m: .7, r: .5, w: .4 }; k.prof([[-12, 50], [-12, 152], ...smooth([[-10, 168], [-4, 186], [6, 206]], 4), [10, 206], [10, 50]], 5, { ...D, b: 1.1 }).prof([[5, 58], [5, 200], [8.6, 215], ...smooth([[15.6, 196], [18.6, 172], [19, 140], [18, 100]], 4), [17, 66], [12, 58]], 3.4, { ...BRIGHT, b: 1.6, n: 1 });
+    for (const s of [-1, 1]) k.prof([[-6, 62], [-6, 146], [-2.6, 150], [-2.6, 62]], .7, { ...HOLE, c: 0x1b1c1e, x: s * 2.3, b: .1 }); if (!k.lite) { for (let i = 0; i < 6; i++) k.box(5.4, 2, 2.4, { ...BRIGHT, at: [0, 58 + i * 5, -12], b: .4 }); k.text('TD 11', -2.55, 154, 4, 3.4, 'l', { c: 0x8d9092 }); }
   },
 
   // Pump shotgun: parkerised steel, tan furniture, ribbed forend, side carrier
@@ -233,6 +267,8 @@ for (const z of [262, 330, 398]) k.screw(-8, 43.8, z, 3, 'd').screw(8, 43.8, z, 
 export const GUNS = {
   sidekick: { muzzle: [0, 66, 147], eject: [14, 72, 30], sight: [0, 87.2, -36], eye: 330 },
   kestrel: { muzzle: [0, 78, 508], eject: [22, 80, 74], sight: [0, 145.6, 58], eye: 255, lens: { at: [0, 145.6, 76], w: 26, h: 22.6, r: 4.2, kind: 0, color: 0xff2414 } },
+  wasp: { muzzle: [0, 78, 358], eject: [20, 80, 70], sight: [0, 145.6, 58], eye: 250, lens: { at: [0, 145.6, 76], w: 26, h: 22.6, r: 4.2, kind: 0, color: 0xff2414 } },
+  knife: { muzzle: [0, 214, 9], sight: [0, 100, 0], eye: 300 },
   brute: { muzzle: [0, 86, 611], eject: [24, 86, 64], sight: [0, 129, -46], eye: 225 },
   longbow: { muzzle: [0, 82, 956], eject: [24, 92, 46], sight: [0, 152, -92], eye: 90 },
   hailstorm: { muzzle: [0, 90, 672], eject: [36, 84, 146], sight: [0, 151, -26], eye: 285, lens: { at: [0, 151, -4], w: 30, h: 25.6, r: 4.2, kind: 1, color: 0xff2414 } },
@@ -240,7 +276,7 @@ export const GUNS = {
   tool: { muzzle: [0, 124, 150], sight: [0, 120, 0], eye: 300 },
 };
 // Where a third-person body puts its hands: pistol grip, support hand, magazine.
-const HOLD = { sidekick: { fore: [-8, -12, -12], mag: [0, -50, -5] }, kestrel: { fore: [0, 62, 262], mag: [0, -20, 130] }, brute: { fore: [0, 48, 330], mag: [0, 44, 70] }, longbow: { fore: [0, 60, 320], mag: [0, 0, 133] }, hailstorm: { fore: [0, 50, 345], mag: [-14, -10, 158] }, anvil: { fore: [0, 0, 221], mag: [0, 112, 420] }, tool: { fore: [0, 56, 90], mag: [0, 0, 0] } };
+const HOLD = { sidekick: { fore: [-8, -12, -12], mag: [0, -50, -5] }, kestrel: { fore: [0, 62, 262], mag: [0, -20, 130] }, wasp: { fore: [0, 60, 232], mag: [0, -30, 122] }, knife: { fore: [-8, -12, -12], mag: [0, 0, 0] }, brute: { fore: [0, 48, 330], mag: [0, 44, 70] }, longbow: { fore: [0, 60, 320], mag: [0, 0, 133] }, hailstorm: { fore: [0, 50, 345], mag: [-14, -10, 158] }, anvil: { fore: [0, 0, 221], mag: [0, 112, 420] }, tool: { fore: [0, 56, 90], mag: [0, 0, 0] } };
 
 const cache = new Map(), metres = p => new THREE.Vector3(p[0], p[1], -p[2]).multiplyScalar(.001);
 export function gunRig(id) { const k = new GunKit(); build[id](k); return k; }
@@ -251,4 +287,4 @@ export function gunModel(id, { full = false } = {}) {
 }
 export function gunMuzzle(id) { return metres((GUNS[id] ?? GUNS.kestrel).muzzle); }
 export function gunHold(id) { const h = HOLD[id]; return h && { grip: metres([0, 0, 0]), fore: metres(h.fore), mag: metres(h.mag) }; }
-export const GUN_IDS = ['sidekick', 'kestrel', 'brute', 'longbow', 'hailstorm', 'anvil'];
+export const GUN_IDS = ['knife', 'sidekick', 'wasp', 'kestrel', 'brute', 'longbow', 'hailstorm', 'anvil'];

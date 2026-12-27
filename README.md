@@ -10,12 +10,28 @@ This is a long campaign, meant for dozens of hours, and it takes a very big fact
 
 1. Mine, smelt and make your own ammunition. Hold the assaults that come down the roads.
 2. Ship six export orders from the export terminal (O shows them), from 300 rifle crates to 1,500 flat-packed ministries. Each one loosens the president's grip for good, and makes him angrier.
-3. Research along the marked road in the tech tree (T): 121 projects in 13 branches and 10 tiers, and 23 of them lead to the transmitter. The last tier has programmes you can repeat for as long as you like.
+3. Research along the marked road in the tech tree (T): 123 projects in 14 branches and 10 tiers, and 23 of them lead to the transmitter. The last tier has programmes you can repeat for as long as you like.
 4. Go out for what home does not have. Oil and bauxite are only found away from the base.
 5. Beat the six assaults he plans himself. The Presidential Guard comes last.
 6. Build the transmitter in five stages, give it 10 MW, and go on the air. Hold it until his grip reaches 0%.
 
 After that you can stop, or stay on and deal with whoever takes over. There are four difficulty levels.
+
+## Guns
+
+You land with a knife and a pistol. On Veteran and Deniable you land with only the knife, and the pistol is the first thing you make. Every other gun has to be researched and then built at the core, under Fabricator, Guns.
+
+| Gun | Research tier | Parts |
+| --- | --- | --- |
+| M9 Sidekick, pistol | None | 20 iron plates, 6 gears |
+| Wasp 9, submachine gun | I | 40 iron plates, 20 gears, 4 circuits |
+| Brute 12, shotgun | I | 60 iron plates, 24 gears |
+| KR-7 Kestrel, assault rifle | II | 15 steel, 40 gears, 10 circuits |
+| Longbow .50, marksman rifle | II | 40 steel, 40 gears, 15 circuits |
+| HS-9 Hailstorm, light machine gun | III | 80 steel, 80 gears, 10 motors |
+| Anvil launcher | IV | 80 steel, 60 circuits, 20 motors |
+
+One of each is enough for the whole squad: everybody collects theirs at the core or an ammo locker. Guns share number keys by kind, so pressing 1 or 2 again switches to the other one. Runs saved before this change keep the guns they had.
 
 ## The other side
 
@@ -100,6 +116,8 @@ python3 -m http.server 8000
 | C | Crouch. Slide while sprinting, press again to cancel |
 | Space | Jump, or vault |
 | Mouse | Left fires, right aims |
+| 1 to 6 | Pick a gun. Again for the other one on that key |
+| I | Fabricator: guns, parts and stock |
 | B | Build |
 | E | Use, load, repair |
 | T | Tech tree |
@@ -148,6 +166,7 @@ Reading the controller directly needs a browser with WebHID: Chrome, Edge or Ope
 
 - `js/main.js` starts everything. Each system is one module that attaches to a shared `G` object and talks over an event bus (`js/bus.js`).
 - `js/config.js` holds the numbers: weapons, enemies, machines, recipes, assaults.
+- `js/arms.js` decides which guns you have and builds the rest.
 - `js/research.js`, `js/waves.js` and `js/finale.js` are the campaign: the tech tree, the assaults and the broadcast.
 - `js/command.js` is the general on the other side: patrols, reports, convoys and how much of it there is. `js/convoys.js` draws and drives the trucks, `js/squads.js` runs each fireteam.
 - `js/vehicles.js` drives everything with an engine, theirs and yours. `js/vehiclemodels.js` builds the models.

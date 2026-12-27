@@ -13,12 +13,12 @@ const MELEE_HIT = .29;       // fraction of the swing where it connects
 // Horizontal recoil walks through this table (per shot, −1..1), so sprays can be learned.
 const DRIFT = [0, .15, -.1, .3, .55, .7, .35, -.2, -.6, -.85, -.7, -.3, .2, .65, .9, .75, .4, -.1, -.55, -.9, -.8, -.45, 0, .5, .85, .7, .25, -.3, -.7, -.6, -.2, .3];
 const CLACK = { pump: .24, bolt: .4 }; // fraction of the work cycle where its sound starts, so that the stops in the sample fall on the stops of the hand
-const FLASH = { sidekick: 'pistol', kestrel: 'rifle', brute: 'shotgun', longbow: 'heavy', hailstorm: 'rotary', anvil: 'rocket' };
+const FLASH = { sidekick: 'pistol', kestrel: 'rifle', brute: 'shotgun', wasp: 'wasp', longbow: 'heavy', hailstorm: 'rotary', anvil: 'rocket' };
 
 export function createWeapons(G) {
-  const CFG = G.cfg.WEAPONS, ORDER = Object.keys(CFG).sort((a, b) => CFG[a].slot - CFG[b].slot), V = () => new THREE.Vector3();
+  const CFG = G.cfg.WEAPONS, ORDER = Object.keys(CFG).sort((a, b) => CFG[a].slot - CFG[b].slot), tidy = () => W.owned.sort((a, b) => ORDER.indexOf(a) - ORDER.indexOf(b)), V = () => new THREE.Vector3();
   const view = createViewmodel(G), eye = V(), dir = V(), right = V(), up = V(), muzzle = V(), port = V(), vel = V(), tmp = V(), ref = Object.assign(new THREE.Object3D(), { fov: 60 }), dirs = Array.from({ length: 16 }, V); let di = 0;
-  const A = { visible: false, lower: 0, raising: true, reload: null, shell: null, since: 9, work: null, locked: false, trigger: false, heat: 0, mag: 0, melee: null, nade: null, tool: 0, placed: 0, scoped: 0 };
+  const A = { visible: false, lower: 0, raising: true, reload: null, shell: null, since: 9, work: null, locked: false, trigger: false, heat: 0, mag: 0, melee: null, nade: null, tool: 0, placed: 0, scoped: 0, slash: 0 };
   const rl = { k: 0, empty: false }, sh = { phase: 'in', k: 0 };
 
   let swap = null, swapT = 0, raise = 0, cool = 0, queued = 0, burst = 0, rest = 9, bloom = 0, reload = null, meleeT = -1, meleeDone = false, nadeT = -1, nadeOut = false, nadeRegen = 0, autoT = 0, workT = -1, ejected = true, clacked = true, wisp = 0, wispT = 0, shots = 0, last = null, toolOn = false, scoped = 0, seated = false, beat = 0, dryLock = false, run = 0, hot = false;
@@ -31,26 +31,28 @@ export function createWeapons(G) {
   const canReload = () => { const w = cfg(); return W.mag[W.cur] < magOf(w) && reserveShots(w) > 0; };
 
   const W = {
-    owned: [], cur: 'kestrel', slots: [], mag: {}, reserve: { rounds: 0, shells: 0, rockets: 0 }, reloading: null, spread: 2, grenades: G.cfg.GRENADE.max, heat: 0, spin: 0, busy: false, firing: false, view, anim: A,
+    owned: [], cur: 'knife', slots: [], mag: {}, reserve: { rounds: 0, shells: 0, rockets: 0 }, reloading: null, spread: 2, grenades: G.cfg.GRENADE.max, heat: 0, spin: 0, busy: false, firing: false, view, anim: A,
     get last() { return last; }, get nadeFrac() { return W.grenades >= maxNades() ? 1 : nadeRegen / G.cfg.GRENADE.regen * (G.mods.nadeRegen ?? 1); },
     magOf: id => magOf(CFG[id]),
     reserveMax(kind) { let m = 0; for (const id of W.owned) { const w = CFG[id]; if (w.ammo === kind) m = Math.max(m, Math.round(w.reserve * (G.mods?.mag ?? 1) * (G.mods?.reserve ?? 1)) * cost(w)); } return m; },
     addAmmo(kind, n) { if (!(kind in W.reserve)) return 0; const q = Math.max(0, Math.min(n, W.reserveMax(kind) - W.reserve[kind])); W.reserve[kind] += q; return q; },
-    give(id) { if (!CFG[id] || has(id)) return; W.owned.push(id); W.owned.sort((a, b) => CFG[a].slot - CFG[b].slot); W.mag[id] = magOf(CFG[id]); slots(); },
+    give(id) { if (!CFG[id] || has(id)) return; W.owned.push(id); tidy(); const w = CFG[id]; W.mag[id] = magOf(w); slots(); if (w.ammo) W.reserve[w.ammo] = Math.max(W.reserve[w.ammo], Math.min(W.reserveMax(w.ammo), magOf(w) * cost(w) * 2)); }, // two magazines in the box
+    // Exactly these, and what everybody lands with. The best of them in hand.
+    hold(ids) { W.owned.length = 0; for (const id of ORDER) if (CFG[id].start || [...ids].includes(id)) { W.owned.push(id); W.mag[id] = magOf(CFG[id]); } for (const k in W.reserve) W.reserve[k] = W.reserveMax(k); slots(); swap = null; A.lower = 0; take(best(), true); last = null; },
     // Swaps with animation in play, instantly otherwise (loading a save, tests).
     equip(id, instant = G.state.mode !== 'play') {
       if (!has(id) || (id === W.cur && !swap)) return false; if (instant) { take(id); swap = null; A.lower = 0; return true; }
       if (swap === id) return true; cancelReload(); if (!swap) G.bus.emit('weapon:lower', { id: W.cur }); swap = id === W.cur ? null : id; return true;
     },
-    canAds: () => !swap && !reload && A.lower < .5 && meleeT < 0 && nadeT < 0 && !toolOn && raise <= .05,
+    canAds: () => !cfg().melee && !swap && !reload && A.lower < .5 && meleeT < 0 && nadeT < 0 && !toolOn && raise <= .05,
     reset() {
       W.owned.length = 0; for (const id of ORDER) if (CFG[id].start) { W.owned.push(id); } for (const k in W.mag) delete W.mag[k]; for (const id of W.owned) W.mag[id] = magOf(CFG[id]); for (const k in W.reserve) W.reserve[k] = W.reserveMax(k); slots();
-      W.grenades = maxNades(); nadeRegen = 0; swap = null; last = W.owned[0]; raise = cool = queued = burst = bloom = autoT = 0; rest = 9; reload = null; meleeT = nadeT = workT = -1; toolOn = false; Object.assign(A, { lower: 0, reload: null, shell: null, since: 9, work: null, melee: null, nade: null, tool: 0, heat: 0 }); run = 0; hot = false; W.heat = 0; W.reloading = null; view.reset(); take(W.owned.at(-1) ?? 'kestrel', true);
+      W.grenades = maxNades(); nadeRegen = 0; swap = null; last = null; raise = cool = queued = burst = bloom = autoT = 0; rest = 9; reload = null; meleeT = nadeT = workT = -1; toolOn = false; Object.assign(A, { lower: 0, reload: null, shell: null, since: 9, work: null, melee: null, nade: null, tool: 0, heat: 0 }); run = 0; hot = false; W.heat = 0; W.reloading = null; view.reset(); take(best(), true);
     },
     update,
   };
   const maxNades = () => G.cfg.GRENADE.max + (G.mods?.grenades ?? 0);
-  const slots = () => { W.slots.length = 0; for (const id of W.owned) W.slots[CFG[id].slot] = id; };
+  const slots = () => { W.slots.length = 0; for (const id of W.owned) (W.slots[CFG[id].slot] ??= []).push(id); }, best = () => W.owned.find(id => CFG[id].slot === 2) ?? W.owned.filter(id => !CFG[id].melee).at(-1) ?? 'knife';
   function take(id, quiet) { if (id !== W.cur) last = W.cur; W.cur = id; cancelReload(); workT = -1; burst = 0; bloom = 0; cool = Math.max(0, Math.min(cool, .1)); A.since = 9; A.heat = 0; run = 0; hot = false; view.show(toolOn ? 'tool' : id); if (!quiet) G.bus.emit('weapon:switch', { id }); }
 
   // ---- reload ------------------------------------------------------------------------------
@@ -77,7 +79,7 @@ export function createWeapons(G) {
     if (k >= 1) endReload();
   }
   // The empty magazine leaves as a thing of its own. Thumbed free it falls out of the gun; pulled out by hand it is let go low on the left, just out of view.
-  const LOOSE = { sidekick: 0, kestrel: 1, longbow: 2, hailstorm: 3 }, ev = { pos: V(), time: 0, kind: '', weapon: '', surface: '' };
+  const LOOSE = { sidekick: 0, kestrel: 1, wasp: 4, longbow: 2, hailstorm: 3 }, ev = { pos: V(), time: 0, kind: '', weapon: '', surface: '' };
   const landing = (p, vy, g) => { const y = G.world?.groundAt?.(p.x, p.z, p.y) ?? 0, h = Math.max(0, p.y - y); ev.pos.set(p.x, y, p.z); ev.surface = G.world?.surfaceAt?.(p.x, p.z) ?? 'dirt'; return ev.time = (vy + Math.sqrt(vy * vy + 2 * g * h)) / g; };
   function dropMag(free) {
     const part = LOOSE[W.cur]; if (part === undefined || !A.visible) return; basis(); view.magAt(port, ref); if (free) port.multiplyScalar(1.15); else port.set(-.2, -.46, -.42); port.applyQuaternion(ref.quaternion).add(ref.position); const s = G.rng;
@@ -97,7 +99,7 @@ export function createWeapons(G) {
   function shoot() {
     const w = cfg(), id = W.cur, P = G.player, a = P.adsT ?? 0, st = P.st ?? {}; W.mag[id]--; A.since = 0; const rest0 = rest; rest = 0; basis(); P.unprotect?.();
     place(muzzle, view.muzzle); if (scoped > .9) muzzle.copy(eye).addScaledVector(dir, .7).addScaledVector(up, -.09).addScaledVector(right, .02); const first = burst === 0;
-    G.fx.calibre = w.pellets ? .8 : id === 'longbow' ? 1.9 : id === 'hailstorm' ? 1.15 : id === 'sidekick' ? .9 : 1;
+    G.fx.calibre = w.pellets ? .8 : id === 'longbow' ? 1.9 : id === 'hailstorm' ? 1.15 : id === 'sidekick' || id === 'wasp' ? .9 : 1;
     if (w.projectile) { const d = scatter(W.spread * .5); tmp.copy(eye).addScaledVector(d, 160); const hit = G.combat.ray(eye, d, 160); if (hit) tmp.copy(hit.point); vel.copy(tmp).sub(muzzle).normalize(); if (vel.dot(d) < .9) vel.copy(d); G.combat.rocket({ pos: muzzle, vel: vel.multiplyScalar(w.speed * (G.mods.rocketSpeed ?? 1)), dmg: w.dmg * (G.mods.rocketDmg ?? 1), splash: w.splash, src: 'player', kind: w.projectile }); }
     else if (w.pellets) for (let i = 0; i < w.pellets; i++) { // even pattern: one in the middle, the rest in two rings, jittered
       const ring = i === 0 ? .12 : i < 4 ? .5 : .92, t = i * 2.399 + burst, r = Math.tan(W.spread * RAD) * ring * (.85 + G.rng() * .25), o = dirs[di = (di + 1) % dirs.length]; o.copy(dir).addScaledVector(right, Math.cos(t) * r).addScaledVector(up, Math.sin(t) * r).normalize(); G.combat.bullet({ o: eye, d: o, dmg: w.dmg, range: w.range, falloff: w.falloff, crit: w.crit * (G.mods?.crit ?? 1), pierce: 1, src: 'player', weapon: id, from: muzzle }); }
@@ -114,13 +116,13 @@ export function createWeapons(G) {
   }
   function eject() {
     const w = cfg(); if (scoped > .9) return; basis(); view.port(port, ref); port.multiplyScalar(1.9).applyQuaternion(ref.quaternion).add(ref.position); const s = G.rng; if (W.cur === 'hailstorm') vel.copy(right).multiplyScalar(1.9 + s() * .8).addScaledVector(up, -.5).addScaledVector(dir, .3); else vel.copy(right).multiplyScalar(2.2 + s() * 1.1).addScaledVector(up, 1.5 + s() * .9).addScaledVector(dir, -.5 - s() * .6);
-    if (G.player.vel) vel.add(G.player.vel); const kind = w.ammo === 'shells' ? 'shells' : W.cur === 'longbow' ? 'heavy' : W.cur === 'sidekick' ? 'pistol' : 'rounds'; G.fx.shell?.(port, vel, kind); ev.kind = kind; const t = landing(port, vel.y, 14); ev.pos.x += vel.x * t; ev.pos.z += vel.z * t; G.bus.emit('brass', ev);
+    if (G.player.vel) vel.add(G.player.vel); const kind = w.ammo === 'shells' ? 'shells' : W.cur === 'longbow' ? 'heavy' : W.cur === 'sidekick' || W.cur === 'wasp' ? 'pistol' : 'rounds'; G.fx.shell?.(port, vel, kind); ev.kind = kind; const t = landing(port, vel.y, 14); ev.pos.x += vel.x * t; ev.pos.z += vel.z * t; G.bus.emit('brass', ev);
   }
   function dry() { if (dryLock) return; dryLock = true; A.trigger = true; G.bus.emit('dryfire', { weapon: W.cur }); view.beat('dry'); }
 
   // ---- melee, grenades ---------------------------------------------------------------------
   function startMelee() {
-    if (meleeT >= 0 || nadeT >= 0 || G.player.st?.mantle) return; cancelReload(); swap = null; meleeT = 0; meleeDone = false; G.bus.emit('melee:swing', { weapon: W.cur }); basis(); // a target just out of reach pulls you in
+    if (meleeT >= 0 || nadeT >= 0 || G.player.st?.mantle) return; cancelReload(); swap = null; meleeT = 0; meleeDone = false; A.slash = 1 - A.slash; G.bus.emit('melee:swing', { weapon: W.cur }); basis(); // a target just out of reach pulls you in
     const e = target(4.2, .82); if (e) { const p = G.player; tmp.copy(e.pos).sub(p.pos).setY(0); const d = tmp.length() - e.radius; if (d > 1.2) { tmp.normalize().multiplyScalar(Math.min(8.5, d * 3.4)); p.vel.x = tmp.x; p.vel.z = tmp.z; } }
   }
   function target(range, cone) { let best = null, bs = -1; for (const e of G.enemies.list ?? []) { if (e.dead) continue; tmp.copy(e.pos); tmp.y += e.height * .5; tmp.sub(eye); const d = tmp.length() - e.radius; if (d > range) continue; const k = tmp.normalize().dot(dir); if (k > (d < 1 ? .3 : cone) && k > bs) { bs = k; best = e; } } return best; }
@@ -146,7 +148,7 @@ export function createWeapons(G) {
     if (dt > 0) {
       if (build !== toolOn && !swap) { cancelReload(); swap = build ? 'tool' : W.cur; }
       if (on && !build) {
-        for (let i = 1; i <= 6; i++) if (I.pressed('Digit' + i) && W.slots[i]) W.equip(W.slots[i]);
+        for (let i = 1; i <= 6; i++) if (I.pressed('Digit' + i) && W.slots[i]) { const L = W.slots[i], at = L.indexOf(swap && swap !== 'tool' ? swap : W.cur); W.equip(L[(at + 1) % L.length]); }
         if (I.pressed('KeyQ') && last && has(last)) W.equip(last);
         if (M.wheel && W.owned.length > 1) { const from = W.owned.indexOf(swap && swap !== 'tool' ? swap : W.cur); W.equip(W.owned[(from + Math.sign(M.wheel) + W.owned.length) % W.owned.length]); }
         if (I.pressed('KeyR')) startReload(); if (I.pressed('KeyF')) startMelee();
@@ -160,7 +162,7 @@ export function createWeapons(G) {
       raise = st.sprint || st.mantle ? (st.tac ? TAC_OUT : SPRINT_OUT) : Math.max(0, raise - dt);
 
       if (nadeT >= 0) { nadeT += dt / .68; if (!nadeOut && nadeT >= NADE.release) { if (on && I.down('KeyG') && nadeT < NADE.release + .02) nadeT = NADE.release - .001; else { nadeOut = true; releaseNade(); } } if (nadeT >= 1) nadeT = -1; }
-      if (meleeT >= 0) { meleeT += dt / G.cfg.MELEE.time; if (!meleeDone && meleeT >= MELEE_HIT) { meleeDone = true; hitMelee(); } if (meleeT >= 1) meleeT = -1; }
+      if (meleeT >= 0) { meleeT += dt / (cfg().time ?? G.cfg.MELEE.time); if (!meleeDone && meleeT >= MELEE_HIT) { meleeDone = true; hitMelee(); } if (meleeT >= 1) meleeT = -1; }
       if (!P.alive) { cancelReload(); meleeT = nadeT = -1; }
       if (reload) stepReload(dt);
 
@@ -171,7 +173,8 @@ export function createWeapons(G) {
       A.since += dt; rest += dt; const c0 = cool; cool -= dt; let want = w.auto ? hold : queued > 0;
       if (want && reload?.shell && W.mag[id] > 0) { reload.stop = true; if (reload.phase !== 'load' || !seated) { if (reload.phase !== 'out') { reload.phase = 'out'; reload.t = 0; reload.empty = false; } } if (!w.auto) queued = Math.max(queued, .05); }
       W.firing = hot = false;
-      if (want && ready && !reload) { hot = w.auto && W.mag[id] > 0;
+      if (w.melee) { if ((hold || queued > 0) && on && !build && !toolOn && !swap && A.lower < .3 && !st.mantle && meleeT < 0 && nadeT < 0) { queued = 0; startMelee(); } }
+      else if (want && ready && !reload) { hot = w.auto && W.mag[id] > 0;
         if (W.mag[id] <= 0) { if (canReload()) { if (cool <= 0) startReload(); } else dry(); queued = 0; }
         else { if (c0 <= 0 && rest > step) cool = 0; while (cool <= 1e-9 && W.mag[id] > 0) { computeSpread(); shoot(); cool += step; W.firing = true; if (!w.auto) { queued = 0; break; } } }
       }

@@ -1,5 +1,5 @@
 // Panels opened from inside a run: recipe picker (E on an assembler), research (T), stock and hand crafting (I).
-import { el, svg, glyph, gun, item, icon, key, text, html, show, cls, css, tr, num, N, S, O, clamp } from './ui-kit.js';
+import { el, svg, glyph, gun, item, icon, key, text, html, show, cls, css, attr, tr, num, N, S, O, clamp } from './ui-kit.js';
 
 // The road to a win in six steps, wherever it needs showing.
 export function createPlan(G, c = '') {
@@ -58,7 +58,7 @@ export function createPanels(G, U) {
   };
   addEventListener('resize', () => { drawn = ''; });
   const research = {
-    el: resEl, open() { drawn = ''; look = G.research.active ?? nodes.find(n => n.t.path && G.research.available(n.id))?.id ?? nodes[0].id; research.update(1); const b = nodes.find(n => n.id === look).b; b.focus({ preventScroll: true }); b.scrollIntoView({ block: 'center', inline: 'center' }); },
+    el: resEl, open(want) { drawn = ''; look = T[want] ? want : G.research.active ?? nodes.find(n => n.t.path && G.research.available(n.id))?.id ?? nodes[0].id; research.update(1); const b = nodes.find(n => n.id === look).b; b.focus({ preventScroll: true }); b.scrollIntoView({ block: 'center', inline: 'center' }); },
     key(e) { // arrows walk the grid
       const d = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowDown: [0, 1], ArrowUp: [0, -1] }[e.code]; if (!d) return false; const c = T[document.activeElement?.dataset?.id]; if (!c) { nodes[0].b.focus(); return true; } nodes.find(q => q.t.col === c.col + d[0] && q.t.row === c.row + d[1])?.b.focus(); return true; },
     update(dt) {
@@ -83,16 +83,29 @@ export function createPanels(G, U) {
     text(aWhy, why || (short > 5 ? 'You are short of power. The broadcast slows down, and so does everything else. Add generators first.' : grip > C.FINALE.floor ? `Holding assaults and clearing camps still brings him down, to ${C.FINALE.floor}% at the lowest. That makes this shorter.` : 'He is as weak as he will get. This is the moment.')); cls(aWhy, 'bad', !!why || short > 5); aGo.disabled = !!why; } };
 
   // ================================================================ stock and hand crafting
-  const cList = el('div', 'clist'), queue = el('div', 'queue'), table = el('div', 'table'), facEl = el('section', 'full fab', el('header', '', el('h2', '', 'Stock and hand crafting'), closer()), el('div', 'scroll halves', el('div', '', el('h3', '', 'Make by hand'), el('p', 'sub', 'The core makes these one at a time, with parts from stock.'), cList, el('h3', '', 'Queue'), queue), el('div', '', el('h3', '', 'Stock'), table)));
+  const cList = el('div', 'clist'), queue = el('div', 'queue'), table = el('div', 'table'), tabG = btn('tab', () => tab('guns'), 'Guns'), tabP = btn('tab', () => tab('parts'), 'Stock and parts'), gList = el('div', 'gunlist'), gWhy = el('p', 'sub bad'), gunsEl = el('div', 'scroll guns', el('p', 'sub', 'Research unlocks a gun, then the core makes it from stock. One is enough for the whole squad: everybody collects theirs at the core or a locker.'), gWhy, gList), facEl = el('section', 'full fab', el('header', '', el('h2', '', 'Fabricator'), el('div', 'tabs', tabG, tabP), closer()), gunsEl, el('div', 'scroll halves', el('div', '', el('h3', '', 'Make by hand'), el('p', 'sub', 'The core makes these one at a time, with parts from stock.'), cList, el('h3', '', 'Queue'), queue), el('div', '', el('h3', '', 'Stock'), table)));
   const crafts = Object.entries(RE).filter(([id]) => id !== 'recycle').sort((a, b) => (a[1].at === 'furnace') - (b[1].at === 'furnace')).map(([id, r]) => { const out = Object.keys(r.out)[0], inp = el('span', 'inp'), five = btn('mk', () => make(id, 5), '5'), one = btn('mk', () => make(id, 1), '1'); one.setAttribute('aria-label', `Make 1 ${iname(out)}`); five.setAttribute('aria-label', `Make 5 ${iname(out)}`); const ico = el('span', 'ico'); cList.append(el('div', 'cr', ico, el('b', '', iname(out)), inp, el('span', 'ml', 'Make'), one, five)); return { id, r, out, inp, one, five, ico }; });
   const make = (id, n) => { const ok = F().handCraft(id, n); if (!ok) U.toast('Not enough parts in stock', 'warn', 'parts'); facT = 0; fab.update(0); };
   const cell = {}; table.append(el('div', 'tr hd', el('span', '', 'Item'), el('span', '', 'In stock'), el('span', '', 'Made'), el('span', '', 'Used'), el('span', '', 'Net a minute')));
   for (const k in C.ITEMS) { const n = el('b'), a = el('span'), b = el('span'), t = el('span'), r = el('div', 'tr', el('span', 'in', svg(item(G, k)), iname(k)), n, a, b, t); table.append(r); cell[k] = { r, n, a, b, t }; }
-  let facT = 0; const qRows = [];
+  let facT = 0; const qRows = []; let at = 'parts';
+  // Guns, cheapest road first. Bars compare them: damage in a second, reach, and how fast you move with it.
+  const GW = C.WEAPONS, per = d => d.dmg * (d.pellets ?? 1) * Math.min(d.rof, d.auto ? 9999 : 330) / 60, top = f => Math.max(...G.arms.ladder.map(id => f(GW[id]))), meters = [['Damage', d => Math.pow(per(d) / top(per), .6)], ['Reach', d => Math.pow(d.range / top(q => q.range), .6)], ['Speed', d => (d.move - .7) / .35]];
+  const gunCards = G.arms.ladder.map(id => {
+    const d = GW[id], st = el('span', 'gst'), cost = el('span', 'inp'), f = el('i', 'fill'), bar = el('i', 'bar thin', f), go = btn('btn', () => { const s = G.arms.state(id); if (s === 'locked') { U.close(); U.open('research', d.tech); return; } const why = G.arms.order(id); text(gWhy, why); show(gWhy, why); facT = 0; fab.update(0); }, 'Build it');
+    const e = el('div', 'gcard', svg(gun(id), 'gart'), el('div', 'gtop', el('b', '', d.name), el('span', 'gcls', d.cls)), el('p', '', d.desc), el('div', 'gmeters', ...meters.map(([n, m]) => { const i = el('i'); i.style.width = `${Math.round(Math.max(.06, Math.min(1, m(d))) * 100)}%`; return el('div', '', el('span', '', n), el('i', 'gm', i)); })), cost, st, bar, go); gList.append(e); return { id, d, e, st, cost, go, bar, f };
+  });
+  const tab = t => { at = t; cls(tabG, 'on', t === 'guns'); cls(tabP, 'on', t !== 'guns'); show(gunsEl, t === 'guns'); show(facEl.querySelector('.halves'), t !== 'guns'); show(gWhy, false); facT = 0; fab.update(0); };
+  const aim = () => (at === 'guns' ? gunCards.find(g => !g.go.hidden && !g.go.disabled && G.arms.state(g.id) === 'open')?.go ?? tabG : tabP).focus({ preventScroll: true });
+  const fillGuns = () => { const st = F().stock ?? {}; for (const g of gunCards) {
+    const s = G.arms.state(g.id), open = s === 'open', lack = open ? G.arms.lacks(g.id) : [], t = T[g.d.tech]; if (g.s !== s) { g.s = s; attr(g.e, 'data-s', s); } show(g.cost, open || s === 'locked'); if (open || s === 'locked') html(g.cost, Object.entries(g.d.parts).map(([k, n]) => `<span class="part ${s === 'locked' || N(st[k]) >= n ? '' : 'no'}" title="${iname(k)}">${item(G, k)}<b>${s === 'locked' ? n : `${num(Math.min(N(st[k]), n))}/${n}`}</b></span>`).join(''));
+    text(g.st, { have: 'Yours', ready: 'Ready. Collect it at the core', making: `Making it, ${Math.ceil((1 - G.arms.frac(g.id)) * g.d.make)} s`, queued: 'Next in line', locked: t ? 'Not researched yet' : '' }[s] ?? (lack.length ? `Short of ${lack.map(([k]) => iname(k).toLowerCase()).join(' and ')}` : 'Everything is in stock')); cls(g.st, 'ok', s === 'have' || s === 'ready' || open && !lack.length);
+    show(g.bar, s === 'making'); if (s === 'making') tr(g.f, `scaleX(${G.arms.frac(g.id).toFixed(3)})`); show(g.go, open || s === 'locked'); text(g.go, s === 'locked' ? 'See research' : 'Build it'); cls(g.go, 'main', open && !lack.length); g.go.disabled = open && lack.length > 0; } };
   const fab = {
-    el: facEl, open() { facT = 0; fab.update(0); },
+    el: facEl, open() { const S = G.arms.ladder.map(G.arms.state); tab(S.includes('making') || G.arms.ladder.some(id => G.arms.state(id) === 'open' && !G.arms.lacks(id).length) ? 'guns' : at); aim(); },
+    get tab() { return at; }, show(t) { tab(t); aim(); },
     update(dt) {
-      if ((facT -= dt) > 0) return; facT = .15; const st = F().stock ?? {}, ra = O(F().rates) ?? {};
+      if ((facT -= dt) > 0) return; facT = .15; if (at === 'guns') { fillGuns(); return; } const st = F().stock ?? {}, ra = O(F().rates) ?? {};
       for (const c of crafts) { html(c.ico, icon(G, c.out)); const can = n => Object.entries(c.r.in).every(([k, q]) => N(st[k]) >= q * n); c.one.disabled = !can(1); c.five.disabled = !can(5); html(c.inp, Object.entries(c.r.in).map(([k, q]) => `<span class="part ${N(st[k]) >= q ? '' : 'no'}" title="${iname(k)}">${item(G, k)}<b>${q}</b></span>`).join('')); }
       const q = Array.isArray(F().craftQueue) ? F().craftQueue : []; for (let i = 0; i < Math.max(q.length, qRows.length, 1) && i < 6; i++) { let r = qRows[i]; if (!r) { const f = el('i', 'fill'), t = el('span'), x = btn('qx', () => { F().cancelCraft?.(i); facT = 0; }, svg(glyph('cross'))); x.setAttribute('aria-label', 'Cancel'); r = qRows[i] = { el: el('div', 'qr', t, x, el('i', 'bar thin', f)), f, t, x }; queue.append(r.el); } const o = q[i]; show(r.el, o || !i); cls(r.el, 'none', !o); show(r.x, o && typeof F().cancelCraft === 'function' && G.auth); if (!o) { text(r.t, 'Nothing queued'); continue; } const rc = RE[o.recipe]; text(r.t, `${iname(Object.keys(rc?.out ?? { [o.recipe]: 1 })[0])}, ${num(o.left)} to make${o.on === false && !i ? '. Waiting for parts' : ''}`); tr(r.f, `scaleX(${clamp(N(o.t), 0, 1).toFixed(2)})`); }
       for (const k in cell) { const c = cell[k], r = ra[k], m = Math.round(N(r?.made)), u = Math.round(N(r?.used)), net = m - u; text(c.n, num(st[k])); text(c.a, m ? num(m) : ''); text(c.b, u ? num(u) : ''); text(c.t, m || u ? net ? `${net > 0 ? '+' : '−'}${Math.abs(net)}` : 'even' : ''); cls(c.t, 'neg', net < 0); cls(c.t, 'pos', net > 0); cls(c.r, 'zero', !N(st[k]) && !m && !u); }

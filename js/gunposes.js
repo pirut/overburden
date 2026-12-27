@@ -54,6 +54,15 @@ export const VIEW = {
     left: { fore: { on: 'gun', at: [-22, -2, 138], rot: [-10, -12, 6], pose: 'post' }, rocket: { on: 'rocket', at: [-64, 72, 322], rot: [6, -34, 62], pose: 'wrap' }, away },
     tac: { seat: .7, g: [[0, 0, 0, 0, 0, 0, 0], [.14, -40, -26, -90, -4, 14, -8], [.3, -60, -36, -130, -7, 20, -12], [.52, -60, -36, -130, -7, 20, -12], [.7, -56, -30, -156, -4, 18, -9], [.78, -46, -24, -120, -4, 14, -8], [1, 0, 0, 0, 0, 0, 0]], m: [[0, -260, -300, 420, -40, 30, 0], [.16, -260, -300, 420, -40, 30, 0], [.4, -60, -40, 470, -10, 14, 0], [.52, 0, 0, 380, 0, 0, 0], [.7, 0, 0, 0, 0, 0, 0], [1, 0, 0, 0, 0, 0, 0]], l: [[0, 'fore'], [.16, 'away'], [.2, 'rocket'], [.72, 'rocket'], [.9, 'fore']], b: [[0, 0], [1, 0]], s: [[.44, 'magout'], [.68, 'magin']] },
   },
+  // Blade up in the fist. Two cuts that alternate, across and back; written as whole poses, turned into offsets from the hip below.
+  knife: {
+    punch: [0, 0], lift: [0, 0, 0], hip: [112, -150, 300], rot: [-22, 46, 14], fov: 50, fovAds: 50, kick: { z: 6, pitch: 2, up: 1, roll: 1 }, adsKick: 1, bolt: 0, cycle: .1, weight: .5,
+    sprint: { p: [14, -6, -40], r: [26, 6, -10] }, right: { ...R, at: [20, 10, -84] }, left: { fore: away, away },
+    swings: [
+      [[0], [.13, 200, -70, 250, 6, 30, -34], [.29, 40, -66, 380, -46, 56, 34], [.42, -110, -110, 350, -52, 84, 62], [.62, -130, -270, 270, -30, 70, 50], [1]],
+      [[0], [.13, -80, -90, 270, -14, 86, 66], [.29, 50, -56, 390, -48, 34, 26], [.42, 190, -80, 340, -40, 4, -14], [.62, 200, -240, 270, -20, 20, 0], [1]],
+    ],
+  },
   tool: {
     hip: [98, -209, 226], rot: [3, 4, -5], fov: 52, fovAds: 46, kick: { z: 8, pitch: 3, up: 1, roll: 1 }, adsKick: 1, bolt: 0, cycle: .1, weight: .8,
     sprint: { p: [6, 26, -10], r: [26, 14, 8] }, right: { ...R, at: [20, 8, -84] }, left: { fore: { on: 'gun', at: [-46, 6, -10], rot: [2, -36, 54], pose: 'clamp' }, away },
@@ -77,7 +86,10 @@ function season(T, V) {
   if (palm) { T.l.splice(T.l.findIndex(k => k[0] > hit), 1, [hit + .012, 'mag'], [hit + .062, 'palm'], [hit + .096, 'mag'], [hit + .12, 'mag']); T.s.push([hit + .092, 'slap']); }
   T.s.push([T.drop + .001, 'drop']); T.back = T.m.filter(k => k[2] <= -300).at(-1)[0] - .03; T.s.sort((a, b) => a[0] - b[0]);
 }
-for (const id of ['sidekick', 'kestrel', 'longbow', 'hailstorm', 'anvil']) for (const k of ['tac', 'empty']) if (VIEW[id][k]) season(VIEW[id][k], VIEW[id]);
+{ const K = VIEW.knife, H = [...K.hip, ...K.rot]; K.swings = K.swings.map(S => S.map(k => k.length > 1 ? [k[0], ...H.map((h, j) => k[j + 1] - h)] : [k[0], 0, 0, 0, 0, 0, 0])); }
+// The submachine gun is worked like the rifle, only quicker and lighter.
+VIEW.wasp = { ...JSON.parse(JSON.stringify(VIEW.kestrel)), punch: [.4, .12], hip: [88, -178, 196], rot: [1.6, 2.6, -4], kick: { z: 14, pitch: 1.5, up: 2, roll: 1.5 }, bolt: 34, cycle: .055, weight: .78 };
+for (const id of ['sidekick', 'wasp', 'kestrel', 'longbow', 'hailstorm', 'anvil']) for (const k of ['tac', 'empty']) if (VIEW[id][k]) season(VIEW[id][k], VIEW[id]);
 for (const k of [VIEW.brute.pump[2], VIEW.brute.pump[4], VIEW.longbow.work.b[2], VIEW.longbow.work.b[4], VIEW.longbow.work.turn[2], VIEW.longbow.work.turn[4]]) k.slam = true; // steel stops against steel
 // What the hands do to the gun on each contact: [back mm, up mm, pitch up, yaw left, roll left, camera roll, camera lens], as a shove the springs carry off.
 export const NUDGE = {

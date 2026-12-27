@@ -99,7 +99,8 @@ export function createUi(G) {
   const setMode = () => { attr(root, 'data-mode', G.state.mode); menus.menu.show(G.state.mode === 'menu'); mark(); };
   G.bus.on('mode', ({ mode }) => { if (mode === 'menu' || mode === 'infil') U.closeAll(); if (mode !== 'play' && mode !== 'paused') for (const t of live.splice(0)) t.el.remove(); setMode(); });
   G.bus.on('research:done', ({ id }) => { U.toast(`Research finished: ${G.cfg.TECH[id].name}`, 'good'); });
-  G.bus.on('unlock', ({ weapon, building }) => { const w = G.cfg.WEAPONS[weapon], b = G.cfg.BUILDINGS[building]; if (G.state.mode !== 'play') return; if (w) U.toast(`${w.name} is yours. Press ${w.slot}.`, 'good'); if (b) U.toast(`${b.name} can now be built.`, 'good'); });
+  G.bus.on('unlock', ({ weapon, building }) => { const w = G.cfg.WEAPONS[weapon], b = G.cfg.BUILDINGS[building]; if (G.state.mode !== 'play') return; if (w) U.toast(`${w.name} unlocked. Build it at the core.`, 'good'); if (b) U.toast(`${b.name} can now be built.`, 'good'); });
+  G.bus.on('gun:built', ({ id }) => { if (!G.supply.near && G.state.mode === 'play') U.toast(`${G.cfg.WEAPONS[id].name} is ready. Collect it at the core.`, 'good', 'gun'); }); G.bus.on('gun:take', ({ id }) => { const w = G.cfg.WEAPONS[id]; U.toast(G.input.device === 'keys' ? `${w.name} is yours. Press ${w.slot}.` : `${w.name} is yours.`, 'good', 'gun'); });
   G.bus.on('net:join', ({ name }) => U.toast(`${name} joined`, 'good')); G.bus.on('net:leave', ({ name }) => U.toast(`${name} left`, 'warn'));
 
   function pollKeys() {

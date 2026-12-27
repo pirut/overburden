@@ -11,7 +11,7 @@
 //   glint(pos,strength)             scope flash, laser(a,b,strength) marksman beam, charge(pos,secondsLeft) blinking demolition charge:
 //                                   call these every frame while they should show; they last one frame
 //   impact(..., 'enemy')            cloth and dust on a person; 'armor' = shield, helmet, plate; the Dredge always counts as armour
-//   magazine(pos,vel,part,yaw)      a dropped magazine: part 0 pistol, 1 rifle, 2 marksman, 3 belt box
+//   magazine(pos,vel,part,yaw)      a dropped magazine: part 0 pistol, 1 rifle, 2 marksman, 3 belt box, 4 submachine gun
 //   wisp(pos,dir,strength)          a curl of smoke off a hot muzzle, call every ~50 ms
 //   explosion(..., kind)            repeated calls for the same spot in the same instant are merged
 import * as THREE from 'three';
@@ -44,6 +44,7 @@ function soilFor(biome, surface) {
 const MUZZLE = {
   sidekick:  { c: [7, 3.6, 1.2], star: .26, len: .34, w: .085, smoke: .6, light: 60, life: .050 },
   kestrel:   { c: [8, 4.0, 1.3], star: .30, len: .56, w: .10, brake: 1, smoke: .6, light: 72, life: .050, sparks: 2 },
+  wasp:      { c: [7.5, 3.8, 1.2], star: .28, len: .42, w: .09, smoke: .5, light: 62, life: .046, sparks: 1 },
   brute:     { c: [9, 4.0, 1.1], star: .50, len: .62, w: .16, smoke: 2.2, light: 150, life: .070, sparks: 14 },
   longbow:   { c: [9, 4.8, 1.8], star: .46, len: .80, w: .12, brake: 1, side: 1, smoke: 2.6, light: 180, life: .075, sparks: 8 },
   hailstorm: { c: [8, 4.4, 1.4], star: .40, len: .74, w: .13, brake: 1, smoke: .6, light: 110, life: .046, sparks: 3 },
@@ -463,6 +464,7 @@ function makeMags(P) { // what falls out of the player's guns, plain enough to b
     part(k => k.extrude(curve(.168, .058, .034), .023, { ...M, b: .003 }).extrude(curve(.13, .034, .02), .027, { ...M, c: 0x26282b, at: [.004, -.014, 0], b: .002 }).box(.066, .013, .030, { ...M, at: [.034, -.172, 0], rot: [0, 0, .28] }).box(.040, .006, .010, { ...B, at: [0, .004, 0] })),
     part(k => k.box(.062, .102, .026, { ...S, c: 0x2c2e30 }).box(.068, .012, .031, { ...M, at: [0, -.055, 0] }).box(.05, .008, .012, { ...B, at: [0, .054, 0] })),
     part(k => k.box(.112, .096, .094, { c: 0x6b5a40, m: .05, r: .75, w: .5, b: .008 }).box(.118, .014, .098, { ...M, at: [0, .045, 0] }).box(.115, .008, .096, { ...M, at: [0, -.044, 0] })),
+    part(k => k.extrude(curve(.19, .033, .004), .021, { ...S, c: 0x303234, b: .002 }).box(.040, .013, .026, { ...M, at: [.004, -.192, 0] }).box(.022, .006, .010, { ...B, at: [0, .004, 0] })),
   ], hullMaterial({ unique: true, scale: 3, grime: .5 }), 10, { shrink: .07, lift: .014 });
 }
 // Projectile bodies point down +Z

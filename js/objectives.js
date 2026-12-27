@@ -47,7 +47,10 @@ export function createObjectives(G) {
 
   // ---- the first ten minutes -----------------------------------------------------------------------------------------
   // done() may be true at any time; hint() can look at what is wrong and say so.
+  const parts = id => G.arms.lacks(id).map(([k, n]) => `${n} more ${G.cfg.ITEMS[k].name.toLowerCase()}`).join(' and '), gunHint = id => { const s = G.arms.state(id), w = G.cfg.WEAPONS[id].name; return s === 'ready' ? `${w} is ready. Collect it at the core.` : s === 'making' || s === 'queued' ? 'The core is making it. Stay close.' : parts(id) ? `${w} still needs ${parts(id)}.` : ''; };
+  const better = () => G.arms.ladder.filter(id => id !== 'sidekick'), open = () => better().find(id => G.arms.unlocked(id));
   const STEPS = [
+    { id: 'pistol', text: 'Build a pistol', hint: () => gunHint('sidekick') || 'Go to the core and press E. Under Guns, build the M9 Sidekick. The parts are in stock.', done: () => G.weapons.owned.includes('sidekick'), marker: core },
     { id: 'walk', text: 'Walk to the iron ore', hint: () => 'Move with W A S D and look with the mouse. Hold Shift to sprint.',
       done: () => { const p = iron(); return !p || near(p.x, p.z, (p.r ?? 5) + 5) || drillOn('iron_ore'); }, marker: () => at(iron(), .6) },
     { id: 'build', text: 'Open build mode', hint: () => 'Press B.', done: () => building() || touched, marker: () => at(iron(), .6) },
@@ -68,13 +71,15 @@ export function createObjectives(G) {
     { id: 'red', text: 'Make field data', goal: 6, progress: () => n('made:sci_red'), hint: () => making('sci_red') ? 'It takes gears and copper plates. The fabricator (I) can make gears if you are short.' : 'Set an assembler to field data. It takes gears and copper plates.', done: () => n('made:sci_red') >= 6 || G.research?.done?.size > 0, marker: () => at(making('sci_red'), 2) ?? core() },
     { id: 'lab', text: 'Build a field lab', hint: () => 'It has no number key: in build mode, turn the mouse wheel until it comes up. A loader arm from the core keeps it supplied.', done: () => some('lab') || G.research?.done?.size > 0, marker: core },
     { id: 'research', text: 'Finish your first research project', goal: 100, progress: () => G.research?.active ? G.research.frac(G.research.active) * 100 : 0, done: () => G.research?.done?.size > 0,
-      hint: () => !G.research?.active ? 'Press T and pick a project.' : some('lab', e => !powered(e)) ? 'The lab has no power. Put a pole within 5 tiles of it.' : `${techName(G.research.active)} needs data in the lab.`, marker: () => at(some('lab'), 2) },
+      hint: () => !G.research?.active ? 'Press T and pick a project. The Wasp 9 is your first automatic.' : some('lab', e => !powered(e)) ? 'The lab has no power. Put a pole within 5 tiles of it.' : `${techName(G.research.active)} needs data in the lab.`, marker: () => at(some('lab'), 2) },
+    { id: 'gun', text: 'Build a better gun', hint: () => { const g = better().find(id => ['ready', 'making', 'queued'].includes(G.arms.state(id))) ?? open(); return !g ? 'Press T and research the Wasp 9, a submachine gun, or the Brute 12, a shotgun.' : gunHint(g) || `Go to the core and press E. Under Guns, build the ${G.cfg.WEAPONS[g].name}.`; }, done: () => better().some(id => G.weapons.owned.includes(id)), marker: () => open() ? core() : null },
     { id: 'camp', text: 'Find and clear an enemy camp', hint: () => { const c = camp(); return c && near(c.x, c.z, (c.r ?? 15) + 25) ? 'Take out everyone in it. The supplies are yours after that.' : 'Follow the marker down the road. Fill up on ammo at the core first. Clearing a camp pays in plates and data, and its men stay out of the next assault.'; },
       done: () => raids() > 0 || !(G.world.camps?.length), marker: () => at(camp(), 1.5) },
   ];
 
   // The same steps on a touch screen, where there are buttons instead of keys. Anything not listed reads the same.
   const TOUCH = {
+    pistol: 'Go to the core and tap the button that appears. Under Guns, build the M9 Sidekick. The parts are in stock.',
     walk: 'Drag on the left side to move and on the right side to look.', build: 'Tap Build.', drill: 'Pick the mining drill from the bar and tap the ore to place it. The ore comes out of its front.',
     power: 'Pick the power pole. Start next to the core and place one every 10 tiles or so, until the last is within 5 of the drill.', belt: 'Pick the conveyor. Start at the front of the drill and drag toward the core.',
     furnace: 'Pick the arc furnace and set it across the conveyor. Ore goes in from the belt and plates come out of its front.', copper: 'Drill, conveyor, furnace, conveyor, core. Ten copper plates will do.',
@@ -159,9 +164,10 @@ export function createObjectives(G) {
     get tutorial() { return i < STEPS.length; },
     skip() { if (!G.auth) return; if (over === GUN) { skipped.turret = true; over = urgent(); fill(); emit(shown(), false); return; } const s = step(); if (i < STEPS.length) { skipped[s.id] = true; i++; while (i < STEPS.length && (seen[STEPS[i].id] || skipped[STEPS[i].id])) i++; if (i >= STEPS.length) nextLong(); } else { longDone[s.id] = true; nextLong(); } over = urgent(); fill(); emit(shown(), false); },
     skipAll() { if (!G.auth || i >= STEPS.length) return; for (; i < STEPS.length; i++) if (!seen[STEPS[i].id]) skipped[STEPS[i].id] = true; nextLong(); over = null; fill(); emit(step(), false); },
-    serialize: () => ({ i, seen: { ...seen }, skipped: { ...skipped }, count: { ...count }, cleared, touched, razed: { ...razed }, longDone: { ...longDone }, long: long?.id ?? null }),
+    serialize: () => ({ i, at: STEPS[i]?.id ?? '', seen: { ...seen }, skipped: { ...skipped }, count: { ...count }, cleared, touched, razed: { ...razed }, longDone: { ...longDone }, long: long?.id ?? null }),
     load(d) {
-      O.reset(); if (!d) return; i = Math.max(0, Math.min(STEPS.length, d.i | 0)); seen = { ...d.seen }; skipped = { ...d.skipped }; count = { ...d.count }; razed = { ...d.razed }; cleared = +d.cleared || 0; touched = !!d.touched; longDone = { ...d.longDone };
+      O.reset(); if (!d) return; { const old = STEPS.filter(s => s.id !== 'pistol' && s.id !== 'gun'), id = d.at ?? old[d.i | 0]?.id, k = STEPS.findIndex(s => s.id === id); i = k < 0 ? STEPS.length : k; } // saves from before a step was added count without it
+      seen = { ...d.seen }; skipped = { ...d.skipped }; count = { ...d.count }; razed = { ...d.razed }; cleared = +d.cleared || 0; touched = !!d.touched; longDone = { ...d.longDone };
       if (i >= STEPS.length) { const w = /^wave(\d+)$/.exec(d.long ?? ''); long = LONG.find(g => g.id === d.long) ?? (w ? wave(+w[1]) : null); if (!long) nextLong(); } fill();
     },
     reset() { i = 0; seen = {}; skipped = {}; count = {}; razed = {}; long = null; longDone = {}; t = 0; cleared = 0; synced = false; touched = false; over = null; current.marker = null; fill(); },
@@ -178,7 +184,7 @@ export function createObjectives(G) {
   G.bus.on('camp:clear', ({ id }) => { if (playing()) razed[id ?? `c${Object.keys(razed).length}`] = true; });
   G.bus.on('enemy:kill', ({ enemy }) => { if (enemy?.type === 'dredge') add('dredge'); });
   G.bus.on('win', () => { for (const id of AGAIN) delete longDone[id]; long = null; over = null; if (i >= STEPS.length) nextLong(); });
-  G.bus.on('mode', ({ mode, prev }) => { if (mode === 'play' && prev === 'infil') { fill(); G.bus.emit('objective', { id: current.id, text: current.text, done: false }); } });
+  G.bus.on('mode', ({ mode, prev }) => { if (mode === 'play' && prev === 'infil') { if (i === 0 && STEPS[0].done()) { seen.pistol = true; i = 1; } fill(); G.bus.emit('objective', { id: current.id, text: current.text, done: false }); } });
   G.bus.on('objective', e => { if (e.net && !G.auth && e.state) { const c = count; O.load(e.state); for (const k in c) count[k] = Math.max(count[k] ?? 0, c[k]); synced = true; } });
   O.reset(); return O;
 }
