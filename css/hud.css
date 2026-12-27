@@ -19,11 +19,11 @@
 .cross[data-c=rotary] .c2{display:none} .cross[data-c=rotary] .c0,.cross[data-c=rotary] .c1{width:16px;height:3px} .cross[data-c=rotary] .c3{width:3px;height:12px}
 .cross[data-c=launch] .c0,.cross[data-c=launch] .c1{width:2px;height:26px;top:-13px} .cross[data-c=launch] .c2{display:none} .cross[data-c=launch] .c3{width:14px;height:2px;left:-7px}
 .cross[data-c=tool] .c0,.cross[data-c=tool] .c1{width:6px} .cross[data-c=tool] .c2,.cross[data-c=tool] .c3{height:6px}
-.hit{position:absolute;left:-30px;top:-30px;width:60px;height:60px;opacity:0;overflow:visible}
-.hit g{display:none} .hit path{fill:none;stroke:#fff;stroke-width:2.4;filter:drop-shadow(0 0 1px #000)}
+.hit{position:absolute;left:-20px;top:-20px;width:40px;height:40px;opacity:0;overflow:visible}
+.hit g{display:none} .hit path{fill:none;stroke:#fff;stroke-width:1.7;filter:drop-shadow(0 0 1px #000)}
 .hit[data-k=ar] .ar,.hit[data-k=n] .n,.hit[data-k=wk] .wk,.hit[data-k=k] .k,.hit[data-k=kh] .k,.hit[data-k=kh] .kh{display:block}
-.hit .ar path{stroke:#b9c2ca;stroke-width:2.2} .hit .wk path{stroke:var(--amber);stroke-width:3} .hit .wk .sq{stroke-width:2}
-.hit .k path{stroke:#ff3b26;stroke-width:3.6;stroke-linecap:square} .hit .k .bk{stroke:rgba(0,0,0,.55);stroke-width:6.2} .hit .k .sq{stroke-width:2.2;stroke-linecap:butt} .hit .kh path{fill:#ff3b26;stroke:rgba(0,0,0,.55);stroke-width:1.2}
+.hit .ar path{stroke:#b9c2ca;stroke-width:1.6} .hit .wk path{stroke:var(--amber);stroke-width:2}
+.hit .k path{stroke:#ff3b26;stroke-width:2.1} .hit .k .bk{stroke:rgba(0,0,0,.5);stroke-width:3.6} .hit .kh path{fill:#ff3b26;stroke:rgba(0,0,0,.5);stroke-width:.8}
 .arc{position:absolute;left:-160px;top:-160px;width:320px;height:320px;opacity:0;will-change:transform}
 .arc path{fill:var(--bad);stroke:rgba(8,10,12,.55);stroke-width:1.2}
 .threat{position:absolute;left:-15px;top:-15px;width:30px;height:30px;opacity:0}

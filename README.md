@@ -181,4 +181,4 @@ Reading the controller directly needs a browser with WebHID: Chrome, Edge or Ope
 - [Three.js](https://threejs.org), MIT
 - [PeerJS](https://peerjs.com), MIT
 - Steam Controller report layouts from [SDL](https://github.com/libsdl-org/SDL), zlib
-- Character bodies derived from the [MakeHuman](http://www.makehumancommunity.org) base mesh, CC0
+- Character bodies and the player's hands derived from the [MakeHuman](http://www.makehumancommunity.org) base mesh, CC0

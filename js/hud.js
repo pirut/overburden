@@ -18,7 +18,7 @@ export function createHud(G, U, survey, paint) {
 
   // ================================================================ centre: crosshair, hitmarker, arcs
   const cross = el('div', 'cross', ...pool(4, i => el('i', 'c' + i)), el('i', 'dot'));
-  const hit = svg(`<svg class="hit" viewBox="-30 -30 60 60" aria-hidden="true"><g class="ar"><path d="M-13-6V-13H-6M13-6V-13H6M-13 6V13H-6M13 6V13H6"/></g><g class="n"><path d="M-8-8l-9-9M8-8l9-9M-8 8l-9 9M8 8l9 9"/></g><g class="wk"><path d="M-7-7l-12-12M7-7l12-12M-7 7l-12 12M7 7l12 12"/><path class="sq" d="M0-6l6 6-6 6-6-6z"/></g><g class="k"><path class="bk" d="M-5-5l-14-14M5-5l14-14M-5 5l-14 14M5 5l14 14"/><path d="M-5-5l-14-14M5-5l14-14M-5 5l-14 14M5 5l14 14"/><path class="sq" d="M0-19V-25M0 19V25M-19 0H-25M19 0H25"/></g><g class="kh"><path d="M0-34l5 6-5 6-5-6z"/></g></svg>`), hitFly = hit.querySelector('.k .sq');
+  const hit = svg(`<svg class="hit" viewBox="-20 -20 40 40" aria-hidden="true"><g class="ar"><path d="M-8-4V-8H-4M8-4V-8H4M-8 4V8H-4M8 4V8H4"/></g><g class="n"><path d="M-4.500-4.500l-5-5M4.500-4.500l5-5M-4.500 4.500l-5 5M4.500 4.500l5 5"/></g><g class="wk"><path d="M-4.500-4.500l-5.500-5.500M4.500-4.500l5.500-5.500M-4.500 4.500l-5.500 5.500M4.500 4.500l5.500 5.500"/></g><g class="k"><path class="bk" d="M-4.500-4.500l-6-6M4.500-4.500l6-6M-4.500 4.500l-6 6M4.500 4.500l6 6"/><path d="M-4.500-4.500l-6-6M4.500-4.500l6-6M-4.500 4.500l-6 6M4.500 4.500l6 6"/></g><g class="kh"><path d="M0-17.500l2.500 3-2.500 3-2.500-3z"/></g></svg>`);
   const shot = el('div', 'headshot'); let shotT = 0; const callout = s => { text(shot, s); shotT = .8; };
   const HM = { t: 0, life: .3, power: 0, last: 0, kind: 'n' };
   const arcs = pool(5, () => { const n = svg('<svg class="arc" viewBox="-160 -160 320 320" aria-hidden="true"><path d="M-62-122A137 137 0 0 1 62-122L52-114A125 125 0 0 0-52-114Z"/></svg>'); return { el: n, t: 0, x: 0, z: 0, k: 1 }; });
@@ -102,7 +102,7 @@ export function createHud(G, U, survey, paint) {
   on('enemy:hit', ({ enemy, amount, weak, src, point, killed, by, armored }) => {
     if (src !== 'player' || !local(by)) return;
     const now = clockT, kind = killed ? 'k' : weak ? 'wk' : armored || enemy?.def?.armor >= .3 ? 'ar' : 'n'; HM.power = now - HM.last < .1 ? Math.min(.8, HM.power + .1) : 0; HM.last = now;
-    if (!(HM.kind[0] === 'k' && HM.t > .22)) { HM.kind = kind; HM.t = HM.life = kind === 'k' ? .55 : .28; }
+    if (!(HM.kind[0] === 'k' && HM.t > .22)) { HM.kind = kind; HM.t = HM.life = kind === 'k' ? .4 : .22; }
     if (G.settings.dmgNumbers && point && amount > 0) {
       let d = dmg.find(q => q.t > .62 && q.id === enemy?.id); if (!d) { d = dmg[dmgI = (dmgI + 1) % dmg.length]; d.n = 0; d.x = point.x; d.y = point.y; d.z = point.z; d.dx = (G.rng() - .5) * 34; }
       d.id = enemy?.id; d.n += amount; d.t = .75; text(d.el, String(Math.round(d.n))); cls(d.el, 'wk', weak); cls(d.el, 'k', killed); d.el.style.display = 'block';
@@ -110,7 +110,7 @@ export function createHud(G, U, survey, paint) {
   });
   on('enemy:kill', ({ enemy, src, weapon, weak, by }) => {
     const def = enemy?.def; if (!def) return; const p = by != null ? G.players.byId(by) : src === 'player' ? G.player : null;
-    if (src === 'player') { if (local(by)) { HM.kind = weak ? 'kh' : 'k'; HM.life = HM.t = .55; } push(p?.name ?? 'Asset 11', p?.color ?? '#e8590c', weapon, def.name, weak ? 'weak' : ''); if (weak && local(by)) callout(def.boss ? 'Vent hit' : 'Headshot'); }
+    if (src === 'player') { if (local(by)) { HM.kind = weak ? 'kh' : 'k'; HM.life = HM.t = .4; } push(p?.name ?? 'Asset 11', p?.color ?? '#e8590c', weapon, def.name, weak ? 'weak' : ''); if (weak && local(by)) callout(def.boss ? 'Vent hit' : 'Headshot'); }
     else if (src === 'streak') push(weapon === 'orbital' ? 'Hammerfall' : 'Overwatch', '#e4dfd2', weapon ?? 'gunship', def.name);
     else push(B[weapon]?.name ?? 'Turret', '#e4dfd2', weapon ?? 'turret', def.name);
   });
@@ -191,7 +191,7 @@ export function createHud(G, U, survey, paint) {
     }
     const scoped = seen && !building && d?.scope && ads > .9 && typeof p.breath === 'number'; show(breath, scoped); if (scoped) text(breathT, G.input.device === 'keys' || typeof G.input.steady === 'boolean' ? 'Hold your breath' : 'Steady'); if (scoped) tr(brF, `scaleX(${clamp(p.breath, 0, 1).toFixed(2)})`);
     // hitmarker
-    if (HM.t > 0) { HM.t -= real; const k = 1 - clamp(HM.t / HM.life, 0, 1); attr(hit, 'data-k', HM.kind); css(hit, 'opacity', (k < .45 ? 1 : 1 - (k - .45) / .55).toFixed(2)); const dead = HM.kind[0] === 'k', q = Math.max(0, 1 - k * (dead ? 7 : 5)); /* snaps in from large; a kill hits harder and throws four ticks outward */ if (dead) tr(hitFly, `scale(${(.85 + .55 * (1 - (1 - k) ** 3)).toFixed(3)})`); tr(hit, `scale(${(dead ? 1.02 * (1 + .85 * q * q) : (1 + HM.power) * .92 * (1 + .45 * q * q)).toFixed(3)})`); } else css(hit, 'opacity', '0');
+    if (HM.t > 0) { HM.t -= real; const k = 1 - clamp(HM.t / HM.life, 0, 1); attr(hit, 'data-k', HM.kind); css(hit, 'opacity', (k < .45 ? 1 : 1 - (k - .45) / .55).toFixed(2)); const dead = HM.kind[0] === 'k', q = Math.max(0, 1 - k * (dead ? 7 : 5)); /* a small snap, a firmer one for a kill: it says yes without covering what you shot at */ tr(hit, `scale(${(dead ? 1 + .35 * q * q : (1 + HM.power * .2) * (1 + .22 * q * q)).toFixed(3)})`); } else css(hit, 'opacity', '0');
     // damage arcs and threat arrows
     for (const q of arcs) if (q.t > 0) { q.t -= real; css(q.el, 'opacity', q.t <= 0 || !seen ? '0' : clamp(q.t * 1.4, 0, .95).toFixed(2)); tr(q.el, `rotate(${(bearing(q.x, q.z) / DEG).toFixed(1)}deg) scale(${q.k.toFixed(2)})`); }
     for (const q of threats) if (q.on > 0 || q.vis) { q.on -= real; const b = bearing(q.x, q.z), vis = q.on > 0 && seen && Math.abs(b) > .5; q.vis = vis; css(q.el, 'opacity', vis ? clamp(q.on * 3, 0, .9).toFixed(2) : '0'); if (vis) tr(q.el, `translate(${(Math.sin(b) * h * .3).toFixed(1)}px,${(-Math.cos(b) * h * .3).toFixed(1)}px) rotate(${(b / DEG).toFixed(1)}deg)`); }

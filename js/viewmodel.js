@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { gunRig, GUNS, GUN_IDS } from './gunmodels.js';
 import { gunMaterial, lensMaterial, occupancy, rrect } from './gunkit.js';
-import { buildArm, applyPose, solveArm, POSES } from './gunarms.js';
+import { buildArm, applyPose, solveArm, gloveMaterial, POSES } from './gunarms.js';
 import { VIEW, NADE, MELEE_SWING, NUDGE, track, between } from './gunposes.js';
 import { GRIPS } from './gungrips.js';
 const { clamp, lerp, smoothstep, degToRad: rad } = THREE.MathUtils, MM = .001, PI = Math.PI;
@@ -12,11 +12,11 @@ const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 
 export function createViewmodel(G) {
   const V = () => new THREE.Vector3(), Q = () => new THREE.Quaternion(), root = new THREE.Group(), guns = new Map(); G.vmScene.add(root);
-  const armMat = gunMaterial({ arms: true, grime: .45 }), right = buildArm(1, armMat), left = buildArm(-1, armMat); root.add(right, left);
+  const armMat = gunMaterial({ arms: true, grime: .45 }), gloveMat = gloveMaterial(armMat), right = buildArm(1, armMat, gloveMat), left = buildArm(-1, armMat, gloveMat); root.add(right, left);
   for (const m of [right, left]) m.castShadow = m.receiveShadow = true;
 
   // Solved hand placements replace the rough ones; a pose is either a name or its own finger angles.
-  for (const id in VIEW) { const v = VIEW[id], s = GRIPS[id] ?? {}; for (const n in s) { if (n === 'right') Object.assign(v.right = { ...v.right }, s[n]); else if (n === 'bolt') Object.assign(v.boltHand, s[n]); else if (v.left[n]) Object.assign(v.left[n], s[n]); } for (const a of [v.right, v.boltHand, ...Object.values(v.left)]) if (a && typeof a.pose === 'string') a.pose = POSES[a.pose]; const g = v.right.pose; v.pull = { ...g, i: [g.i[0] + 3, g.i[1] + 13, g.i[2] + 8] }; }
+  for (const id in VIEW) { const v = VIEW[id], s = GRIPS[id] ?? {}; for (const n in s) { if (n === 'right') Object.assign(v.right = { ...v.right }, s[n]); else if (n === 'bolt') Object.assign(v.boltHand, s[n]); else if (v.left[n]) Object.assign(v.left[n], s[n]); } for (const a of [v.right, v.boltHand, ...Object.values(v.left)]) if (a && typeof a.pose === 'string') a.pose = POSES[a.pose]; const g = v.right.pose; v.pull = { ...g, i: [g.i[0] + 2, g.i[1] + 9, g.i[2] + 6, g.i[3] ?? 0] }; }
 
   // ---- models ------------------------------------------------------------------------------
   function add(id) {
@@ -26,7 +26,7 @@ export function createViewmodel(G) {
     guns.set(id, g); return g;
   }
   for (const id of GUN_IDS) add(id); add('tool');
-  const props = {}; for (const id of ['grenade', 'pick']) { const m = new THREE.Mesh(gunRig(id).merged(), gunMaterial()); m.visible = false; m.castShadow = m.receiveShadow = true; const o = occupancy(m.geometry), u = m.material.userData; u.uOcc.value = o.tex; u.uOccMin.value = o.min; u.uOccSize.value = o.size; root.add(m); props[id] = m; }
+  const props = {}; for (const id of ['grenade', 'knife']) { const m = new THREE.Mesh(gunRig(id).merged(), gunMaterial()); m.visible = false; m.castShadow = m.receiveShadow = true; const o = occupancy(m.geometry), u = m.material.userData; u.uOcc.value = o.tex; u.uOccMin.value = o.min; u.uOccSize.value = o.size; root.add(m); props[id] = m; }
 
   // hologram over the build tool
   const holoMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, uniforms: { uC: { value: new THREE.Color(0x8fd8ff) }, uT: { value: 0 }, uA: { value: 1 } },
@@ -56,6 +56,8 @@ export function createViewmodel(G) {
     if (a.on === 'cam') { op.copy(at); oq.copy(q0); return; }
     ta.compose(at, q0, unit); tm.copy(g.holder.matrix); if (a.on !== 'gun') { const b = g.B[a.on]; tb.compose(b.position, b.quaternion, unit); tm.multiply(tb); at.copy(b.userData.rest).negate(); tb.makeTranslation(at.x, at.y, at.z); tm.multiply(tb); } tm.multiply(ta); tm.decompose(op, oq, sc);
   }
+  // Put something in a fist: `o` is where the fist is and `q` which way it points; a = how the right hand sits on the thing.
+  const FIST = .062, sr = V(), cq = Q(), cp = V(); function carried(thing, a, side, o, q) { eul.set(rad(a.rot[0]), rad(a.rot[1]) * side, rad(a.rot[2]) * side, 'YXZ'); cq.setFromEuler(eul).invert(); cp.set(0, 0, FIST).applyQuaternion(q).add(o); thing.quaternion.copy(q).multiply(cq); thing.position.copy(cp).sub(at.set(a.at[0] * MM * side, a.at[1] * MM, -a.at[2] * MM).applyQuaternion(thing.quaternion)); }
   const setBone = (b, x, y, z, a = 0, c = 0, d = 0) => { b.position.set(b.userData.rest.x + x * MM, b.userData.rest.y + y * MM, b.userData.rest.z - z * MM); b.rotation.set(rad(-a), rad(-c), rad(d)); };
 
   const M = {
@@ -137,22 +139,22 @@ export function createViewmodel(G) {
 
       // -- left hand off the gun
       let prop = null, act = 0; if (A.melee != null && W.swings) { track(W.swings[A.slash], A.melee, g6); acc(g6, 1); }
-      else if (A.melee != null) { track(MELEE_SWING.g, A.melee, g6); acc(g6, 1); track(MELEE_SWING.l, A.melee, m6); act = smoothstep(A.melee, 0, .1) * (1 - smoothstep(A.melee, .8, 1)); prop = props.pick; }
+      else if (A.melee != null) { track(MELEE_SWING.g, A.melee, g6); acc(g6, 1); track(MELEE_SWING.l, A.melee, m6); act = smoothstep(A.melee, 0, .1) * (1 - smoothstep(A.melee, .8, 1)); prop = props.knife; }
       else if (A.nade != null) { track(NADE.g, A.nade, g6); acc(g6, 1); track(NADE.l, A.nade, m6); act = smoothstep(A.nade, 0, .16) * (1 - smoothstep(A.nade, .78, 1)); prop = A.nade < NADE.release ? props.grenade : null; }
       if (tool) { pos.y += A.placed > 0 ? Math.sin(A.placed * PI) * 6 : 0; }
 
       // -- place the gun
-      eul.set(rad(rot.x), rad(rot.y), rad(rot.z), 'YXZ'); g.holder.quaternion.setFromEuler(eul); v.copy(pivot).applyQuaternion(g.holder.quaternion); g.holder.position.set(pos.x * MM - v.x, pos.y * MM - v.y, -pos.z * MM - v.z); g.holder.updateMatrix();
+      eul.set(rad(rot.x), rad(rot.y), rad(rot.z), 'YXZ'); if (W.byHand) carried(g.holder, W.right, 1, v.set(pos.x * MM, pos.y * MM, -pos.z * MM), q0.setFromEuler(eul)); else { g.holder.quaternion.setFromEuler(eul); v.copy(pivot).applyQuaternion(g.holder.quaternion); g.holder.position.set(pos.x * MM - v.x, pos.y * MM - v.y, -pos.z * MM - v.z); } g.holder.updateMatrix();
 
       // -- hands
       let rk = 0, rAnchor = null; if (W.boltHand) { const keys = T?.r ?? (A.work != null ? W.work.l : null), t = T?.r ? R.k : A.work; if (keys) { const q = between(keys, t, seg2); rAnchor = W.boltHand; rk = q.a === 'bolt' ? 1 - (q.b === 'bolt' ? 0 : q.k) : q.b === 'bolt' ? q.k : 0; } }
       anchor(g, W.right, rp, rq); if (rAnchor && rk > 0) { anchor(g, rAnchor, wp2, wq2); rp.lerp(wp2, rk); rp.x += Math.sin(rk * PI) * .035; rq.slerp(wq2, rk); applyPose(right, W.right.pose, rAnchor.pose, rk); } else applyPose(right, W.right.pose, W.pull, trig);
-      solveArm(right, rp, rq, shoulderR, poleR);
+      solveArm(right, rp, rq, W.shoulder ? sr.set(...W.shoulder) : shoulderR, poleR);
       const al = W.left, na = lh ? seg.a : 'fore', nb = lh ? seg.b : 'fore', A1 = al[na] ?? al.fore, A2 = al[nb] ?? al.fore; let k = lh ? seg.k : 0; anchor(g, A1, wp, wq); if (k > 0) { anchor(g, A2, wp2, wq2); const lift = Math.sin(k * PI); wp.lerp(wp2, k); wq.slerp(wq2, k); wp.x -= lift * .022; wp.y -= lift * .026; } let pa = A1.pose, pb = A2.pose;
       if (tool) { wp.y -= (1 - A.tool) * .25; }
-      if (act > 0) { wp2.set(m6[0] * MM, m6[1] * MM, -m6[2] * MM); eul.set(rad(m6[3]), rad(m6[4]), rad(m6[5]), 'YXZ'); wq2.setFromEuler(eul); wp.lerp(wp2, act); wq.slerp(wq2, act); pa = lerpPose(pa, prop === props.pick ? POSES.fist : A.nade != null && A.nade >= NADE.release ? POSES.open : POSES.ball, act); pb = pa; k = 0; }
+      if (act > 0) { wp2.set(m6[0] * MM, m6[1] * MM, -m6[2] * MM); eul.set(rad(m6[3]), rad(m6[4]), rad(m6[5]), 'YXZ'); wq2.setFromEuler(eul); if (prop === props.knife) { wp2.add(v.set(0, 0, FIST).applyQuaternion(wq2)); carried(prop, guns.get('knife').V.right, -1, v.set(m6[0] * MM, m6[1] * MM, -m6[2] * MM), q0.copy(wq2)); } wp.lerp(wp2, act); wq.slerp(wq2, act); pa = lerpPose(pa, prop === props.knife ? guns.get('knife').V.right.pose : A.nade != null && A.nade >= NADE.release ? POSES.open : POSES.ball, act); pb = pa; k = 0; }
       applyPose(left, pa, pb, k); solveArm(left, wp, wq, shoulderL, poleL);
-      for (const id in props) { const p = props[id]; p.visible = p === prop && act > .3; if (!p.visible) continue; p.quaternion.copy(wq); v.set(id === 'pick' ? .034 : .043, id === 'pick' ? .002 : 0, id === 'pick' ? -.092 : -.086).applyQuaternion(wq); p.position.copy(wp).add(v); }
+      for (const id in props) { const p = props[id]; p.visible = p === prop && act > .3; if (!p.visible || id === 'knife') continue; p.quaternion.copy(wq); v.set(.043, 0, -.086).applyQuaternion(wq); p.position.copy(wp).add(v); }
 
       // -- glass, hologram
       if (g.lens) { g.lens.material.uniforms.uInv.value.makeRotationFromQuaternion(q0.copy(g.holder.quaternion).invert()); g.lens.material.uniforms.uSize.value = lerp(1.25, 1, a); }
@@ -165,7 +167,7 @@ export function createViewmodel(G) {
     },
   };
   const seg2 = { a: '', b: '', k: 0 }, mixed = { i: [0, 0, 0], m: [0, 0, 0], r: [0, 0, 0], p: [0, 0, 0], t: [[0, 0, 0], [0, 0, 0], [0, 0, 0]] };
-  function lerpPose(a, b, k) { for (const f of ['i', 'm', 'r', 'p']) for (let j = 0; j < 3; j++) mixed[f][j] = lerp(a[f][j], b[f][j], k); for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) mixed.t[i][j] = lerp(a.t[i][j], b.t[i][j], k); return mixed; }
+  function lerpPose(a, b, k) { for (const f of ['i', 'm', 'r', 'p']) for (let j = 0; j < 4; j++) mixed[f][j] = lerp(a[f][j] ?? 0, b[f][j] ?? 0, k); for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) mixed.t[i][j] = lerp(a.t[i][j], b.t[i][j], k); return mixed; }
   function warp(o, ref) { const k = Math.tan(rad((ref?.fov ?? G.camera.fov)) / 2) / Math.tan(rad(fovNow) / 2); o.x *= k; o.y *= k; return o; }
 
   function hologram(dt, A) {

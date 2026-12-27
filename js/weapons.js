@@ -21,7 +21,7 @@ export function createWeapons(G) {
   const A = { visible: false, lower: 0, raising: true, reload: null, shell: null, since: 9, work: null, locked: false, trigger: false, heat: 0, mag: 0, melee: null, nade: null, tool: 0, placed: 0, scoped: 0, slash: 0 };
   const rl = { k: 0, empty: false }, sh = { phase: 'in', k: 0 };
 
-  let swap = null, swapT = 0, raise = 0, cool = 0, queued = 0, burst = 0, rest = 9, bloom = 0, reload = null, meleeT = -1, meleeDone = false, nadeT = -1, nadeOut = false, nadeRegen = 0, autoT = 0, workT = -1, ejected = true, clacked = true, wisp = 0, wispT = 0, shots = 0, last = null, toolOn = false, scoped = 0, seated = false, beat = 0, dryLock = false, run = 0, hot = false;
+  let cut = 1, swap = null, swapT = 0, raise = 0, cool = 0, queued = 0, burst = 0, rest = 9, bloom = 0, reload = null, meleeT = -1, meleeDone = false, nadeT = -1, nadeOut = false, nadeRegen = 0, autoT = 0, workT = -1, ejected = true, clacked = true, wisp = 0, wispT = 0, shots = 0, last = null, toolOn = false, scoped = 0, seated = false, beat = 0, dryLock = false, run = 0, hot = false;
 
   // What a magazine holds and how long things take, with research counted in.
   const magOf = w => w.mag > 1 ? Math.round(w.mag * (G.mods?.mag ?? 1)) : w.mag, quick = () => G.mods?.reload ?? 1;
@@ -122,8 +122,8 @@ export function createWeapons(G) {
 
   // ---- melee, grenades ---------------------------------------------------------------------
   function startMelee() {
-    if (meleeT >= 0 || nadeT >= 0 || G.player.st?.mantle) return; cancelReload(); swap = null; meleeT = 0; meleeDone = false; A.slash = 1 - A.slash; G.bus.emit('melee:swing', { weapon: W.cur }); basis(); // a target just out of reach pulls you in
-    const e = target(4.2, .82); if (e) { const p = G.player; tmp.copy(e.pos).sub(p.pos).setY(0); const d = tmp.length() - e.radius; if (d > 1.2) { tmp.normalize().multiplyScalar(Math.min(8.5, d * 3.4)); p.vel.x = tmp.x; p.vel.z = tmp.z; } }
+    if (meleeT >= 0 || nadeT >= 0 || G.player.st?.mantle) return; cancelReload(); swap = null; meleeT = 0; meleeDone = false; cut = 1 - cut; A.slash = cut; G.bus.emit('melee:swing', { weapon: W.cur }); basis(); // a target just out of reach pulls you in
+    const e = target(4.2, .82); if (e) { const p = G.player; tmp.copy(e.pos).sub(p.pos).setY(0); const d = tmp.length() - e.radius; if (d > 1.2) { if (cfg().melee) A.slash = 2; tmp.normalize().multiplyScalar(Math.min(8.5, d * 3.4)); p.vel.x = tmp.x; p.vel.z = tmp.z; } }
   }
   function target(range, cone) { let best = null, bs = -1; for (const e of G.enemies.list ?? []) { if (e.dead) continue; tmp.copy(e.pos); tmp.y += e.height * .5; tmp.sub(eye); const d = tmp.length() - e.radius; if (d > range) continue; const k = tmp.normalize().dot(dir); if (k > (d < 1 ? .3 : cone) && k > bs) { bs = k; best = e; } } return best; }
   function hitMelee() {
