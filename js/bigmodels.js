@@ -74,6 +74,13 @@ function warehouse(k) {
   for (let i = 0; i < 4; i++) { k.push([0, 0, 0], [0, i * HP, 0]); k.box(.05, 1.3, 1.5, bone([1.43, .86, 0], undefined, { flat: 1, keep: 1 })); if (!k.lod) for (let j = 0; j < 8; j++) k.box(.02, .03, 1.46, gun([1.46, .3 + j * .16, 0], undefined, { flat: 1 })); k.box(.1, .12, 1.7, orange([1.44, 1.56, 0], undefined, { b: .01 })); k.pop(); }
   k.push([1.47, 1.86, 0], [0, HP, 0]); k.quad([-.9, -.12, 0], [.9, -.12, 0], [.9, .12, 0], [-.9, .12, 0], [0, 0, 1], { c: PAL.lightCool, e: 2.4, ch: CH.FILL, w: 0 }, [[0, 0], [1, 0], [1, 0], [0, 0]]); k.pop(); k.stencil('24', .5, { at: [-.75, 1.4, 1.43] });
 }
+// Drone hub: a deck with four marked pads over a store of parts, a door to load it by on every side, a mast that talks to them.
+function dronehub(k) {
+  k.prism(oct(1.47, 1.47, .12), 0, .16, conc()); k.prism(oct(1.3, 1.3, .14), .16, .82, slate()); ports(k, 1.2, 1.3); for (let i = 0; i < 4; i++) { const a = i * HP + PI / 4; k.box(.2, .78, .34, orange([Math.cos(a) * 1.58, .55, Math.sin(a) * 1.58], [0, -a, 0], { b: .03 })); }
+  k.prism(oct(1.46, 1.46, .16), .9, 1.02, gun()); k.prism(oct(1.4, 1.4, .15), 1.02, 1.05, dark());
+  for (const x of [-1, 1]) for (const z of [-1, 1]) { k.push([x * .8, 1.055, z * .8]); k.cyl(.46, .48, .03, { ...bone([0, .01, 0]), seg: 22, b: 0 }); k.cyl(.38, .38, .012, { ...dark([0, .031, 0]), seg: 22, b: 0, keep: 1 }); if (!k.lod) for (let i = 0; i < 4; i++) k.box(.3, .008, .045, orange([Math.cos(i * HP + .785) * .2, .04, Math.sin(i * HP + .785) * .2], [0, -i * HP - .785, 0], { flat: 1 })); for (let i = 0; i < (k.lod ? 2 : 6); i++) k.box(.05, .025, .05, cool([Math.cos(i * PI / 3) * .43, .04, Math.sin(i * PI / 3) * .43], undefined, { flat: 1, keep: 1 })); k.pop(); }
+  k.box(.5, .5, .5, bone([0, 1.3, 0], undefined, { b: .04 })); k.box(.54, .07, .54, orange([0, 1.58, 0], undefined, { b: .01 })); k.box(.3, .1, .02, status([0, 1.38, .26])); k.box(.02, .1, .3, status([.26, 1.38, 0])); k.cyl(.035, .05, 1.0, { ...steel([0, 2.1, 0]), seg: 8, keep: 1 }); k.push([0, 2.34, 0], [0, .6, 0]); k.lathe([[0, 0], [.14, .02], [.24, .09], [.26, .14], [.23, .11], [.13, .05], [0, .03]], { ...bone([.14, 0, 0], [0, 0, -1.1]), seg: 14 }); k.box(.16, .16, .12, gun()); k.pop(); k.cyl(.04, .04, .07, { ...red([0, 2.64, 0]), seg: 8, b: 0 }); k.stencil('D4', .2, { at: [-.72, .62, 1.312] });
+}
 // Export terminal: a yard of boxes, a gantry over them, and a customs booth nobody has ever been seen in. Joint 1 gantry, 2 trolley, 3 hoist.
 function terminal(k) {
   k.prism(oct(2.48, 2.48, .2), 0, .16, conc()); ports(k, 1.9, 2.44); k.box(4.4, .015, .1, orange([0, .17, -.2], undefined, { flat: 1, keep: 1 })); for (const s of [-1, 1]) k.box(4.5, .1, .1, steel([0, .2, s * 1.98], undefined, { flat: 1, keep: 1 }));
@@ -114,8 +121,8 @@ function solar(k) {
 // Only for the build menu: a short length of line.
 function track(k) { k.box(2.6, .12, 2.6, { c: 0x6f6a62, r: 1, w: 0, at: [0, .06, 0], keep: 1 }); for (let i = 0; i < 4; i++) k.box(.24, .14, 2.3, { c: 0x4a3c30, r: .95, at: [-.95 + i * .63, .18, 0], keep: 1 }); for (const s of [-1, 1]) { k.box(2.6, .05, .2, rust([0, .27, s * .72], undefined, { keep: 1 })); k.box(2.6, .16, .08, steel([0, .36, s * .72], undefined, { keep: 1 })); } }
 function level(k) { k.box(2.6, .1, 2.6, { c: 0x9b7a55, r: 1, w: 0, at: [0, .05, 0], keep: 1 }); k.box(1.1, 1.5, 2.6, { c: 0x8a5a3a, r: .95, w: .1, at: [-.8, .8, 0], keep: 1 }); k.box(.6, .8, 2.6, { c: 0xa06a44, r: .95, w: .1, at: [0, .45, 0], keep: 1 }); for (const z of [-.5, 0, .5]) k.cyl(.1, .1, .8, { c: 0xc22f22, r: .5, w: 0, seg: 10, b: 0, keep: 1, at: [.85, .24, z], rot: [0, 0, HP] }); k.box(.5, .02, .16, orange([.85, .36, 0], undefined, { keep: 1 })); k.box(.4, .3, .4, orange([.5, 1.0, .9], undefined, { keep: 1 })); }
-Object.assign(MODELS, { level, track, pump, refinery, hall, turbine, pylon, warehouse, terminal, depot, station, cannon, solar });
-Object.assign(RIGS, { track: [], level: [],
+Object.assign(MODELS, { dronehub, level, track, pump, refinery, hall, turbine, pylon, warehouse, terminal, depot, station, cannon, solar });
+Object.assign(RIGS, { dronehub: [], track: [], level: [],
   pump: [J('rot', [.08, 2.58, 0], [0, 0, 1], [1, 0, 0, 0]), J('rot', [-1.02, 1.12, 0], [0, 0, 1], [0, 1, 0, 0])], refinery: [], pylon: [], warehouse: [], depot: [], solar: [],
   hall: [J('slide', [0, 0, 0], [1, 0, 0], [1, 0, 0, 0]), J('rot', [1.55, 0, -1.3], [0, 1, 0], [0, 1, 0, 0]), J('rot', [1.55, 0, 1.3], [0, 1, 0], [0, -1, 0, 0])], turbine: [J('rot', [-.5, 1.3, 0], [1, 0, 0], [1, 0, 0, 0])],
   terminal: [J('slide', [0, 0, 0], [1, 0, 0], [1, 0, 0, 0]), J('slide', [0, 0, 0], [0, 0, 1], [0, 1, 0, 0], 1), J('slide', [0, 0, 0], [0, 1, 0], [0, 0, 1, 0], 2)], station: [J('slide', [0, 0, 0], [1, 0, 0], [1, 0, 0, 0])],

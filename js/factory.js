@@ -11,7 +11,7 @@ import { createMachines, accepts, suits, give } from './machines.js';
 import { createPower } from './power.js';
 
 const STEP = 1 / 30, BUCKETS = 30, BUCKET_TICKS = 60; // rates look back 30 × 2 s
-const MOVERS = new Set(['belt', 'splitter', 'tunnel']), SINKS = new Set(['core', 'chest', 'warehouse', 'furnace', 'assembler', 'refinery', 'hall', 'generator', 'turbine', 'lab', 'turret', 'mortar', 'cannon', 'terminal', 'depot', 'station', 'locker', 'transmitter']), STORES = new Set(['core', 'chest', 'warehouse']);
+const MOVERS = new Set(['belt', 'splitter', 'tunnel']), SINKS = new Set(['core', 'chest', 'warehouse', 'dronehub', 'furnace', 'assembler', 'refinery', 'hall', 'generator', 'turbine', 'lab', 'turret', 'mortar', 'cannon', 'terminal', 'depot', 'station', 'locker', 'transmitter']), STORES = new Set(['core', 'chest', 'warehouse', 'dronehub']);
 const MAKERS = new Set(['drill', 'pump', 'furnace', 'assembler', 'refinery', 'hall', 'depot', 'station']), DIGS = new Set(['drill', 'pump']);
 const OK = Object.freeze({ ok: true, reason: '' });
 
@@ -51,6 +51,8 @@ export function createFactory(G) {
       outs: [null, null, null], outF: [0, 0, 0], outI: [0, 0, 0], rr: 2, stuck: 0, end: null, pair: null, mate: null,
       // loader arm
       arm: 0, parm: 0, held: null, wait: 0, src: null, dst: null,
+      // rules on arms and splitters: only these (null = anything), a splitter's side for them (0 ahead, 1 left, 2 right), and stop at `below` of `item`
+      pick: null, side: 1, item: null, below: 100,
       // machines
       need: null, cur: null, outN: 0, count: 0, outTo: null, outCell: [gx, gz], pend: false, want: false, net: null, netD: 99, ore: null, oc: 0, fuel: 0, load: 0,
       // turrets (aimed by turrets.js)
@@ -103,12 +105,19 @@ export function createFactory(G) {
   }
   const def0 = t => BUILDINGS[t];
   F.canPlace = (type, gx, gz, rot, free) => canPlace(type, gx, gz, rot & 3, free);
-  F.place = (type, gx, gz, rot = 0, { free = false, recipe = null, silent = false } = {}) => {
+  // ---- rules --------------------------------------------------------------------------------------------------
+  const RULED = new Set(['inserter', 'splitter']);
+  // Anything from outside goes through here. A rule is [picks joined by commas, side, item, below], or null
+  F.cleanRule = (type, r) => { if (!RULED.has(type) || !Array.isArray(r)) return null; const p = [...new Set(String(r[0] ?? '').split(','))].filter(k => ITEMS[k] && !ITEMS[k].tool).slice(0, 8), item = type === 'inserter' && ITEMS[r[2]] ? r[2] : '', n = Math.max(1, Math.min(6000, Math.round(+r[3]) || 100)), side = type === 'splitter' ? Math.max(0, Math.min(2, r[1] | 0)) : 1; return p.length || item ? [p.join(','), side, item, n] : null; };
+  F.ruleOf = e => RULED.has(e?.type) && (e.pick || e.item) ? [e.pick?.join(',') ?? '', e.side, e.item ?? '', e.below] : null;
+  const putRule = (e, r) => { e.pick = r?.[0] ? r[0].split(',') : null; e.side = r ? r[1] : 1; e.item = r?.[2] || null; e.below = r ? r[3] : 100; };
+  F.setRule = (e, r) => { if (!e || !entities.has(e.id) || !RULED.has(e.type)) return false; const was = e.side; putRule(e, F.cleanRule(e.type, r)); if (!r && e.type === 'splitter') e.side = was; emit('rule:set', { ent: e }); return true; };
+  F.place = (type, gx, gz, rot = 0, { free = false, recipe = null, rule = null, silent = false } = {}) => {
     rot &= 3; const c = canPlace(type, gx, gz, rot, free); if (!c.ok) return null;
-    if (c.turn) { turn(c.replace, rot, silent); if (recipe && recipe !== c.replace.recipe) F.setRecipe(c.replace, recipe); return c.replace; }
+    if (c.turn) { turn(c.replace, rot, silent); if (recipe && recipe !== c.replace.recipe) F.setRecipe(c.replace, recipe); if (rule) F.setRule(c.replace, rule); return c.replace; }
     if (c.replace) F.remove(c.replace, { refund: true, silent: true });
     if (!free) who().take(type, 1);
-    const e = make(type, gx, gz, rot); if (def0(type).makes && RECIPES[recipe]?.at === def0(type).makes) { e.recipe = recipe; e.need = M.needOf(recipe); }
+    const e = make(type, gx, gz, rot); if (def0(type).makes && RECIPES[recipe]?.at === def0(type).makes) { e.recipe = recipe; e.need = M.needOf(recipe); } if (rule) putRule(e, F.cleanRule(type, rule));
     return insert(e, silent);
   };
   F.remove = (e, { refund = true, silent = false } = {}) => {
@@ -196,7 +205,7 @@ export function createFactory(G) {
   // ---- packing: one plain object per building, used by saves (exact) and by co-op (rounded) ------------------
   const r3 = x => Math.round(x * 1000) / 1000, same = x => x, full = o => ({ ...o }), some = o => { const q = {}; for (const k in o) if (o[k] > 0) q[k] = o[k]; return q; };
   function pack(e, exact) {
-    const r = exact ? same : r3, bag = exact ? full : some, o = { id: e.id, y: e.type, x: e.gx, z: e.gz, r: e.rot, h: r(e.hp) };
+    const r = exact ? same : r3, bag = exact ? full : some, o = { id: e.id, y: e.type, x: e.gx, z: e.gz, r: e.rot, h: r(e.hp) }, ru = F.ruleOf(e); if (ru) o.ru = ru;
     if (e.isBelt) {
       if (e.items.length) { o.it = []; for (const s of e.items) o.it.push(s.id, r(s.t), s.f, s.o); }
       if (e.li >= 0) o.li = e.li; if (e.armLast) o.al = 1; if (e.claim >= S.tick - 1) o.cl = e.claim - S.tick; if (e.type === 'tunnel') o.e = e.end; if (e.type === 'splitter') { o.rr = e.rr; if (e.stuck) o.sk = e.stuck; }
@@ -209,7 +218,7 @@ export function createFactory(G) {
   }
   const total = o => { let n = 0; for (const k in o) n += o[k]; return n; }, clean = o => { const q = {}; for (const k in o ?? {}) if (ITEMS[k] && o[k] >= 0) q[k] = +o[k]; return q; };
   function unpack(e, o) {
-    e.hp = Math.min(+o.h || 0, e.maxHp);
+    e.hp = Math.min(+o.h || 0, e.maxHp); if (RULED.has(e.type)) putRule(e, F.cleanRule(e.type, o.ru));
     if (e.isBelt) {
       const it = o.it ?? [], n = it.length >> 2; let close = n === e.items.length;
       for (let i = 0; i < n && close; i++) close = e.items[i].id === it[i * 4] && Math.abs(e.items[i].t - it[i * 4 + 1]) < .4 && e.items[i].o === it[i * 4 + 3];

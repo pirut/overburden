@@ -1,6 +1,6 @@
 // Research state. Labs call feed(item) for each data item they finish analysing.
 // set(id) works on anything not done yet: what it needs first goes into the queue ahead of it.
-const ADDS = new Set(['grenades', 'autoRepair', 'pierce', 'lifesteal', 'secondWind', 'productivity', 'reveal', 'vehMost', 'teslaChain', 'wagons', 'survey', 'oreYield', 'labFree']);
+const ADDS = new Set(['grenades', 'autoRepair', 'pierce', 'lifesteal', 'secondWind', 'productivity', 'reveal', 'vehMost', 'teslaChain', 'wagons', 'survey', 'oreYield', 'labFree', 'drones']);
 export function createResearch(G) {
   const T = G.cfg.TECH, ORDER = Object.keys(T).sort((a, b) => T[a].tier - T[b].tier || T[b].row - T[a].row);
   const dear = id => (T[id].repeat ?? 1) ** (R.times[id] ?? 0), over = id => R.done.has(id) && !T[id].repeat; // a programme is never over, only more expensive

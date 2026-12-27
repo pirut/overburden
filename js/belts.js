@@ -54,9 +54,10 @@ export function createBelts(S) {
     for (; i < it.length; i++) { s = it[i]; o = s.t; t = o + v; if (t > prev - GAP) t = Math.max(o, prev - GAP); s.pt = o; s.t = prev = t; }
   }
   // First half: one queue. At the centre each item picks the next branch that can move it on.
-  function choose(b, id) {
+  function choose(b, id) { // a rule on a splitter: what it names goes out on one side, and nothing else does
+    const rule = b.pick && b.outs[b.side] ? b.pick.includes(id) : null;
     for (let n = 1; n <= 3; n++) {
-      const k = (b.rr + n) % 3, D = b.outs[k]; if (!D || b.stuck >> k & 1 || (!D.isBelt && !accepts(S, D, id))) continue;
+      const k = (b.rr + n) % 3, D = b.outs[k]; if (rule !== null && rule !== (k === b.side)) continue; if (!D || b.stuck >> k & 1 || (!D.isBelt && !accepts(S, D, id))) continue;
       let room = true; for (let i = 0; i < b.items.length; i++) if (b.items[i].o === k && b.items[i].t < .5 + GAP - 1e-6) { room = false; break; }
       if (room) return k;
     }
@@ -89,9 +90,9 @@ export function createBelts(S) {
   // A tunnel exit has no items of its own: they live on the entrance, past len - 1.
   const host = b => b.type === 'tunnel' && b.end === 'out' ? b.mate : b;
   const span = b => b.type === 'tunnel' && b.end === 'out' && b.mate ? b.mate.len - 1 : 0; // where this cell starts on its host's scale
-  function pickUp(b, dst) { // nearest to the middle that dst has a use for
+  function pickUp(b, dst, pick) { // nearest to the middle that dst has a use for
     const h = host(b); if (!h) return null; const a = span(b), tun = b.type === 'tunnel', lo = a + (tun && b.end === 'out' ? .55 : .1), hi = a + (tun && b.end === 'in' ? .45 : .97); let best = -1, bd = 9;
-    for (let i = 0; i < h.items.length; i++) { const s = h.items[i]; if (s.t < lo || s.t > hi) continue; const q = Math.abs(s.t - a - .5); if (q < bd && accepts(S, dst, s.id)) { bd = q; best = i; } }
+    for (let i = 0; i < h.items.length; i++) { const s = h.items[i]; if (s.t < lo || s.t > hi) continue; const q = Math.abs(s.t - a - .5); if (q < bd && (!pick || pick.includes(s.id)) && accepts(S, dst, s.id)) { bd = q; best = i; } }
     if (best < 0) return null; const s = h.items[best], id = s.id; drop(h.items, best); free(s); return id;
   }
   function putDown(b, id) { // into any gap around the middle

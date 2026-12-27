@@ -4,8 +4,8 @@ const FCAP = { iron_ore: 3, copper_ore: 3, scrap: 6, iron_plate: 9, stone: 6, ba
 const SMELT = ['iron_plate', 'copper_plate', 'concrete', 'aluminium', 'recycle', 'steel'];     // tried in this order when the current one runs dry
 const CRAFTS = 3, OUT_CAP = 6, SLACK = 16, COAL_CAP = 8, LAB_CAP = 2, DRILL_OUT = 2;
 const CLEAR_AFTER = 45, LOCKER_CAP = 100;
-const HELD = new Set(['core', 'chest', 'warehouse']); // a core only still holds something in a run from before there were backpacks
-const GIVES = new Set(['core', 'chest', 'warehouse', 'drill', 'pump', 'furnace', 'assembler', 'refinery', 'hall', 'depot', 'station']);
+const HELD = new Set(['core', 'chest', 'warehouse', 'dronehub']); // a core only still holds something in a run from before there were backpacks
+const GIVES = new Set(['core', 'chest', 'warehouse', 'dronehub', 'drill', 'pump', 'furnace', 'assembler', 'refinery', 'hall', 'depot', 'station']);
 import { DATA, AMMO_PER_BOX } from './config.js';
 const SCI = id => DATA.includes(id), oilOf = D => D.def.fuel ?? 'coal';
 
@@ -17,6 +17,7 @@ export function accepts(S, D, id, strict, hand) { // hand: you may heap up a gen
     case 'locker': return id in AMMO_PER_BOX && have < LOCKER_CAP;
     case 'transmitter': return !!S.G.finale?.wants(id);
     case 'chest': case 'warehouse': return D.count < D.def.capacity;
+    case 'dronehub': return !!S.G.cfg.ITEMS[id]?.build && D.count < D.def.capacity;
     case 'depot': case 'station': return D.to != null && D.count < D.def.capacity;
     case 'terminal': return !!S.G.orders?.wants(id);
     case 'furnace': return FCAP[id] !== undefined && have < FCAP[id];
@@ -34,7 +35,7 @@ export function accepts(S, D, id, strict, hand) { // hand: you may heap up a gen
 // Would it ever take this item, however full it is right now?
 export function suits(S, D, id) {
   if (D.isBelt) return true;
-  switch (D.type) { case 'core': return false; case 'locker': return id in AMMO_PER_BOX; case 'transmitter': return !!S.G.finale?.wants(id); case 'chest': case 'warehouse': return true; case 'depot': case 'station': return D.to != null; case 'terminal': return id.startsWith('x_'); case 'furnace': return FCAP[id] !== undefined; case 'assembler': case 'refinery': case 'hall': return !!D.need?.[id]; case 'generator': case 'turbine': return id === oilOf(D); case 'lab': return SCI(id); case 'turret': case 'mortar': case 'cannon': return id === D.def.ammo; }
+  switch (D.type) { case 'core': return false; case 'locker': return id in AMMO_PER_BOX; case 'transmitter': return !!S.G.finale?.wants(id); case 'chest': case 'warehouse': return true; case 'dronehub': return !!S.G.cfg.ITEMS[id]?.build; case 'depot': case 'station': return D.to != null; case 'terminal': return id.startsWith('x_'); case 'furnace': return FCAP[id] !== undefined; case 'assembler': case 'refinery': case 'hall': return !!D.need?.[id]; case 'generator': case 'turbine': return id === oilOf(D); case 'lab': return SCI(id); case 'turret': case 'mortar': case 'cannon': return id === D.def.ammo; }
   return false;
 }
 export function give(S, D, id) {
@@ -106,10 +107,12 @@ export function createMachines(S) {
   }
 
   // ---- loader arms ---------------------------------------------------------------------------------------
-  function grab(A, D) {
-    if (A.isBelt) return S.belts.pickUp(A, D);
+  // A rule on an arm: pick = the only things it takes, item and below = it stops once its target holds that many of that item.
+  const holds = (D, id) => D.isBelt ? 0 : D.def.ammo === id ? D.ammo / S.perBox(id) : (D.inv[id] ?? 0) + (D.def.makes || D.type === 'furnace' ? 0 : D.out[id] ?? 0), rests = m => m.item !== null && !!m.dst && holds(m.dst, m.item) >= m.below;
+  function grab(A, D, pick) {
+    if (A.isBelt) return S.belts.pickUp(A, D, pick);
     const held = HELD.has(A.type), box = held ? A.inv : A.out, made = !held; if (made && A.outN <= 0) return null;
-    for (const id in box) if (box[id] > 0 && accepts(S, D, id, true)) { box[id]--; if (made) A.outN--; else A.count--; return id; }
+    for (const id in box) if (box[id] > 0 && (!pick || pick.includes(id)) && accepts(S, D, id, true)) { box[id]--; if (made) A.outN--; else A.count--; return id; }
     return null;
   }
   function drop(D, id) {
@@ -122,7 +125,7 @@ export function createMachines(S) {
     const d = STEP * m.sat * 2 * (G.mods.armSpeed ?? 1) / m.def.swing; if (m.parm !== m.arm) m.parm = m.arm;
     if (m.held === null && m.arm > 0) { m.arm -= d; if (m.arm > 0) { active(m, true); return; } } // swinging back
     if (m.held === null) {
-      const over = m.arm < 0 ? -m.arm : 0; if (m.arm !== 0) m.arm = 0; const id = m.src && m.dst && m.sat > .02 ? grab(m.src, m.dst) : null;
+      const over = m.arm < 0 ? -m.arm : 0; if (m.arm !== 0) m.arm = 0; const id = m.src && m.dst && m.sat > .02 && !rests(m) ? grab(m.src, m.dst, m.pick) : null;
       if (id === null) { active(m, m.sat <= .02 && !!m.src && !!m.dst); m.active = false; return; }
       m.held = id; if (over > 0) m.arm = over; m.wait = 0; active(m, true); if (over > 0) return;
     }
@@ -177,9 +180,9 @@ export function createMachines(S) {
       case 'generator': case 'turbine': return !m.net ? 'Not connected to a pole' : !(m.fuel > 0 || m.inv[oilOf(m)] > 0) ? `Needs ${oilOf(m)}` : m.load > 0 ? `Running at ${Math.round(m.load * 100)}%` : 'Standing by';
       case 'solar': return 'Working'; case 'station': return G.rails?.status(m) ?? '';
       case 'turret': case 'mortar': case 'cannon': return m.ammo <= 0 ? 'Out of ammo' : m.ammo < S.perBox(m.def.ammo) * 2 ? 'Low ammo' : 'Armed';
-      case 'inserter': return !m.src ? 'Nothing behind it to take from' : !m.dst ? 'Nothing in front to load' : m.held && m.wait > 8 ? 'Target is full' : low || (m.active ? 'Working' : 'Waiting');
+      case 'inserter': return !m.src ? 'Nothing behind it to take from' : !m.dst ? 'Nothing in front to load' : m.held && m.wait > 8 ? 'Target is full' : !m.held && rests(m) ? `Enough ${G.cfg.ITEMS[m.item].name.toLowerCase()} in there` : low || (m.active ? 'Working' : 'Waiting');
       case 'tunnel': return m.pair ? 'Connected' : m.end === 'in' ? 'Needs an exit ahead' : 'Needs an entrance behind';
-      case 'radio': return G.radio?.status(m) ?? ''; case 'motorpool': return 'Ready'; case 'pole': case 'pylon': return m.net?.cap > 0 ? 'Live' : 'No power source'; case 'chest': case 'warehouse': return `${m.count} / ${m.def.capacity}`;
+      case 'radio': return G.radio?.status(m) ?? ''; case 'motorpool': return 'Ready'; case 'dronehub': return low || (G.drones?.status(m) ?? ''); case 'pole': case 'pylon': return m.net?.cap > 0 ? 'Live' : 'No power source'; case 'chest': case 'warehouse': return `${m.count} / ${m.def.capacity}`;
       case 'belt': case 'splitter': case 'wall': case 'bastion': case 'sandbag': case 'razor': case 'step': return ''; case 'locker': return `${m.count} / ${m.def.capacity}`; case 'core': return m.count > 0 ? `${m.count} things left in it` : ''; case 'gate': return m.ajar ? 'Open' : 'Shut'; case 'mine': return 'Armed'; default: return low;
     }
   }

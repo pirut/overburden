@@ -510,6 +510,9 @@ loop('repair_loop', { ...mech, bus: 'sfx', db: -22, pri: 7, first: 5 }, r => { c
 
 /* -- enemy loops -- */
 const beast = { bus: 'sfx', pri: 5, first: 5, rev: .15 };
+loop('drone_loop', { ...mech, db: -25, ref: 4, far: 40 }, r => { // four small rotors, never quite together
+  const L = S(1, L22, true).saw(172, .3, { wob: 6, wobF: 5 }).saw(177, .26, { wob: 7, wobF: 4 }).hum(344, .3, .5, 31).hum(690, .2, .55, 62).hum(1376, .1, .6, 62).bp(620, .4).gain(1.5); return L.add(S(1, L22, true).noise(r).bp(2600, .8), .22).drive(1.2);
+});
 loop('saw_loop', { ...beast, db: -22, ref: 6, far: 55 }, r => { const L = S(1, L22, true).saw(622, .3, { wob: 10, wobF: 6 }).hum(1244, .3, .5, 31).hum(2131, .22, .6, 31).hum(3407, .14, .5, 62).hum(4980, .08, .6, 31).saw(62, .35).bp(1500, .35).gain(1.6); return L.add(S(1, L22, true).noise(r).bp(4300, .9).shape((t, p) => .45 + .55 * pow(.5 + .5 * cos(p * TAU * 31), 2)), .6).drive(1.5); });
 loop('dredge_loop', { ...beast, lazy: true, db: -20, pri: 8, ref: 18, far: 260, rev: .25, first: 6 }, function* (r) {
   const L = S(4, L22, true); for (let i = 0; i < 32; i++) L.add(S(.3, L22).tone(66, 30, .02, 1.2, .003, .05).add(S(.12, L22).noise(r).lp(300).env(.002, .02), .9), i % 4 ? .75 : 1.15, i * .125 + r() * .004); yield;

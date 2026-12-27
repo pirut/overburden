@@ -1,5 +1,6 @@
 // Panels opened from inside a run: research (T), blueprints (L), export orders (O), depots and stations. ui-pack.js has the backpack and crates.
 import { createPackPanels } from './ui-pack.js';
+import { createFactoryPanels } from './ui-factory.js';
 import { el, svg, glyph, gun, item, icon, key, text, html, show, cls, css, attr, tr, num, N, S, O, clamp } from './ui-kit.js';
 
 // The road to a win in six steps, wherever it needs showing.
@@ -14,7 +15,7 @@ export function createPanels(G, U) {
   const parts = o => Object.entries(o).map(([k, n]) => `<span class="part" title="${iname(k)}">${item(G, k)}<b>${n}</b></span>`).join('');
   const btn = (c, fn, ...kids) => { const b = el('button', c, ...kids); b.type = 'button'; b.addEventListener('click', () => fn(b)); return b; };
 
-  const { fabricate: fab, box, recipe } = createPackPanels(G, U, { closer, btn });
+  const mill = createFactoryPanels(G, U, { closer, btn }), { fabricate: fab, box, recipe } = createPackPanels(G, U, { closer, btn, mill });
 
   // ================================================================ research: the plan on top, thirteen branches by ten tiers, one project explained below
   const DATA = C.DATA, ICON = { match: 'aim', quickhands: 'up', magazines: 'book', piercing: 'arrow', vitals: 'heart', adrenal: 'bolt', demolition: 'grenade', secondwind: 'cross', plating1: 'defence', autoload: 'ammo', nanites: 'gear', logistics: 'logistics', drills: 'gear', overclock: 'clock', accounting: 'book', overtime: 'clock', listening: 'ear', leaflets: 'paper', boilers: 'power', informants: 'intel', tuning: 'clock', slats: 'defence', heavyshell: 'cshell', trigger: 'bolt', cluster: 'grenade', guided: 'rockets', apcore: 'arrow', ballisticsx: 'up', bandolier: 'ammo', surgeon: 'aim', feather: 'up', servos: 'bolt', hide: 'heart', satchel: 'grenade', metabolism: 'heart', plating2: 'walls', gunlaying: 'aim', storm: 'bolt', masonryx: 'walls', spotters: 'sweep', favours: 'clock', hammer2: 'hammer', loiter: 'gunship', favours2: 'clock', hammer3: 'hammer', roadtrain: 'truck', fleet: 'tank', armourx: 'defence', loaders: 'arrow', turbo: 'bolt', armourtrain: 'defence', punctual: 'clock', survey: 'eye', survey2: 'eye', fracking: 'crude', wiretap: 'ear', filing: 'paper', notes: 'paper', archive: 'intel', shredder: 'paper', statetv: 'operation', forged: 'paper', pettycash: 'hands', defectors: 'flag', cracking: 'fuel', electrolysis: 'aluminium', microchips: 'cpu', prefab: 'x_house', masonry: 'concrete', interns: 'hands', computing: 'board', reactors: 'bolt', leanburn: 'fuel', wiring: 'wire', wiring2: 'wire', express: 'logistics', fastarms: 'arrow', arms3: 'arrow', lathes: 'gear' };
@@ -123,5 +124,5 @@ export function createPanels(G, U) {
     },
   };
 
-  return { recipe, box, research, fabricate: fab, air, plans, motor, orders, depot, station };
+  return { rule: mill.rule, recipe, box, research, fabricate: fab, air, plans, motor, orders, depot, station };
 }

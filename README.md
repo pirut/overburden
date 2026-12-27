@@ -82,6 +82,14 @@ Every train also has a sandbagged wagon you can ride on. Press E beside a slow t
 
 Press Ctrl+C and drag a box over anything you built to copy it, or Ctrl+X to pick it up. Ctrl+V puts it down again. R turns it and F mirrors it. What you do not carry yet stays as a plan, and goes up when somebody with the pieces comes near. Pieces you have the parts for are crafted by themselves. L opens the library, where you can save blueprints, use the ready-made ones and share them as text codes.
 
+## Running a big factory
+
+Press P for the production screen. It charts what the site made and used over the last minute, ten minutes or hour, and lists what every item is short of and why: nothing makes it, its makers wait for something else, they have no power, or they already run flat out and you need so many more. It works out the one thing that holds the most machines up, and Show me where flies the overhead camera to it. Power and freight have their own pages there.
+
+Press E on a loader arm to choose what it takes, and to make it stop once its target holds enough of something. Press E on a splitter to send some items one way and the rest the others. The item turns above the building, so you can read a sorting line by looking at it. Rules travel with blueprints.
+
+Research builder drones (tier 4, Aviation) for the drone hub. Its four drones build every plan within 64 m out of your crates and warehouses, by the armful for small things, and replace what an assault knocked down once the shooting has moved on. A larger swarm adds four more to every hub and makes them faster.
+
 ## Vehicles
 
 They bring them. What stops each one is different:
@@ -174,6 +182,7 @@ python3 -m http.server 8000
 | T | Tech tree |
 | M | Map, waypoint and your file |
 | L | Blueprints |
+| P | Production |
 | Ctrl+C, Ctrl+X, Ctrl+V | Copy, cut and paste buildings |
 | H | Rebuild what was lost |
 | N | Start the next assault early |
@@ -222,6 +231,7 @@ Reading the controller directly needs a browser with WebHID: Chrome, Edge or Ope
 - `js/research.js`, `js/waves.js` and `js/finale.js` are the campaign: the tech tree, the assaults and the broadcast.
 - `js/command.js` is the general on the other side: patrols, reports, convoys and how much of it there is. `js/convoys.js` draws and drives the trucks, `js/squads.js` runs each fireteam.
 - `js/vehicles.js` drives everything with an engine, theirs and yours. `js/vehiclemodels.js` builds the models.
+- `js/ledger.js` keeps the books behind the production screen, `js/ui-factory.js` draws it and the rules on arms and splitters, `js/drones.js` flies the builder drones.
 - `js/plans.js` is blueprints. `js/worldmap.js` draws the map.
 - `js/net.js` and `js/transport.js` run co-op for up to four players. One player hosts, and the rest connect directly over WebRTC. The public PeerJS server only introduces them to each other.
 - `js/voice.js` runs voice chat and `js/radio.js` works out where the radio reaches.

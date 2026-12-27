@@ -17,7 +17,7 @@ import { buildItem } from './itemmodels.js';
 
 const PI = Math.PI, HP = PI / 2, clamp = THREE.MathUtils.clamp, lerp = THREE.MathUtils.lerp, smooth = x => x * x * (3 - 2 * x);
 const OFF = 0, GOOD = 1, LOW = 2, BAD = 3; // status light codes
-const FAR = { core: 60, belt: 15, beltL: 15, beltR: 15, splitter: 17, tunnel: 17, inserter: 19, chest: 19, pole: 24, wallcore: 22, wallarm: 22, bastcore: 22, bastarm: 22, bagcore: 20, bagarm: 20, razcore: 18, razarm: 18, locker: 18, lamp: 24, radio: 34, motorpool: 40, pump: 34, refinery: 40, hall: 46, turbine: 36, pylon: 40, warehouse: 34, terminal: 48, depot: 46, station: 52, cannon: 30, solar: 30 }; // metres at which the light model takes over (default 26)
+const FAR = { core: 60, belt: 15, beltL: 15, beltR: 15, splitter: 17, tunnel: 17, inserter: 19, chest: 19, pole: 24, wallcore: 22, wallarm: 22, bastcore: 22, bastarm: 22, bagcore: 20, bagarm: 20, razcore: 18, razarm: 18, locker: 18, lamp: 24, radio: 34, motorpool: 40, pump: 34, refinery: 40, hall: 46, turbine: 36, pylon: 40, warehouse: 34, terminal: 48, depot: 46, station: 52, cannon: 30, solar: 30, dronehub: 34 }; // metres at which the light model takes over (default 26)
 const HOLO = new THREE.Color(.42, .80, 1), LINE = new THREE.Color(.16, .60, 1), BADC = new THREE.Color(1, .13, .06);
 
 // ---- shaders ----------------------------------------------------------------------------------------------
@@ -260,16 +260,18 @@ export function createFactoryview(G) {
     const k = itemKind(id); if (!k) return; const dx = x - eye.x, dy = y - eye.y, dz = z - eye.z, p = (dx * dx + dy * dy + dz * dz) * lodK * lodK < 130 * s * s ? k.near : k.far; if (p.n >= p.cap) p.make(p.cap * 2);
     const M = p.M.array, o = p.n++ * 16, c = Math.cos(yaw) * s, q = Math.sin(yaw) * s; M[o] = c; M[o + 1] = 0; M[o + 2] = -q; M[o + 3] = 0; M[o + 4] = 0; M[o + 5] = s; M[o + 6] = 0; M[o + 7] = 0; M[o + 8] = q; M[o + 9] = 0; M[o + 10] = c; M[o + 11] = 0; M[o + 12] = x; M[o + 13] = y; M[o + 14] = z; M[o + 15] = 1; itemCount++;
   }
+  // What a rule names turns above the arm or the splitter, so you can read a sorting line by looking at it.
+  function tag(e, L, y) { if (!L || G.view !== 'tactical' && Math.hypot(e.cx - eye.x, e.cz - eye.z) > 26) return; putItem(L[Math.floor(clock / 1.6) % L.length], e.cx, y + Math.sin(clock * 2 + e.id) * .03, e.cz, clock * .9, 1.15); }
   function items() {
     itemCount = 0; for (const id of itemIds) if (IT[id]) IT[id].near.n = IT[id].far.n = 0; const fac = F(), lim = G.view === 'tactical' ? 1e9 : 70 * 70;
     for (let n = 0; n < list.length; n++) {
-      const v = list[n], e = v.e, ty = e.type, tun = ty === 'tunnel', it = e.items;
+      const v = list[n], e = v.e, ty = e.type, tun = ty === 'tunnel', it = e.items; if (ty === 'splitter' && e.pick && (v.insts[0].code & 3)) { const q = DIRS[(e.rot + (e.side === 1 ? 3 : e.side === 2 ? 1 : 0)) & 3]; tag(e, e.pick, 1.0); putItem(e.pick[0], e.cx + q[0] * .42, .78, e.cz + q[1] * .42, -e.rot * HP, .6); }
       if (it && it.length && (tun || (v.insts[0].code & 3))) {
         const ex = e.cx - eye.x, ez = e.cz - eye.z; if (ex * ex + ez * ez < lim) for (let k = 0; k < it.length; k++) { const s = it[k], yaw = fac.itemPos(e, s, tmp) || 0; if (tun && (tmp.y < .12 || !inView(tmp.x, tmp.y, tmp.z, .6))) continue; putItem(s.id, tmp.x, tmp.y, tmp.z, yaw, 1); }
         continue;
       }
       if (!(v.insts[0].code & 3)) continue;
-      if (ty === 'inserter') { if (e.held) { const yaw = v.a[0] - e.rot * HP; putItem(e.held, e.cx + Math.cos(yaw) * v.cr, v.cy - .3, e.cz - Math.sin(yaw) * v.cr, yaw, 1); } }
+      if (ty === 'inserter') { if (e.held) { const yaw = v.a[0] - e.rot * HP; putItem(e.held, e.cx + Math.cos(yaw) * v.cr, v.cy - .3, e.cz - Math.sin(yaw) * v.cr, yaw, 1); } tag(e, e.pick ?? (e.item ? [e.item] : null), 1.42); }
       else if (ty === 'hall' || ty === 'refinery') { const r = e.recipe && G.cfg.RECIPES[e.recipe]; if (r) { v.out ??= {}; const id = v.out[e.recipe] ??= Object.keys(r.out)[0], q = DIRS[e.rot], big = ty === 'hall'; putItem(id, e.cx + q[0] * (big ? 1.7 : 1.28), big ? 1.05 : 1.2, e.cz + q[1] * (big ? 1.7 : 1.28), -e.rot * HP + clock * .3, big ? 4.2 : 2); } }
       else if (ty === 'terminal' || ty === 'warehouse' || ty === 'depot') { const id = ty === 'terminal' ? G.orders?.wants?.[0] : null; if (id) putItem(id, e.cx, 4.75 + Math.sin(clock * 1.3) * .08, e.cz, clock * .5, 4); }
       else if (ty === 'assembler') { const r = e.recipe && G.cfg.RECIPES[e.recipe]; if (r) { v.out ??= {}; const id = v.out[e.recipe] ??= Object.keys(r.out)[0], p = clamp(e.progress ?? 0, 0, 1), yaw = -e.rot * HP + clock * .25; if (p > .02 || e.outN > 0) { const c = Math.cos(e.rot * HP), s = Math.sin(e.rot * HP); putItem(id, e.cx + .05 * c, 1.03 + .16 * (e.outN > 0 && !e.active ? 1 : p), e.cz + .05 * s, yaw, .5 + 1.5 * (e.outN > 0 && !e.active ? 1 : p)); } } }
@@ -347,7 +349,7 @@ export function createFactoryview(G) {
       const wired = type === 'pole' || type === 'pylon', wy = type === 'pylon' ? 8.75 : 4.65; if (def.power || wired) { cover(type, last); for (const q of covered) flatAdd(0, q[0] + .5, .042, q[1] + .5, 1, 1, 0, WARM, .5, .5); } if (wired && one) { const r = def.supply; flatAdd(4, me.cx, .075, me.cz, r * 2 + me.w, r * 2 + me.d, 0, last.ok ? LINE : BADC, 1); }
       const pk = wired && one ? `${type}${last.gx},${last.gz},${topo}` : ''; if (pk !== preKey) { preKey = pk; const L = pk && F().poleLinks ? F().poleLinks(last.gx, last.gz, type) : []; wirePre.visible = L.length > 0; if (L.length) { wirePre.geometry.dispose(); wirePre.geometry = strands(L.map(p => ({ a: [me.cx, wy, me.cz], b: p.type === 'core' ? [p.cx + Math.sign(me.cx - p.cx || 1) * 1.9, 5.2, p.cz + Math.sign(me.cz - p.cz || 1) * 1.9] : [p.cx, p.type === 'pylon' ? 8.75 : 4.65, p.cz] }))); } }
     } else { ghosts = {}; if (preKey) { preKey = ''; wirePre.visible = false; } }
-    let h = B?.active || G.view === 'tactical' ? B?.hover : B?.openable; if (!h?.def || !F().entities.has(h.id)) h = null; bracket(h, B); if ((h?.type === 'pole' || h?.type === 'pylon') && B.active && !cells) flatAdd(4, h.cx, .06, h.cz, h.def.supply * 2 + h.w, h.def.supply * 2 + h.d, 0, LINE, .8); if (h && !cells && (h.def.range || h.def.radius)) { const r = h.def.range ?? h.def.radius; flatAdd(1, h.cx, .07, h.cz, r * 2 + .3, r * 2 + .3, 0, LINE, .8); }
+    let h = B?.active || G.view === 'tactical' ? B?.hover : B?.openable; if (!h?.def || !F().entities.has(h.id)) h = null; if (flagged && (flagT -= G.time.real || .016) <= 0 || flagged && !F().entities.has(flagged.id)) flagged = null; if (flagged) { const w = flagged.w * 1.2 + 1.5 + (clock * 2.2 % 1) * 3; flatAdd(1, flagged.cx, .09, flagged.cz, w, w, 0, HOLO, 1.4); } bracket(h ?? flagged, h ? B : null); if ((h?.type === 'pole' || h?.type === 'pylon') && B.active && !cells) flatAdd(4, h.cx, .06, h.cz, h.def.supply * 2 + h.w, h.def.supply * 2 + h.d, 0, LINE, .8); if (h && !cells && (h.def.range || h.def.radius)) { const r = h.def.range ?? h.def.radius; flatAdd(1, h.cx, .07, h.cz, r * 2 + .3, r * 2 + .3, 0, LINE, .8); }
     lampPools(); for (const id in ghostPools) { const p = ghostPools[id]; if (!ghosts[id]) p.n = 0; p.done(); underlay(p); } flat.done();
   }
   function underlay(p) { // same instances, depth only, drawn first so the hologram never shows its insides
@@ -471,7 +473,8 @@ export function createFactoryview(G) {
   }
   let lastTopo = -1;
   function count() { let calls = 0, tris = 0; root.traverse(m => { if (!m.isMesh || !m.visible) return; const n = m.castShadow ? null : m.isInstancedMesh ? m.count : 1; if (n === 0) return; calls++; }); for (const k in T) for (const p of [T[k].near, T[k].dist, T[k].cast]) if (p?.n) tris += p.n * p.src.index.count / 3; for (const k in IT) for (const p of [IT[k].near, IT[k].far]) tris += p.n * p.src.index.count / 3; stats.calls = calls; stats.tris = tris; return stats; }
-  function preload() { for (const k of ['core', 'belt', 'beltL', 'beltR', 'splitter', 'tunnel', 'inserter', 'chest', 'drill', 'furnace', 'assembler', 'generator', 'pole', 'lab', 'labglass', 'wallcore', 'wallarm', 'bastcore', 'bastarm', 'bagcore', 'bagarm', 'razcore', 'razarm', 'gate', 'step', 'mine', 'turret', 'mortar', 'tesla', 'locker', 'lamp', 'transmitter', 'radio', 'motorpool', 'pump', 'refinery', 'hall', 'turbine', 'pylon', 'warehouse', 'terminal', 'depot', 'station', 'cannon', 'solar']) kind(k); for (const id of itemIds) itemKind(id); }
+  let flagged = null, flagT = 0; function flag(e) { flagged = e; flagT = 12; }
+  function preload() { for (const k of ['core', 'belt', 'beltL', 'beltR', 'splitter', 'tunnel', 'inserter', 'chest', 'drill', 'furnace', 'assembler', 'generator', 'pole', 'lab', 'labglass', 'wallcore', 'wallarm', 'bastcore', 'bastarm', 'bagcore', 'bagarm', 'razcore', 'razarm', 'gate', 'step', 'mine', 'turret', 'mortar', 'tesla', 'locker', 'lamp', 'transmitter', 'radio', 'motorpool', 'pump', 'refinery', 'hall', 'turbine', 'pylon', 'warehouse', 'terminal', 'depot', 'station', 'cannon', 'solar', 'dronehub']) kind(k); for (const id of itemIds) itemKind(id); }
   preload();
-  return { update, icon, stats, count, preload, setNight: v => { forced = v; }, root };
+  return { update, icon, flag, stats, count, preload, setNight: v => { forced = v; }, root };
 }

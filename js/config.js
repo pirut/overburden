@@ -129,6 +129,8 @@ export const BUILDINGS = {
                desc: 'Carries power 42 tiles to the next one. For outposts, and for making a point.' },
   warehouse: { name: 'Warehouse',     size: [3, 3], hp: 520, cost: { iron_plate: 24, steel: 6, concrete: 8 }, cat: 'logistics', height: 3, solid: true, capacity: 6000, tech: 'motors',
                desc: 'Holds 6,000 items. Belts and loader arms fill it, loader arms empty it, and you can open it with E.' },
+  dronehub:  { name: 'Drone hub',     size: [3, 3], hp: 480, cost: { steel: 16, circuit: 20, motor: 6, concrete: 12 }, power: 60, cat: 'logistics', height: 2.6, solid: true, capacity: 600, range: 64, drones: 4, tech: 'drones',
+               desc: 'Four drones that build what you planned and put back what was knocked down. They fetch the buildings from crates and warehouses within 64 m, or from the hub itself.' },
   terminal:  { name: 'Export terminal', size: [5, 5], hp: 1400, cost: { iron_plate: 60, gear: 20, circuit: 6 }, power: 30, cat: 'operation', height: 4.6, solid: true,
                desc: 'Officially you export things. Feed it whatever the current order asks for, by belt or loader arm.' },
   station:   { name: 'Rail station',  size: [7, 7], hp: 1500, cost: { steel: 40, concrete: 80, gear: 20, circuit: 12 }, power: 60, cat: 'logistics', height: 5.6, solid: true, tech: 'railway', capacity: 4800,
@@ -311,7 +313,7 @@ export const STREAKS = {
 // Research. Fourteen branches, ten tiers. cost = data items the labs work through; intel is taken, everything else is made.
 // fx keys multiply into G.mods, except the ones in ADDS (research.js), which add. path = on the shortest road to the transmitter.
 // repeat = can be studied again and again, each time this much dearer.
-export const BRANCHES = [['industry', 'Industry', 'New machines and materials'], ['factory', 'Factory', 'More, faster'], ['mining', 'Mining', 'What is under it all'], ['power', 'Power', 'Keeps the rest moving'], ['science', 'Science', 'Faster research'], ['rail', 'Railway', 'Bulk, at speed'], ['motor', 'Motor pool', 'Vehicles and trucks'], ['defence', 'Defence', 'Walls and turrets'], ['arms', 'Automatics', 'Guns to build at the core'], ['guns', 'Guns', 'More of them, then better'], ['ammo', 'Handling', 'Every gun you carry'], ['asset', 'Asset 11', 'You'], ['sky', 'Air support', 'Friends in high places'], ['operation', 'Operation', 'How this ends']];
+export const BRANCHES = [['industry', 'Industry', 'New machines and materials'], ['factory', 'Factory', 'More, faster'], ['mining', 'Mining', 'What is under it all'], ['power', 'Power', 'Keeps the rest moving'], ['science', 'Science', 'Faster research'], ['rail', 'Railway', 'Bulk, at speed'], ['motor', 'Motor pool', 'Vehicles and trucks'], ['defence', 'Defence', 'Walls and turrets'], ['arms', 'Automatics', 'Guns to build at the core'], ['guns', 'Guns', 'More of them, then better'], ['ammo', 'Handling', 'Every gun you carry'], ['asset', 'Asset 11', 'You'], ['sky', 'Air support', 'Friends in high places'], ['air', 'Aviation', 'Things of yours that fly'], ['operation', 'Operation', 'How this ends']];
 export const TIERS = [['Arrival', 'Field data'], ['Foothold', 'Supply data'], ['Expansion', 'Supply data'], ['Escalation', 'Combat data'], ['Industry', 'Industrial data'], ['Overreach', 'Industrial data'], ['Signals', 'Signals data'], ['Leverage', 'State secrets'], ['Collapse', 'State secrets'], ['Regime change', 'All of it, by the thousand']];
 export const DATA = ['sci_red', 'sci_green', 'sci_blue', 'sci_purple', 'sci_yellow', 'sci_white', 'intel']; // what a lab takes
 export const TECH = {
@@ -367,6 +369,9 @@ export const TECH = {
   loiter: { name: 'Long lunch', branch: 'sky', tier: 7, cost: { sci_red: 900, sci_green: 900, sci_blue: 800, sci_purple: 600, sci_yellow: 300 }, req: ['hammer2'], fx: { gunTime: 1.6 }, short: 'Overwatch stays 60% longer', desc: 'The crew have found somewhere to refuel and asked us not to ask.' },
   favours2: { name: 'More favours owed', branch: 'sky', tier: 8, cost: { sci_red: 1200, sci_green: 1200, sci_blue: 1200, sci_purple: 900, sci_yellow: 700, sci_white: 100 }, req: ['loiter'], fx: { streak: .75 }, short: 'Air support charges another 25% sooner', desc: 'At this point it is nearer to a subscription.' },
   hammer3: { name: 'A second satellite', branch: 'sky', tier: 9, cost: { sci_red: 1600, sci_green: 1600, sci_blue: 1600, sci_purple: 1300, sci_yellow: 1100, sci_white: 300 }, req: ['favours2'], fx: { hammerShells: 2 }, short: 'Hammerfall drops twice as many shells', desc: 'It was launched to study the first one.' },
+
+  drones: { name: 'Builder drones', branch: 'air', tier: 4, cost: { sci_red: 350, sci_green: 350, sci_blue: 150 }, req: ['motors'], unlock: { building: 'dronehub' }, short: 'Unlocks a hub with four drones that build for you', desc: 'They build your plans and replace what an assault knocked down, out of whatever your crates hold. They have asked for nothing so far.' },
+  swarm: { name: 'A larger swarm', branch: 'air', tier: 6, cost: { sci_red: 700, sci_green: 700, sci_blue: 600, sci_purple: 400 }, req: ['drones'], fx: { drones: 4, droneSpeed: 1.5 }, short: 'Four more drones in every hub, all 50% faster', desc: 'There is a sound now. You stop noticing it, and then you notice when it stops.' },
 
   motorpool: { name: 'Motor pool', branch: 'motor', tier: 2, cost: { sci_red: 100, sci_green: 50 }, unlock: { building: 'motorpool' }, short: 'Unlocks armoured cars', desc: 'A concrete pad, a crane and no questions about mileage. Builds an armoured car with a .50 on the roof.' },
   freight: { name: 'Truck freight', branch: 'motor', tier: 3, path: 1, cost: { sci_red: 200, sci_green: 150 }, req: ['motors'], unlock: { building: 'depot' }, short: 'Unlocks truck depots', desc: 'Your own trucks, on their roads, between your own depots. The number plates are from a cereal packet.' },
@@ -456,7 +461,7 @@ export const MODS0 = { bulletDmg: 1, buildHp: 1, beltSpeed: 1, turretRof: 1, pla
   recoil: 1, crit: 1, reload: 1, adsTime: 1, mag: 1, pierce: 0, tac: 1, lifesteal: 0, secondWind: 0, regenDelay: 1, respawn: 1, productivity: 0, reveal: 0, grip: 1, genPower: 1, intel: 1, vehSpeed: 1, vehHp: 1, cannon: 1, vehReload: 1,
   ap: 1, rof: 1, rocketDmg: 1, rocketSpeed: 1, reserve: 1, moveSpeed: 1, nadeRegen: 1, streak: 1, sweepTime: 1, hammerDmg: 1, hammerShells: 1, gunTime: 1, turretRange: 1, tesla: 1, teslaChain: 0, vehMost: 0,
   truckLoad: 1, truckSpeed: 1, wagons: 0, stationSpeed: 1, trainSpeed: 1, trainHp: 1, wagonLoad: 1, survey: 0, oreYield: 0, pumpRate: 1, armSpeed: 1, refineSpeed: 1, hallSpeed: 1, draw: 1, burn: 1, turbinePower: 1, labSpeed: 1, labFree: 0,
-  convoyGap: 1, calm: 1, defect: 1, fileSlow: 1, air: 1 };
+  convoyGap: 1, calm: 1, defect: 1, fileSlow: 1, air: 1, drones: 0, droneSpeed: 1 };
 
 // Squad radio in co-op. core and tower = metres they cover, link = how far apart two towers can still pass the signal on, reach = the same for the core, edge = the outer share of the circle where it breaks up. A tower goes quiet below `off` of the power it wants and comes back at `on`; the core's own set never does.
 export const RADIO = { core: 80, tower: 190, link: 380, reach: 140, edge: .35, on: .5, off: .4 };

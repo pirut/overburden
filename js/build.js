@@ -139,10 +139,12 @@ export function createBuild(G) {
   function deed(e) {
     const F = G.factory, name = id => ITEMS[id].name.toLowerCase();
     switch (e.type) {
-      case 'chest': case 'warehouse': case 'locker': return open_(`Open ${e.def.name.toLowerCase()}`, e);
+      case 'chest': case 'warehouse': case 'dronehub': case 'locker': return open_(`Open ${e.def.name.toLowerCase()}`, e);
       case 'core': return e.count > 0 ? open_('See what is left in the core', e) : ['Guns and backpack', () => G.ui.open('fabricate', 'guns')];
       case 'furnace': return open_('Open furnace', e);
-      case 'belt': case 'splitter': case 'tunnel': return e.items.length ? [`Pick up ${name(e.items[0].id)}`, () => { if (F.gather(e)) G.audio?.play?.('pickup', { vol: .8 }); }] : null;
+      case 'inserter': return open_(e.pick || e.item ? 'Change its rule' : 'Choose what it takes', e, 'rule');
+      case 'splitter': return open_(e.pick ? 'Change its rule' : 'Choose what goes where', e, 'rule');
+      case 'belt': case 'tunnel': return e.items.length ? [`Pick up ${name(e.items[0].id)}`, () => { if (F.gather(e)) G.audio?.play?.('pickup', { vol: .8 }); }] : null;
       case 'motorpool': return open_('Order a vehicle', e, 'motor');
       case 'terminal': return open_('Export orders', e, 'orders');
       case 'depot': return open_('Set up trucks', e, 'depot');
@@ -162,7 +164,7 @@ export function createBuild(G) {
     return null;
   }
   // Holding the key empties a crate, or takes what a machine has finished.
-  const haul = e => ['chest', 'warehouse', 'core'].includes(e.type) ? e.count : ['furnace', 'assembler', 'refinery', 'hall', 'drill', 'depot', 'station'].includes(e.type) ? e.outN : 0;
+  const haul = e => ['chest', 'warehouse', 'dronehub', 'core'].includes(e.type) ? e.count : ['furnace', 'assembler', 'refinery', 'hall', 'drill', 'depot', 'station'].includes(e.type) ? e.outN : 0;
   let digT = 0;
   function dig(I, dt, tac) { // no building there, but ore: with bare hands if need be
     const p = at.pin, o = !tac && !B.active && p.ok && p.dist < USE && !G.factory.at(p.x, p.z) ? G.world.oreAt(p.x, p.z) : null; if (!o || o.item === 'crude') { digT = 0; return false; }
