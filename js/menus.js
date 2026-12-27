@@ -3,6 +3,7 @@
 import { createPlan } from './ui-panels.js';
 import { BRIEF, LETTER } from './story.js';
 import { el, svg, glyph, key, text, show, cls, tr, attr, num, clock, plural, copy, N, S, O } from './ui-kit.js';
+import { TOUCH_DEFAULTS } from './touch.js';
 
 const MARK = c => svg(`<svg class="wordmark ${c}" viewBox="0 0 621 100" role="img" aria-label="Overburden"><use href="#wordmark"/></svg>`);
 const button = (label, fn, c = 'btn', sub) => { const n = el('button', c, el('span', 'l', label), sub != null ? el('span', 's', sub) : null); n.type = 'button'; n.addEventListener('click', () => fn(n)); return n; };
@@ -18,7 +19,8 @@ export function createMenus(G, U) {
   const contS = el('span', 's'), alone = () => { if (S(G.net.role, 'solo') !== 'solo') G.net.leave(); }, cont = button('Continue', () => { const d = G.save.read(); alone(); if (d) G.deploy(d); }, 'item main'); cont.append(contS);
   const fresh = button('New game', () => U.open('setup'), 'item', ''), freshS = fresh.lastChild, best = el('p', 'best');
   const older = button('Saved runs', () => U.open('saves'), 'item'), items = el('nav', 'rail', cont, fresh, older, button('Co-op', () => U.open('coop'), 'item', 'Up to four players'), button('Settings', () => U.open('settings'), 'item'), button('Controls', () => U.open('controls'), 'item'));
-  const menuEl = el('div', 'menu', el('div', 'col', MARK(''), items, best, phone ? el('p', 'best phone', 'Best on a desktop with mouse and keyboard.') : null));
+  const inst = button('Install the app', async () => { if (G.app.byHand) U.open('install'); else if (await G.app.install()) U.toast('Installed. It is with your other apps now.', 'good'); }, 'item', 'Full screen, and works offline'); items.append(inst); const upd = el('p', 'best upd', 'Updating to the latest version'); G.app.changed = () => { show(inst, G.app.canInstall); show(upd, G.app.updating); }; G.app.changed();
+  const menuEl = el('div', 'menu', el('div', 'col', MARK(''), items, best, upd));
   const menu = {
     el: menuEl,
     show(on) {
@@ -66,9 +68,14 @@ export function createMenus(G, U) {
   const pct = v => `${Math.round(v * 100)}%`, x = v => v.toFixed(2), vol = () => G.audio.setVolumes?.();
   if (set.dmgNumbers === undefined) set.dmgNumbers = false; if (set.holdAds === undefined) set.holdAds = true;
   const settingsEl = sheet('settings', 'Settings',
-    el('div', 'cols', el('div', '', el('h3', '', 'Picture'), row('Quality', choice('quality', [['low', 'Low'], ['medium', 'Medium'], ['high', 'High'], ['ultra', 'Ultra']], v => G.post.setQuality(v)), 'Lower it if the game stutters'), row('Field of view', slider('fov', 60, 110, 1, v => `${v}°`)), row('Camera shake', slider('shake', 0, 1.5, .05, pct)), row('Damage numbers', onoff('dmgNumbers')),
+    el('div', 'cols', el('div', '', el('h3', '', 'Picture'), row('Quality', choice('quality', [['low', 'Low'], ['medium', 'Medium'], ['high', 'High'], ['ultra', 'Ultra']], v => { set.qualitySet = true; G.post.setQuality(v); }), 'Lower it if the game stutters'), row('Field of view', slider('fov', 60, 110, 1, v => `${v}°`)), row('Camera shake', slider('shake', 0, 1.5, .05, pct)), row('Damage numbers', onoff('dmgNumbers')),
       el('h3', '', 'Sound'), row('Master', slider('master', 0, 1, .01, pct, vol)), row('Effects', slider('sfx', 0, 1, .01, pct, vol)), row('Music', slider('music', 0, 1, .01, pct, vol))),
-    el('div', '', el('h3', '', 'Aim'), row('Sensitivity', slider('sens', .1, 3, .01, x)), row('Aiming sensitivity', slider('adsSens', .1, 2, .01, x), 'While looking down the sights'), row('Invert vertical look', onoff('invertY')), row('Aim button', choice('holdAds', [[true, 'Hold'], [false, 'Toggle']])))));
+    el('div', '', el('h3', '', 'Aim'), row('Sensitivity', slider('sens', .1, 3, .01, x)), row('Aiming sensitivity', slider('adsSens', .1, 2, .01, x), 'While looking down the sights'), row('Invert vertical look', onoff('invertY')), phone ? null : row('Aim button', choice('holdAds', [[true, 'Hold'], [false, 'Toggle']])))));
+  if (phone) { // the choices that only make sense under thumbs come first
+    for (const k in TOUCH_DEFAULTS) set[k] ??= TOUCH_DEFAULTS[k];
+    settingsEl.querySelector('.cols').prepend(el('div', 'tset', el('h3', '', 'Touch controls'), row('Fire', choice('autofire', [[true, 'Automatic'], [false, 'By hand']]), 'Automatic shoots when your sights are on somebody'), row('Aim assist', choice('assist', [[0, 'Off'], [.35, 'Light'], [.65, 'Normal'], [1, 'Strong']])), row('Second fire button', onoff('leftFire'), 'On the left, for your other hand')),
+      el('div', 'tset', el('h3', '', '\u00a0'), row('Aim by tilting', choice('gyro', [['off', 'Off'], ['aim', 'When aiming'], ['on', 'Always']], async v => { if (v === 'off') return; if (!await G.ui.touch?.askTilt()) { set.gyro = 'off'; save(); for (const f of syncs) f(); U.toast('This phone did not allow motion sensing.', 'warn'); } })), row('Tilt sensitivity', slider('gyroSens', .3, 2.5, .05, x)), row('Button size', choice('tb', [[.86, 'Small'], [1, 'Normal'], [1.16, 'Large']])), navigator.vibrate ? row('Vibration', onoff('haptic', true)) : null));
+  }
   // Voice: off until somebody turns it on. Teammates can be silenced one by one.
   const voice = G.voice, vMeter = el('i', 'fill'), vNote = el('p', 'vnote'), vPick = el('select', 'field pickin'), vMates = el('div', 'vmates'), micB = [['On', true], ['Off', false]].map(([l, on]) => { const b = button(l, async () => { await voice.setMic(on); paintVoice(true); }, 'opt'); b.setAttribute('role', 'radio'); return [b, on]; }), micSeg = el('div', 'seg', ...micB.map(q => q[0])); micSeg.setAttribute('role', 'radiogroup'); let matesSig = '';
   vPick.addEventListener('change', () => voice.setInput(vPick.value));
@@ -78,7 +85,7 @@ export function createMenus(G, U) {
     const ps = (G.net.peers ?? []).filter(p => p.id !== G.player.id), s = JSON.stringify(ps.map(p => [p.id, p.name, voice.isMuted(p.id)])); if (s !== matesSig) { matesSig = s; vMates.replaceChildren(...ps.map(p => el('div', 'set', el('div', 'sl', el('span', '', p.name)), button(voice.isMuted(p.id) ? 'Unmute' : 'Mute', () => { voice.mute(p.id, !voice.isMuted(p.id)); paintVoice(); }, 'btn small')))); }
     if (list) { const L = await voice.inputs(); vPick.replaceChildren(...[['', 'System default'], ...L.map(q => [q.deviceId, q.label])].map(([v, l]) => Object.assign(el('option', '', l), { value: v }))); vPick.value = L.some(q => q.deviceId === set.voiceIn) ? set.voiceIn : ''; vPick.disabled = !L.length; }
   }
-  settingsEl.querySelector('.cols').children[1].append(el('h3', '', 'Voice in co-op'), ...(voice.possible ? [row('Microphone', micSeg, 'Off until you turn it on'), vNote, row('Talk to people nearby', choice('voiceTalk', [['open', 'When I speak'], ['push', 'Hold U']])), row('Voice volume', slider('voiceVol', 0, 1, .01, pct)), row('Input', vPick), el('div', 'set', el('div', 'sl', el('span', '', 'Your level')), el('div', 'bar vmeter', vMeter)), vMates] : [el('p', '', 'This browser cannot use a microphone here.')]));
+  settingsEl.querySelector('.cols').lastElementChild.append(el('h3', '', 'Voice in co-op'), ...(voice.possible ? [row('Microphone', micSeg, 'Off until you turn it on'), vNote, row('Talk to people nearby', choice('voiceTalk', [['open', 'When I speak'], ['push', 'Hold U']])), row('Voice volume', slider('voiceVol', 0, 1, .01, pct)), row('Input', vPick), el('div', 'set', el('div', 'sl', el('span', '', 'Your level')), el('div', 'bar vmeter', vMeter)), vMates] : [el('p', '', 'This browser cannot use a microphone here.')]));
   let vTimer = 0; const settings = { el: settingsEl, rail: true, open() { for (const f of syncs) f(); if (!voice.possible) return; voice.test(true); paintVoice(true); clearInterval(vTimer); let was = voice.mic; vTimer = setInterval(() => { paintVoice(was !== voice.mic); was = voice.mic; }, 80); }, close() { clearInterval(vTimer); voice.test(false); save(); } };
 
   // ================================================================ saved runs
@@ -90,14 +97,21 @@ export function createMenus(G, U) {
 
   // ================================================================ controls
   const group = (title, list) => el('div', 'kg', el('h3', '', title), ...list.map(([keys, what]) => el('div', 'kr', el('span', 'ks', ...keys.map(k => /^[a-z]/.test(k) ? el('i', '', k) : key(k))), el('span', '', what))));
-  const touchHelp = el('p', 'th', 'Left thumb moves; push the stick all the way up to run. Right thumb looks. In the overhead view, drag to move, pinch to zoom, and tap to place.');
-  const controls = { rail: true, el: sheet('controls', 'Controls', phone ? touchHelp : null, el('div', 'cols three',
+  const tips = (title, ...L) => el('div', 'kg', el('h3', '', title), ...L.map(([a, b]) => el('p', 'tip', el('b', '', a), ` ${b}`)));
+  const thumbs = () => el('div', 'cols', el('div', '', tips('Move', ['Left thumb', 'moves.'], ['Push up', 'to run. Push further and let go to keep running.'], ['Down arrow', 'crouches, or slides while you run.'], ['Up arrow', 'jumps, and climbs over walls.']),
+    tips('Fight', ['Right thumb', 'looks. Quick swipes turn further.'], ['Put your sights on somebody', 'and the gun fires by itself. You can turn that off in Settings.'], ['Aim', 'stays on with a tap, or for as long as you hold it.'], ['Fire, aim and grenade', 'can be dragged to look at the same time.'], ['Tap your ammo', 'to reload. Tap a gun above it to switch.'])),
+    el('div', '', tips('Build', ['Factory', 'is the view from above, and the easiest way to build.'], ['Pick something', 'from the bar, then tap to place it. Hold and slide to line it up first.'], ['Belts, walls and poles', 'are drawn with one finger.'], ['Two fingers', 'always move the view and zoom.'], ['Remove', 'takes down what you tap or sweep over.']),
+    tips('Everything else', ['The button near the middle', 'does whatever is next to you: open, load, repair, drive.'], ['Tap the small map', 'for the big one.'], ['Tap the objective', 'to see how to do it.'])));
+  const controls = { rail: true, el: sheet('controls', 'Controls', phone ? thumbs() : el('div', 'cols three',
     group('Move', [[['KeyW', 'KeyA', 'KeyS', 'KeyD'], 'Move'], [['ShiftLeft'], 'Sprint. Tap twice for a tactical sprint'], [['Space'], 'Jump, or vault a wall'], [['KeyC'], 'Crouch. Slide while sprinting, press again to cancel']]),
     group('Fight', [[['LMB'], 'Fire'], [['RMB'], 'Aim'], [['KeyR'], 'Reload'], [['Digit1', 'to', 'Digit6'], 'Pick a weapon, or turn the wheel'], [['KeyQ'], 'Last weapon'], [['KeyG'], 'Grenade'], [['KeyF'], 'Melee'], [['KeyZ', 'KeyX', 'KeyV'], 'Killstreaks']]),
     group('Drive', [[['KeyE'], 'Get in or out'], [['KeyW', 'KeyA', 'KeyS', 'KeyD'], 'Drive. Shift for full speed, Space to brake'], [['LMB'], 'Main gun'], [['KeyF'], 'Tank: roof gun'], [['RMB'], 'Zoom down the gun']]),
     group('Build', [[['KeyB'], 'Build mode'], [['Digit1', 'to', 'Digit0'], 'Pick a building'], [['LMB'], 'Place. Drag for lines'], [['RMB'], 'Put away. Hold to remove'], [['KeyR'], 'Turn'], [['KeyQ'], 'Pick what you aim at'], [['Ctrl', 'KeyC'], 'Copy an area. Ctrl X cuts it'], [['Ctrl', 'KeyV'], 'Paste it. R turns, F mirrors'], [['KeyL'], 'Blueprints'], [['KeyE'], 'Use, pick a recipe. Hold to repair'], [['KeyH'], 'Rebuild everything you lost']]),
     group('Railway', [[['LMB'], 'Track: click the start, then each point along the way'], [['RMB'], 'Stop laying. Hold on a line to take it up'], [['KeyE'], 'Climb on a slow train, or set up a station'], [['Space'], 'Jump off']]),
     group('Run the site', [[['Tab'], 'Overhead view'], [['KeyM'], 'Map and waypoint'], [['KeyT'], 'Research'], [['KeyI'], 'Stock and hand crafting'], [['KeyO'], 'Export orders'], [['KeyN'], 'Start the next assault early'], [['MMB'], 'Ping a spot in co-op'], [['KeyY'], 'Hold to talk on the radio'], [['KeyU'], 'Mute, or hold to talk nearby'], [['Escape'], 'Pause, or close a panel']]))) };
+
+  // ================================================================ putting it on a home screen
+  const install = { rail: true, el: sheet('installsheet', 'Install the app', el('p', 'sub', 'Overburden becomes an app with its own icon. It fills the whole screen and starts without a connection.'), el('ol', 'steps', el('li', '', el('b', '', 'Tap Share'), ' in Safari. It is the square with an arrow pointing up. In a newer Safari it is behind the three dots.'), el('li', '', el('b', '', 'Tap Add to Home Screen.'), ' You may have to scroll down.'), el('li', '', el('b', '', 'Tap Add.'), ' Then open Overburden from your home screen.')), el('p', 'sub', 'The app keeps its own saves. To bring a run along, download it under Saved runs and open the file in the app.')) };
 
   // ================================================================ co-op
   const net = G.net, name = el('input', 'field'), code = el('input', 'field code'), coBody = el('div', 'co'); let sig = '', copied = 0, busyT = 0;
@@ -162,5 +176,5 @@ export function createMenus(G, U) {
     text(vNext, `Stay on and you keep everything, and ${next.name} takes over with a better army. This run is saved either way.`); show(fresh2, S(G.net.role, 'solo') !== 'client');
   } };
 
-  return { menu, panels: { setup, brief, pause, settings, controls, coop, saves, over, victory } };
+  return { menu, panels: { setup, brief, pause, settings, controls, coop, saves, install, over, victory } };
 }

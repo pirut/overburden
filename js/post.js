@@ -46,11 +46,11 @@ export function createPost(G) {
   const free = () => { for (const t of [A, B, C, AO1, AO2, ...down, ...up]) t?.dispose(); A?.depthTexture?.dispose(); A = B = C = AO1 = AO2 = null; down = []; up = []; };
 
   function allocate() {
-    const dpr = globalThis.devicePixelRatio || 1; outPR = Math.min(dpr, { low: 1, medium: 1, high: 1.25, ultra: 2 }[qName] ?? 1);
+    const dpr = globalThis.devicePixelRatio || 1; outPR = Math.min(dpr, q.out ?? { low: 1, medium: 1, high: 1.25, ultra: 2 }[qName] ?? 1);
     if (R.getPixelRatio() !== outPR) R.setPixelRatio(outPR); R.setSize(W, H);
     if (!hdr) return;
     free();
-    const ow = Math.floor(W * outPR), oh = Math.floor(H * outPR), w = Math.max(16, Math.round(W * q.pixel * scale)), h = Math.max(16, Math.round(H * q.pixel * scale));
+    const ow = Math.floor(W * outPR), oh = Math.floor(H * outPR), fine = q.out ? Math.min(q.pixel, dpr) : q.pixel, w = Math.max(16, Math.round(W * fine * scale)), h = Math.max(16, Math.round(H * fine * scale));
     const depthTexture = new THREE.DepthTexture(w, h, THREE.UnsignedIntType); depthTexture.format = THREE.DepthFormat; depthTexture.minFilter = depthTexture.magFilter = THREE.NearestFilter;
     A = rt(w, h, { depthBuffer: true, depthTexture, name: 'post.scene' }); B = rt(w, h, { depthBuffer: true, name: 'post.lit' });
     uDepth.value = depthTexture; uTexel.value.set(1 / w, 1 / h); g.uOut.value.set(ow, oh); g.uAspect.value = W / H;
@@ -132,12 +132,15 @@ export function createPost(G) {
     const fs = G.fx?.scene; if (fs?.isScene === true) R.render(fs, G.camera); R.clearDepth(); R.render(G.vmScene, G.vmCamera); R.autoClear = true;
   }
 
+  // A phone that still struggles at the smallest picture drops to Low by itself, once, unless its owner picked the quality.
+  let hard = 0; function ease(dt) { if (!G.input.touch || G.settings.qualitySet || qName === 'low' || G.state.mode !== 'play') return; hard = scale < .65 && ema > 27 ? hard + dt : Math.max(0, hard - dt); if (hard > 8) { hard = 0; G.settings.quality = 'low'; G.saveSettings(); P.setQuality('low'); } }
+
   const P = {
     exposure: 1, dynamic: true, stats: { scale: 1, w: 0, h: 0, ms: 16, hdr }, uniforms: g,
     tick: dt => values(dt), // advances the look without drawing (tests)
     render(dt = 0) {
       values(dt); if (!hdr) return forward(); if (!A) allocate(); let done; if (!warmed) { warmed = true; done = P.warm(); }
-      const cam = G.camera, auto = R.autoClear; if (G.state.mode !== 'boot') pace(dt); cameraUniforms(cam); shockUniforms(dt, cam);
+      const cam = G.camera, auto = R.autoClear; if (G.state.mode !== 'boot') { pace(dt); ease(dt); } cameraUniforms(cam); shockUniforms(dt, cam);
       R.setRenderTarget(A); R.autoClear = true; R.render(G.scene, cam); R.autoClear = false;
       if (AO1) { pass(mAO, AO1); mBlur.uniforms.tAO.value = AO1.texture; pass(mBlur, AO2); }
       resolveU.tColor.value = A.texture; pass(AO1 ? mResolveAO : mResolve, B);

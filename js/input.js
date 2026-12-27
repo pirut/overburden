@@ -4,7 +4,8 @@ export function createInput(G) {
   const el = G.renderer.domElement, keys = new Set(), edge = new Set(), up = new Set();
   const mouse = { dx: 0, dy: 0, l: false, r: false, m: false, lp: false, rp: false, lr: false, rr: false, wheel: 0, x: 0, y: 0, px: 0, py: 0 };
   const I = {
-    mouse, touch: matchMedia('(hover: none) and (pointer: coarse)').matches, locked: false, wantLock: false, lockRefused: false,
+    mouse, touch: matchMedia('(pointer: coarse)').matches && navigator.maxTouchPoints > 0, next: [], // next = things to do at the start of the coming frame
+    locked: false, wantLock: false, lockRefused: false,
     down: c => keys.has(c), pressed: c => edge.has(c), released: c => up.has(c),
     press(c) { if (!keys.has(c)) edge.add(c); keys.add(c); }, release(c) { keys.delete(c); up.add(c); },
     lock() {
@@ -14,7 +15,7 @@ export function createInput(G) {
     },
     unlock() { I.wantLock = false; try { document.exitPointerLock?.(); } catch { /* not locked */ } },
     clear() { keys.clear(); mouse.l = mouse.r = mouse.m = false; },
-    endFrame() { edge.clear(); up.clear(); mouse.dx = mouse.dy = mouse.wheel = 0; mouse.lp = mouse.rp = mouse.lr = mouse.rr = false; },
+    endFrame() { edge.clear(); up.clear(); mouse.dx = mouse.dy = mouse.wheel = 0; mouse.lp = mouse.rp = mouse.lr = mouse.rr = false; if (I.next.length) for (const f of I.next.splice(0)) f(); },
   };
   const typing = e => /^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName) && e.target.type !== 'range';
   addEventListener('keydown', e => {

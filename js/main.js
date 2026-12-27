@@ -11,6 +11,7 @@ import { createDirector } from './director.js';
 import { createPlayers } from './players.js';
 import { createSupply } from './supply.js';
 import { createNet } from './net.js';
+import { createApp } from './app.js';
 
 const Q = new URLSearchParams(location.search), only = Q.get('only')?.split(','), stubbed = Q.get('stub')?.split(',') ?? [], testing = Q.has('test');
 const MODULES = ['audio', 'world', 'fx', 'post', 'player', 'weapons', 'factory', 'build', 'factoryview', 'turrets', 'enemies', 'avatars', 'orders', 'waves', 'objectives', 'attract', 'finale', 'rebuild', 'plans', 'defences', 'radio', 'voice', 'convoys', 'vehicles', 'command', 'freight', 'rails', 'land', 'ui', 'story'];
@@ -18,9 +19,10 @@ const progress = (f, text) => dispatchEvent(new CustomEvent('boot', { detail: { 
 
 async function boot() {
   const saved = (() => { try { return JSON.parse(localStorage.getItem('overburden.settings.v1')) ?? {}; } catch { return {}; } })();
+  const phone = matchMedia('(pointer: coarse)').matches && navigator.maxTouchPoints > 0; if (phone) Object.assign(cfg.QUALITY, cfg.QUALITY_PHONE);
   const G = window.G = {
     cfg, bus: createBus(), mods: { ...cfg.MODS0 }, unlocked: new Set(), view: 'fps',
-    settings: { quality: 'high', sens: 1, adsSens: .8, fov: 80, master: .8, music: .6, sfx: 1, invertY: false, shake: 1, ...saved },
+    settings: { quality: phone ? 'medium' : 'high', sens: 1, adsSens: .8, fov: 80, master: .8, music: .6, sfx: 1, invertY: false, shake: 1, ...saved },
     time: { now: 0, dt: 0, real: 0, scale: 1 }, state: { mode: 'boot', phase: 'build', wave: 0, timer: cfg.WAVES.first, kills: 0, score: 0, streakScore: 0, rank: 1, time: 0 },
     rng: Math.random, seed: 0, saveSettings() { try { localStorage.setItem('overburden.settings.v1', JSON.stringify(G.settings)); } catch { /* fine */ } },
   };
@@ -29,7 +31,7 @@ async function boot() {
   G.renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', stencil: false });
   G.renderer.shadowMap.enabled = true; G.renderer.shadowMap.type = THREE.PCFSoftShadowMap; G.renderer.outputColorSpace = THREE.SRGBColorSpace; G.renderer.info.autoReset = false; host.append(G.renderer.domElement);
   G.scene = new THREE.Scene(); G.camera = new THREE.PerspectiveCamera(80, innerWidth / innerHeight, .08, 900); G.vmScene = new THREE.Scene(); G.vmCamera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, .01, 12); G.scene.add(G.camera);
-  G.input = createInput(G); G.combat = createCombat(G); G.research = createResearch(G); G.streaks = createStreaks(G); G.save = createSave(G); G.director = createDirector(G); G.players = createPlayers(G); G.supply = createSupply(G); G.net = createNet(G); G.auth = true; G.research.reset();
+  G.input = createInput(G); G.combat = createCombat(G); G.research = createResearch(G); G.streaks = createStreaks(G); G.save = createSave(G); G.director = createDirector(G); G.players = createPlayers(G); G.supply = createSupply(G); G.net = createNet(G); G.app = createApp(G); G.auth = true; G.research.reset();
 
   const stubs = testing || only || stubbed.length ? await import('../../test/stubs.js').catch(() => ({})) : {};
   for (let i = 0; i < MODULES.length; i++) {
@@ -49,7 +51,7 @@ async function boot() {
   // seed = number or text; the save's or host's seed wins.
   G.makeSeed = v => { if (typeof v === 'number') return v >>> 0; const s = String(v ?? '').trim(); if (/^\d{1,10}$/.test(s)) return +s >>> 0; if (!s) return Math.random() * 4294967296 >>> 0; let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
   G.deploy = async (data, prepare, seed, gen = data?.world ? data.world.gen ?? 1 : 3, cuts = data?.world?.cuts ?? []) => {
-    if (G.deploying) return; G.deploying = true; G.audio.unlock?.(); G.attract.stop?.(); G.enemies.reset?.(); G.factory.reset?.();
+    if (G.deploying || G.app.updating) return; G.deploying = true; G.app.fill(); G.audio.unlock?.(); G.attract.stop?.(); G.enemies.reset?.(); G.factory.reset?.();
     const want = G.makeSeed(data?.seed ?? seed); if (want !== G.seed || gen !== (G.world.gen ?? 3) || cuts.length || G.world.cuts?.length || G.world.digging) { G.seed = want; G.bus.emit('world:loading', { f: 0 }); await new Promise(r => setTimeout(r, 40)); try { await G.world.generate?.(want, f => G.bus.emit('world:loading', { f }), gen, cuts); } catch (e) { console.error('[world]', e); } }
     G.bus.emit('world:ready', { seed: G.seed }); G.deploying = false; if (G.auth) G.save.begin(data); resetAll(); prepare?.();
     if (data) try { G.world.load?.(data.world); G.enemies.loadCamps?.(data.camps); G.factory.load(data.factory); G.research.load(data.research); G.streaks.load(data.streaks); G.orders.load(data.orders); G.waves.load?.(data.waves); Object.assign(G.state, { diff: 'regular' }, data.state); for (const w of data.weapons.owned) G.weapons.give(w); Object.assign(G.weapons.mag, data.weapons.mag); Object.assign(G.weapons.reserve, data.weapons.reserve); G.weapons.equip(data.weapons.cur); G.objectives.load?.(data.objectives); G.story.load?.(data.story); G.finale.load?.(data.finale); G.rebuild.load?.(data.lost); G.plans.load(data.plans); G.vehicles.load(data.vehicles); G.command.load(data.command); G.freight.load(data.freight); G.rails.load(data.rails); } catch (e) { console.error('[load]', e); resetAll(); }
@@ -57,7 +59,7 @@ async function boot() {
     G.director.infil(() => { setMode('play'); if (!data) G.save.write(); G.bus.emit('phase', { phase: G.state.phase }); if (!G.input.locked) G.input.lock(); });
   };
   G.pause = () => { if (G.net.online && G.state.mode === 'play') { G.input.clear(); G.input.unlock(); G.ui.open?.('pause'); return; } if (G.state.mode === 'play') { setMode('paused'); G.input.clear(); G.input.unlock(); G.ui.open?.('pause'); } };
-  G.resume = () => { if (G.net.online && G.view === 'fps') G.input.lock(); if (G.state.mode === 'paused') { setMode('play'); if (G.view === 'fps') G.input.lock(); } };
+  G.resume = () => { G.app.fill(); if (G.net.online && G.view === 'fps') G.input.lock(); if (G.state.mode === 'paused') { setMode('play'); if (G.view === 'fps') G.input.lock(); } };
   G.toMenu = () => { G.input.unlock(); G.net.leave(); resetAll(); setMode('menu'); G.attract.start?.(); };
   G.gameOver = () => { if (G.state.mode !== 'play') return; if (!G.net.online) G.director.slowmo(.2, 2.5); let best = 0; try { best = +localStorage.getItem('overburden.best') || 0; if (G.state.score > best) localStorage.setItem('overburden.best', G.state.score); } catch { /* fine */ } G.state.best = Math.max(best, G.state.score); if (G.auth && cfg.DIFFS[G.state.diff]?.final) G.save.clear(); setTimeout(() => { setMode('over'); G.input.unlock(); G.ui.open?.('over'); }, testing ? 0 : 2200); };
   // He has resigned. A few seconds to look at it, then the result. The run is saved as won, so carrying on is always possible.
@@ -71,7 +73,7 @@ async function boot() {
 
   G.net.hook();
 
-  const resize = () => { const w = innerWidth, h = innerHeight; G.camera.aspect = G.vmCamera.aspect = w / h; G.camera.updateProjectionMatrix(); G.vmCamera.updateProjectionMatrix(); G.post.resize(w, h); };
+  const resize = () => { const w = innerWidth, h = G.app.height(); G.camera.aspect = G.vmCamera.aspect = w / h; G.camera.updateProjectionMatrix(); G.vmCamera.updateProjectionMatrix(); G.post.resize(w, h); };
   addEventListener('resize', resize); G.post.setQuality(G.settings.quality); resize();
 
   const I = G.input;

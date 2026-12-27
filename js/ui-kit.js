@@ -7,7 +7,15 @@ export function el(tag, cls, ...kids) {
   return n;
 }
 export const svg = markup => { const t = document.createElement('template'); t.innerHTML = markup.trim(); return t.content.firstChild; };
-export const text = (n, v) => { if (n._t !== v) { n._t = v; n.textContent = v; } };
+export const text = (n, v) => { if (n._t !== v) { n._t = v; n.textContent = spoken.on ? words(v) : v; } };
+// On a touch screen there are no keys to press. Every line that names one is said again for thumbs, once, and remembered.
+export const spoken = { on: false }; const said = new Map(), SAY = [
+  [/Press B, then turn the wheel to/g, 'Tap Build, then swipe the bar to'], [/[Tt]urn the wheel to/g, 'Swipe the bar to'], [/^Press Ctrl C and drag a box over something you built, then Ctrl V to place it again\./, 'In the Factory view, tap Copy and drag a box over something you built, then tap Paste to place it again.'],
+  [/Press E on the station that has something to send, and/g, 'Go to the station that has something to send, tap its button and'], [/Press E on (it|the \w+)/g, 'Walk up to $1, tap its button'], [/press E at the transmitter/g, 'tap the button at the transmitter'], [/Hold E on it to repair it/g, 'Stand by it and hold the button to repair it'], [/Hold E to repair/g, 'Stand by it and hold the button to repair'], [/Press E to/g, 'Tap its button to'], [/Press E\b/g, 'Tap the button'],
+  [/Press T\b/g, 'Tap Research'], [/Press O for/g, 'Tap Orders in the Factory view for'], [/Press B\b/g, 'Tap Build'], [/Press R\b/g, 'Tap reload'], [/Press N\b/g, 'Tap the timer'], [/Press H\b/g, 'Tap Rebuild'], [/ Press \d\./g, ' Tap it above your ammo.'],
+  [/^Drive with W A S D and aim with the mouse\. Left mouse fires, F fires the roof gun, right mouse zooms, E gets in and out\./, 'Left thumb drives, right thumb aims. The buttons fire, zoom and get you out.'], [/F fires the roof gun, E gets out/g, ''], [/^E gets out$/, ''], [/\bby hand with E\b/g, 'by hand at its button'], [/The fabricator \(I\)/gi, 'The fabricator at the core'], [/\bClick\b/g, 'Tap'], [/\bclick\b/g, 'tap'],
+];
+export const words = s => { if (typeof s !== 'string' || !/Press|press|Hold E|[Ww]heel|[Cc]lick|mouse|with E|\(I\)|E gets/.test(s)) return s; let r = said.get(s); if (r === undefined) { r = s; for (const [a, b] of SAY) r = r.replace(a, b); if (said.size > 400) said.clear(); said.set(s, r); } return r; };
 export const tr = (n, v) => { if (n._m !== v) { n._m = v; n.style.transform = v; } };
 export const css = (n, k, v) => { const c = n._s ??= {}; if (c[k] !== v) { c[k] = v; n.style.setProperty(k, v); } };
 export const cls = (n, k, on) => { const c = n._c ??= {}; on = !!on; if (c[k] !== on) { c[k] = on; n.classList.toggle(k, on); } };

@@ -20,7 +20,7 @@ export function createPlayer(G) {
   const rc = { p: 0, y: 0, pT: 0, yT: 0, keepP: 0, keepY: 0, since: 9 };
   const spring = (k, c) => ({ x: 0, v: 0, k, c }), sp = { dip: spring(190, 17), roll: spring(120, 13), flP: spring(150, 14), flR: spring(130, 12), punch: spring(320, 26), nod: spring(110, 14) };
   const tick = (s, dt) => { const n = Math.max(1, Math.ceil(dt / .008)), h = dt / n; for (let i = 0; i < n; i++) { s.v += (-s.k * s.x - s.c * s.v) * h; s.x += s.v * h; } return s.x; };
-  let coyote = 0, buffer = 0, airTop = 0, eyeH = C.eye, stepOff = 0, bobPh = 0, bobAmp = 0, sprintT = 0, crouched = false, sinceHurt = 99, deadT = 0, safe = 0, lean = 0, sprintHeld = 0, breath = 0, breathT = 0, hold = 0, holdLeft = 4, adsOn = false, adsHold = false, slideT = 0, tiltSide = 1, turnRate = 0, stepSide = 0, lastSurface = 'snow', healed = true, pinched = 0;
+  let coyote = 0, buffer = 0, airTop = 0, eyeH = C.eye, stepOff = 0, bobPh = 0, bobAmp = 0, sprintT = 0, crouched = false, sinceHurt = 99, deadT = 0, safe = 0, lean = 0, sprintHeld = 0, breath = 0, breathT = 0, hold = 0, holdLeft = 4, tired = false, adsOn = false, adsHold = false, slideT = 0, tiltSide = 1, turnRate = 0, stepSide = 0, lastSurface = 'snow', healed = true, pinched = 0;
 
   let tacT = 1, tapT = 9, tacWait = 0; // tactical sprint: tap Shift twice for a short burst with the gun up. tacT is what is left of it.
   const playing = () => G.state.mode === 'play' && G.view === 'fps' && !G.ui?.blocking;
@@ -36,7 +36,7 @@ export function createPlayer(G) {
     forward(o) { const p = P.pitch + rc.p + aimP(), y = P.yaw + rc.y + aimY(), c = Math.cos(p); return o.set(-Math.sin(y) * c, Math.sin(p), -Math.cos(y) * c); },
     // The exact line through the middle of the screen: origin includes head bob, direction includes recoil and breathing.
     aim(o, d) { P.eye(o); camOffset(tmp2); o.add(tmp2); return P.forward(d); },
-    kick(p, y = 0) { const a = rad(p), b = rad(y); rc.pT += a * .64; rc.yT += b * .6; rc.keepP += a * .36; rc.keepY += b * .4; rc.since = 0; },
+    kick(p, y = 0) { if (G.input.touch) { const q = 1 - .45 * (G.settings.assist ?? .65); p *= q; y *= q; } const a = rad(p), b = rad(y); rc.pT += a * .64; rc.yT += b * .6; rc.keepP += a * .36; rc.keepY += b * .4; rc.since = 0; },
     // Camera shove that never moves the point of aim.
     punch(back = 1, roll = 0) { sp.punch.v += back * .22; sp.roll.v += roll; },
     protect(sec) { safe = Math.max(safe, sec); }, unprotect() { safe = 0; },
@@ -118,7 +118,7 @@ export function createPlayer(G) {
   }
 
   function look(live, dt) {
-    const M = G.input.mouse; P.look.x = P.look.y = 0; if (!live || (!M.dx && !M.dy)) { turnRate = damp(turnRate, 0, 12, Math.max(dt, .001)); return; }
+    const M = G.input.mouse, help = live && dt > 0 ? G.input.assist?.look(dt, P) : null; P.look.x = P.look.y = 0; if (help) { P.yaw = Math.atan2(Math.sin(P.yaw + help.yaw), Math.cos(P.yaw + help.yaw)); P.pitch = clamp(P.pitch + help.pitch, -1.52, 1.52); } if (!live || (!M.dx && !M.dy)) { turnRate = damp(turnRate, 0, 12, Math.max(dt, .001)); return; }
     const zoom = Math.tan(rad(P.fov) / 2) / Math.tan(rad(verticalFov(G.settings.fov)) / 2), k = LOOK * (G.settings.sens ?? 1) * lerp(1, zoom * (G.settings.adsSens ?? 1), P.adsT);
     const dx = -M.dx * k; let dy = -M.dy * k * (G.settings.invertY ? -1 : 1); P.look.x = dx; P.look.y = dy; turnRate = damp(turnRate, dx / Math.max(dt, .004), 14, Math.max(dt, .001));
     // Pulling down against recoil cancels the part that would have recovered anyway, so the sights do not sink afterwards.
@@ -128,7 +128,7 @@ export function createPlayer(G) {
 
   function aimState(live, dt) {
     const M = G.input.mouse, w = wcfg(); let want = false;
-    if (live && !G.build?.active) { if (G.settings.holdAds === false) { if (M.rp) adsHold = !adsHold; want = adsHold; } else want = M.r; } else adsHold = false;
+    if (live && !G.build?.active) { if (G.settings.holdAds === false && !G.input.touch) { if (M.rp) adsHold = !adsHold; want = adsHold; } else want = M.r; } else adsHold = false;
     want = want && !m.on && (G.weapons?.canAds?.() ?? true) && !(P.st.slide && sl.t < .12);
     P.st.ads = want; const time = Math.max(.05, (w.adsTime ?? .2) * (G.mods?.adsTime ?? 1)); P.adsT = clamp(P.adsT + (want ? dt / time : -dt / (time * .8)), 0, 1);
     if (want !== adsOn) { adsOn = want; G.bus.emit('ads', { on: want }); }
@@ -141,10 +141,10 @@ export function createPlayer(G) {
     const W = G.weapons, trig = I.mouse.l && !G.build?.active, busy = W?.busy === true;
     const canSprint = live && f > .35 && !P.st.ads && !P.st.slide && !trig && !busy;
     if (live && I.down('ShiftLeft') && canSprint && (P.st.grounded || P.st.sprint)) { P.st.sprint = true; if (crouched) crouched = false; sprintHeld = .22; } else P.st.sprint = P.st.tac = false;
-    if (live && I.pressed('ShiftLeft')) { if (tapT < .32 && tacT > .25 && P.adsT < .3) { P.st.tac = true; tapT = 9; } else tapT = 0; }
+    if (live && I.pressed('ShiftLeft')) { if ((tapT < .32 || I.touch) && tacT > .25 && P.adsT < .3) { P.st.tac = true; tapT = 9; } else tapT = 0; }
     if (P.st.tac && tacT <= 0) P.st.tac = false;
     // holding breath behind the scope
-    const steady = live && P.adsT > .8 && wcfg().scope && I.down('ShiftLeft') && holdLeft > 0; hold = steady ? 1 : 0;
+    const steady = live && P.adsT > .8 && wcfg().scope && (I.touch ? !tired : I.down('ShiftLeft')) && holdLeft > 0; hold = steady ? 1 : 0;
   }
   function pressCrouch() {
     if (P.st.slide) { if (sl.t > .1) { sl.cd = .12; tacT = Math.min(1, tacT + .35); } endSlide(false); sl.cd = .16; crouched = false; return; } // slide cancel: straight back to your feet, sprint partly refreshed
@@ -264,7 +264,7 @@ export function createPlayer(G) {
     for (const k in sp) tick(sp[k], dt);
     const side = (P.vel.x * Math.cos(P.yaw) - P.vel.z * Math.sin(P.yaw)) / C.walk; lean = damp(lean, -clamp(side, -1.6, 1.6) * rad(.95) * (1 - P.adsT * .6) + clamp(turnRate, -9, 9) * rad(.12) * (1 - P.adsT), 9, dt);
     // breathing: only noticeable behind sights, more through the scope
-    breath += dt * (1 + (sinceHurt < 3 ? .5 : 0)); if (hold) holdLeft = Math.max(0, holdLeft - dt); else holdLeft = Math.min(4, holdLeft + dt * .7); P.breath = holdLeft / 4; breathT = damp(breathT, P.adsT * rad(w.scope ? .2 : .055) * (hold ? .06 : 1) * (crouched ? .6 : 1) * (1 + Math.min(1, hs) * .6), hold ? 9 : 4, dt);
+    breath += dt * (1 + (sinceHurt < 3 ? .5 : 0)); tired = holdLeft <= 0 || tired && holdLeft < 2; if (hold) holdLeft = Math.max(0, holdLeft - dt); else holdLeft = Math.min(4, holdLeft + dt * .7); P.breath = holdLeft / 4; breathT = damp(breathT, P.adsT * rad(w.scope ? .2 : .055) * (hold ? .06 : 1) * (crouched ? .6 : 1) * (1 + Math.min(1, hs) * .6), hold ? 9 : 4, dt);
     // lens
     const base = verticalFov(G.settings.fov), aimF = verticalFov(Math.min(w.adsFov ?? 55, G.settings.fov)), e = smoothstep(P.adsT, 0, 1), k = rad(base + sprintT * 3.4 + P.tacK * 3.2 + slideT * 5.5) / 2; P.fov = 2 * Math.atan(lerp(Math.tan(k), Math.tan(rad(aimF) / 2), e)) * 180 / PI;
   }

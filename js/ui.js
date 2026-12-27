@@ -1,7 +1,7 @@
 // The interface root. Owns the panel stack, who has the mouse, toasts, and keyboard handling for menus.
 // hud.js draws everything in play, menus.js and ui-panels.js the screens, minimap.js the map, touch.js the phone controls.
 import * as THREE from 'three';
-import { el, svg, glyph, text, html, cls, attr, tr, show, N, O } from './ui-kit.js';
+import { el, svg, glyph, text, html, cls, attr, tr, show, N, O, spoken, words } from './ui-kit.js';
 import { createHud } from './hud.js';
 import { createSurvey, createPainter, createBigMap } from './minimap.js';
 import { createMenus } from './menus.js';
@@ -9,7 +9,7 @@ import { createPanels } from './ui-panels.js';
 import { createTouch } from './touch.js';
 
 export function createUi(G) {
-  const root = document.getElementById('ui') ?? document.body.appendChild(el('div')); root.id = 'ui'; root.replaceChildren();
+  spoken.on = G.input.touch; const root = document.getElementById('ui') ?? document.body.appendChild(el('div')); root.id = 'ui'; root.replaceChildren();
   const layer = el('div', 'panels'), toasts = el('div', 'toasts'); toasts.setAttribute('role', 'status'); toasts.setAttribute('aria-live', 'polite');
   const stack = [], panels = {}, live = []; let openedAt = 0, frames = 0, relock = 0, booted = false, lastFocus = null;
 
@@ -27,18 +27,19 @@ export function createUi(G) {
       G.bus.emit('ui:open', { panel: name });
     },
     close() {
-      const p = U.top; if (!p || p.locked) return; drop(); mark();
+      const p = U.top; if (!p || p.locked) return; drop(); mark(); G.bus.emit('ui:close', { panel: p.name });
       if (p.name === 'pause') { if (G.state.mode === 'paused') G.resume(); else regrab(); } else if (!stack.length) regrab();
       if (U.blocking) (lastFocus?.isConnected ? lastFocus : U.top?.el.querySelector('button'))?.focus?.({ preventScroll: true });
     },
     closeAll() { while (stack.length) drop(); mark(); },
     toggle(name, arg) { U.top?.name === name ? U.close() : U.open(name, arg); },
     toast(msg, kind = 'info', key = msg, extra = '') { // extra: trusted markup shown after the words
-      const same = live.find(t => t.key === key);
+      if (spoken.on) { if (key === msg) key = msg = words(msg); else msg = words(msg); } const same = live.find(t => t.key === key);
       if (same) { same.n++; same.t = 4; text(same.msg, msg); text(same.count, same.n > 1 && key === msg ? `×${same.n}` : ''); return; }
       const m = el('span', '', msg), c = el('b', 'n'), n = el('div', `toast ${kind}`, svg(glyph({ good: 'check', warn: 'warn', bad: 'warn', info: 'info' }[kind] ?? 'info')), m, c); m._t = msg; if (extra) n.append(...el('div').appendChild(Object.assign(el('span', 'extra'), { innerHTML: extra })).childNodes);
       if (live.length >= 3) live.shift().el.remove(); live.push({ el: n, msg: m, count: c, key, n: 1, t: 4 }); toasts.append(n);
     },
+    prompt: '', // what the button beside you would do, for touch controls
     overHud: false, // true while the free cursor is over an interface element
     get tactical() { return G.view === 'tactical'; },
     update,
@@ -62,13 +63,13 @@ export function createUi(G) {
   let typed = ''; U.seed = () => typed && G.makeSeed?.(typed) === G.seed ? typed : String(G.seed ?? ''); U.typeSeed = t => { typed = String(t ?? '').trim(); return typed; };
 
   const survey = U.survey = createSurvey(G), paint = createPainter(G, survey), hud = createHud(G, U, survey, paint), bigMap = createBigMap(G, U, survey, paint, () => hud.mapFeed()), menus = createMenus(G, U), fac = createPanels(G, U), touch = G.input.touch ? createTouch(G, U) : null;
-  root.append(hud.el); if (touch) root.append(touch.el); root.append(menus.menu.el, layer, loadEl, toasts); cls(root, 'touch', G.input.touch);
+  root.append(hud.el); U.touch = touch; if (touch) root.append(touch.el); root.append(menus.menu.el, layer, loadEl, toasts); cls(root, 'touch', G.input.touch);
   for (const [name, p] of Object.entries({ ...menus.panels, ...fac, map: bigMap })) { p.name = name; p.el.hidden = true; panels[name] = p; layer.append(p.el); }
 
   // ---------------------------------------------------------------- keyboard in menus
   const focusables = () => [...((U.top ?? menus.menu).el.querySelectorAll('button:not([disabled]),input:not([disabled]),a[href],[tabindex="0"]'))].filter(n => n.offsetParent);
   const move = d => { const l = focusables(); if (!l.length) return; const i = l.indexOf(document.activeElement), n = l[(i < 0 ? (d > 0 ? 0 : l.length - 1) : i + d + l.length) % l.length]; n.focus(); n.scrollIntoView({ block: 'nearest' }); };
-  const CLOSES = { recipe: ['Escape', 'KeyE'], setup: ['Escape'], saves: ['Escape'], brief: ['Escape'], research: ['Escape', 'KeyT'], fabricate: ['Escape', 'KeyI'], map: ['Escape', 'KeyM'], plans: ['Escape', 'KeyL'], motor: ['Escape', 'KeyE'], orders: ['Escape', 'KeyE', 'KeyO'], depot: ['Escape', 'KeyE'], station: ['Escape', 'KeyE'], pause: ['Escape'], settings: ['Escape'], controls: ['Escape'], coop: ['Escape'], air: ['Escape', 'KeyE'], over: [], victory: [] };
+  const CLOSES = { recipe: ['Escape', 'KeyE'], setup: ['Escape'], saves: ['Escape'], install: ['Escape'], brief: ['Escape'], research: ['Escape', 'KeyT'], fabricate: ['Escape', 'KeyI'], map: ['Escape', 'KeyM'], plans: ['Escape', 'KeyL'], motor: ['Escape', 'KeyE'], orders: ['Escape', 'KeyE', 'KeyO'], depot: ['Escape', 'KeyE'], station: ['Escape', 'KeyE'], pause: ['Escape'], settings: ['Escape'], controls: ['Escape'], coop: ['Escape'], air: ['Escape', 'KeyE'], over: [], victory: [] };
   addEventListener('keydown', e => {
     if (!U.blocking || e.ctrlKey || e.metaKey || e.altKey) return; if (loading.on) { e.stopPropagation(); if (e.code === 'Tab') e.preventDefault(); return; }
     const p = U.top, field = e.target?.tagName === 'INPUT' && e.target.type !== 'range' && e.target.type !== 'checkbox';
@@ -85,7 +86,7 @@ export function createUi(G) {
   }, true);
   // Sounds and "the cursor is on the interface" for every control in one place.
   let hot = null;
-  root.addEventListener('pointerover', e => { U.overHud = true; const b = e.target.closest('button,a,label.opt'); if (b !== hot) { hot = b; if (b && !b.disabled) G.bus.emit('ui:hover', {}); } });
+  root.addEventListener('pointerover', e => { U.overHud = !e.target.classList?.contains('tzone'); const b = e.target.closest('button,a,label.opt'); if (b !== hot) { hot = b; if (b && !b.disabled) G.bus.emit('ui:hover', {}); } });
   root.addEventListener('pointerout', e => { if (!e.relatedTarget || !root.contains(e.relatedTarget)) { U.overHud = false; hot = null; } });
   root.addEventListener('click', e => { if (e.target.closest('button,a,label.opt')) G.bus.emit('ui:click', {}); });
   root.addEventListener('contextmenu', e => e.preventDefault());

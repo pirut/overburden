@@ -36,6 +36,7 @@ export function createSave(G) {
   G.bus.on('wave:clear', () => S.write());
   // Every couple of minutes while it is quiet. Half an assault is no place to come back to.
   setInterval(() => { if (G.state?.mode !== 'play' || G.state.phase !== 'build' || !G.auth || busy) return; if ((idle += 10) >= EVERY) { busy = true; const go = () => { busy = false; if (G.state.mode === 'play' && G.state.phase === 'build') S.write(); }; self.requestIdleCallback ? requestIdleCallback(go, { timeout: 4000 }) : go(); } }, 10000);
+  document.addEventListener('visibilitychange', () => { if (document.hidden && G.input.touch && G.state.phase === 'build' && (G.state.mode === 'play' || G.state.mode === 'paused')) { S.write(); if (last) S.spare(); } }); // a phone may never say goodbye
   addEventListener('pagehide', () => { if (G.state.phase === 'build') S.write(); if (last && L.some(q => q.k === 'now')) S.spare(); });
   return S;
 }

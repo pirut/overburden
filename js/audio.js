@@ -374,7 +374,7 @@ export function createAudio(G, { ctx: given = null, test = /[?&]test\b/.test(glo
   };
   const vols = { m: S.master, u: S.music, s: S.sfx };
   if (!given && typeof document !== 'undefined') { // any first touch wakes it; a hidden tab sleeps
-    const wake = () => A.unlock(); addEventListener('pointerdown', wake, { passive: true }); addEventListener('keydown', wake); document.addEventListener('visibilitychange', () => { if (!ctx) return; if (document.hidden) ctx.suspend?.()?.catch?.(() => {}); else ctx.resume?.()?.catch?.(() => {}); });
+    const wake = () => A.unlock(); for (const k of ['pointerdown', 'pointerup', 'touchend']) addEventListener(k, wake, { passive: true }); /* a finger only counts once it lifts */ addEventListener('keydown', wake); document.addEventListener('visibilitychange', () => { if (!ctx) return; if (document.hidden) ctx.suspend?.()?.catch?.(() => {}); else ctx.resume?.()?.catch?.(() => {}); });
     if (!test) setTimeout(begin, 250); // start rendering behind the menu; tests wait until someone unlocks
   }
   return A;

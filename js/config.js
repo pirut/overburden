@@ -493,6 +493,13 @@ export const FINALE = {
 };
 export const INTEL = { camp: l => 4 + 3 * l, veteran: .4, boss: 10 }; // veteran = how often one carries any
 
+// On a phone a CSS pixel is two or three real ones, so the picture is drawn a little finer than that and everything else is lighter.
+export const QUALITY_PHONE = {
+  low:    { pixel: 0.95, out: 1.25, shadow: 1024, gtao: false, bloom: true, smaa: false, particles: 0.4, props: 0.4 },
+  medium: { pixel: 1.25, out: 1.75, shadow: 1024, gtao: false, bloom: true, smaa: false, particles: 0.6, props: 0.55 },
+  high:   { pixel: 1.5,  out: 2,    shadow: 2048, gtao: false, bloom: true, smaa: true,  particles: 0.8, props: 0.75 },
+  ultra:  { pixel: 1.9,  out: 2.5,  shadow: 2048, gtao: true,  bloom: true, smaa: true,  particles: 1,   props: 1 },
+};
 export const QUALITY = {
   low:    { pixel: 0.75, shadow: 1024, gtao: false, bloom: true, smaa: false, particles: 0.4, props: 0.4 },
   medium: { pixel: 1,    shadow: 2048, gtao: false, bloom: true, smaa: true,  particles: 0.7, props: 0.7 },

@@ -251,6 +251,7 @@ export function createEnemies(G) {
 
   // ---- public ---------------------------------------------------------------------------------------------------------
   const E = {
+    chest(e, o) { const P = e.P, s = 32; return e.soldier && P ? o.set(mat4.px(P, s, 0, .1, 0), mat4.py(P, s, 0, .1, 0), mat4.pz(P, s, 0, .1, 0)) : o.set(e.pos.x, e.pos.y + e.height * .55, e.pos.z); }, // where the middle of him really is, crouched or leaning
     list, nav, models: M, people, rig, get ready() { return ready; }, loaded, squads: Q, get ms() { return ms; }, get dying() { return dying.filter(e => !e.wreck); }, get corpses() { return corpses; }, get revealing() { return revealT; }, get charges() { return Q.charges; },
     // hostiles that belong to the running assault (camp garrisons do not count)
     get assaulting() { let n = 0; for (const e of list) if (!e.sq?.home) n++; return n; },

@@ -92,7 +92,7 @@ export function createWeapons(G) {
   const scatter = deg => { const r = Math.tan(deg * RAD) * Math.sqrt(G.rng()), t = G.rng() * 6.283, o = dirs[di = (di + 1) % dirs.length]; return o.copy(dir).addScaledVector(right, Math.cos(t) * r).addScaledVector(up, Math.sin(t) * r).normalize(); };
   function computeSpread() {
     const w = cfg(), P = G.player, st = P.st ?? {}, a = smoothstep(P.adsT ?? 0, .1, 1), mv = Math.min(1.4, (P.speed ?? 0) / G.cfg.PLAYER.walk), air = st.grounded === false ? 1 : 0;
-    const hip = w.hip * (st.crouch ? .72 : 1) * (1 + mv * .35 + air * .9 + (st.slide ? .1 : 0)) + bloom, ads = w.ads * (1 + mv * .5 + air * 2) + (air ? .6 : 0) + bloom * (w.pellets ? .3 : .09); W.spread = lerp(hip, ads, a) + (P.sprintT ?? 0) * 1.6;
+    const hip = w.hip * (st.crouch ? .72 : 1) * (1 + mv * .35 + air * .9 + (st.slide ? .1 : 0)) + bloom, ads = w.ads * (1 + mv * .5 + air * 2) + (air ? .6 : 0) + bloom * (w.pellets ? .3 : .09); W.spread = lerp(hip * (G.input.touch && !w.pellets ? 1 - .3 * (G.settings.assist ?? .65) : 1), ads, a) + (P.sprintT ?? 0) * 1.6;
   }
   function shoot() {
     const w = cfg(), id = W.cur, P = G.player, a = P.adsT ?? 0, st = P.st ?? {}; W.mag[id]--; A.since = 0; const rest0 = rest; rest = 0; basis(); P.unprotect?.();

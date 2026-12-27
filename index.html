@@ -25,8 +25,8 @@
 <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=Stick+No+Bills:wght@200..800&display=swap">
 <style>
 /* Boot screen: inline so the title is on screen before anything else has loaded. */
-html,body{margin:0;height:100%;overflow:hidden;background:#101214;color:#e4dfd2}
-#view,#view canvas{position:fixed;inset:0;display:block}
+html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:#101214;color:#e4dfd2}
+#view,#view canvas{position:fixed;inset:0;display:block;touch-action:none}
 #boot{position:fixed;inset:0;z-index:60;background:#101214;display:flex;flex-direction:column;justify-content:center;padding:0 max(6vw,24px);font:500 15px/1.5 Archivo,'Helvetica Neue',Arial,sans-serif;transition:opacity .7s}
 #boot .mark{width:min(820px,100%);height:auto;aspect-ratio:621/100}
 #boot .bar{width:min(820px,100%);height:3px;margin:34px 0 12px;background:rgba(228,223,210,.16)}
@@ -58,7 +58,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#101214;color:#e4dfd2}
   <svg class="mark" role="img" aria-label="Overburden"><use href="#wordmark"/></svg>
   <div class="bar"><i id="bootBar"></i></div>
   <p id="bootText">Downloading the game</p>
-  <p id="bootSlow" class="slow" hidden>The first start takes longest while your graphics card prepares the pit.</p>
+  <p id="bootSlow" class="slow" hidden>The first start takes longest while the graphics get ready.</p>
   <noscript><b>Overburden needs JavaScript.</b> Turn it on for this page and reload.</noscript>
 </div>
 <script>
@@ -72,6 +72,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#101214;color:#e4dfd2}
     var b = document.createElement('b'); b.textContent = title; p.append(b, body);
     if (button) { var r = document.createElement('button'); r.textContent = 'Reload'; r.onclick = function () { location.reload(); }; boot.append(r); }
   }
+  addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); window.__install = e; });
   var gl = null; try { gl = document.createElement('canvas').getContext('webgl2'); } catch (e) { /* reported below */ }
   window.__noGL = !gl; if (gl) { var lose = gl.getExtension('WEBGL_lose_context'); if (lose) lose.loseContext(); }
   var slow = setTimeout(function () { $('bootSlow').hidden = false; }, 9000);

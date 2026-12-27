@@ -12,7 +12,7 @@
 /* Type and spacing follow the height of the window, so a 4K screen and a phone both get a sensible size. */
 html{font-size:clamp(15px,calc(11.5px + .555vh),23px)}
 
-#ui{position:fixed;inset:0;z-index:10;pointer-events:none;color:var(--bone);font:500 .95rem/1.4 var(--body);font-stretch:88%;font-variant-numeric:tabular-nums lining-nums;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;overflow:hidden}
+#ui{position:fixed;inset:0;height:var(--full,auto);z-index:10;pointer-events:none;color:var(--bone);font:500 .95rem/1.4 var(--body);font-stretch:88%;font-variant-numeric:tabular-nums lining-nums;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;overflow:hidden}
 #ui *,#ui *::before,#ui *::after{box-sizing:border-box}
 #ui [hidden]{display:none!important}
 #ui b{font-weight:700}
@@ -378,3 +378,10 @@ input[type=range]:hover::-webkit-slider-thumb,input[type=range]:focus-visible::-
 
 .saves{display:grid;gap:.4rem;margin:.6rem 0 1rem} .svrow{display:flex;align-items:center;gap:.6rem;padding:.6rem .8rem;border:1px solid var(--rule);background:var(--solid2)} .svt{flex:1;min-width:0;line-height:1.35} .svt b{display:block} .svt span{font-size:.9rem;color:var(--dim)} .savesheet .warn2:empty{display:none} .savesheet .warn2{color:var(--amber)} .svrow .btn{flex:none}
 @media (max-width:640px){.svrow{flex-wrap:wrap}.svt{flex-basis:100%}}
+
+/* phones: settings and help for thumbs, and the install steps */
+.steps{margin:.4rem 0 1.4rem;padding-left:1.6rem;font-size:1.08rem;line-height:1.5;max-width:52ch} .steps li{margin:.6rem 0;padding-left:.3rem} .steps li::marker{color:var(--orange);font-weight:700}
+.kg .tip{margin:.35rem 0;color:var(--dim);line-height:1.4} .kg .tip b{color:var(--bone)} .upd{color:var(--amber)}
+.touch .menu,.touch .sheet .body,.touch .panels *{overscroll-behavior:contain}
+.touch{touch-action:manipulation} .touch :is(button,a){-webkit-touch-callout:none}
+@media (max-height:520px){ .menu .rail .item .s{display:none} }
