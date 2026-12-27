@@ -197,7 +197,7 @@ export function createFactoryview(G) {
     },
     generator(v, e, a, dt) { v.ph = wrap(v.ph + dt * v.sp * 5.5); a[0] = v.ph; v.heat = tau(v.heat, e.active ? .45 + .55 * (e.load ?? 1) : 0, 2, dt); },
     gate(v, e, a, dt) { a[0] = -1.72 * (v.op = tau(v.op ?? 0, e.ajar ? 1 : 0, 9, dt)); },
-    radio(v, e) { v.heat = (clock * .8 + v.id * .37) % 1 < .12 ? 1 : .1; },
+    radio(v, e) { v.heat = !(e.sat >= .4) ? 0 : (clock * .8 + v.id * .37) % 1 < .12 ? 1 : .1; },
     mine(v, e, a, dt) { v.heat = .4 + .6 * (Math.sin(clock * 3 + v.id) > .7); },
     lab(v, e, a, dt) { v.ph = wrap(v.ph + dt * (.08 + .5 * v.sp)); a[0] = v.ph; a[1] = -v.ph * .8 + Math.sin(clock * .7 + v.id) * .7 * v.sp; a[2] = Math.sin(clock * 1.9 + v.id) * .07 * v.sp; v.heat = v.sp * (.6 + .4 * Math.sin(clock * 6)); },
     turret(v, e, a, dt) { gunPose(v, e, a); const s = v.gs; a[2] = s ? s.recoil * (s.side || 1) * .2 : 0; a[3] = s ? s.spin : 0; },
@@ -209,7 +209,7 @@ export function createFactoryview(G) {
   function gunPose(v, e, a) { v.gs = G.turrets?.view?.(e) ?? null; a[0] = (e.yaw ?? 0) + HP + e.rot * HP; a[1] = e.pitch ?? 0; }
   function statusOf(v, e) {
     const d = e.def; if (e.type === 'pole') { const n = e.net; return n === undefined ? GOOD : !n || !(n.cap > 0 || n.supply > 0) ? OFF : n.sat < .9 ? LOW : GOOD; }
-    if (d.power > 0) { if (!(e.sat > .02)) return OFF; if (e.type === 'assembler' && !e.recipe) return BAD; if (e.type === 'inserter' || e.type === 'lamp' || e.type === 'tesla') return e.sat < .9 ? LOW : GOOD; if (v.idle > .7) return BAD; return e.sat < .9 ? LOW : GOOD; }
+    if (d.power > 0) { if (!(e.sat > .02)) return OFF; if (e.type === 'assembler' && !e.recipe) return BAD; if (e.type === 'inserter' || e.type === 'lamp' || e.type === 'tesla' || e.type === 'radio') return e.sat < .9 ? LOW : GOOD; if (v.idle > .7) return BAD; return e.sat < .9 ? LOW : GOOD; }
     if (e.type === 'generator') return e.active || e.fuel > 0 || e.inv?.coal > 0 ? GOOD : BAD; if (d.ammo) { const n = d.ammoCap * (G.cfg.AMMO_PER_BOX[d.ammo] ?? 1); return !(e.ammo > 0) ? BAD : e.ammo < n * .2 ? LOW : GOOD; } return GOOD;
   }
   function pose(v, dt) { // returns true when anything visible changed
@@ -289,12 +289,32 @@ export function createFactoryview(G) {
   const over = new THREE.ShaderMaterial({ uniforms: { uT: U.uT }, vertexShader: FLAT_VS, fragmentShader: FLAT_FS, ...ADD }), flat = new Pool(root, quadG(), over, { cap: 128, receive: false }); flat.mesh.renderOrder = 5;
   const holoU = { uT: U.uT, uGood: { value: HOLO }, uBad: { value: BADC }, uJP: { value: null }, uJA: { value: null }, uJC: { value: null } }, holoPre = new THREE.ShaderMaterial({ uniforms: holoU, vertexShader: HOLO_VS, fragmentShader: 'void main() { gl_FragColor = vec4(0.); }', colorWrite: false, vertexColors: true }), holoMat = new THREE.ShaderMaterial({ uniforms: holoU, vertexShader: HOLO_VS, fragmentShader: HOLO_FS, transparent: true, depthWrite: false, depthFunc: THREE.LessEqualDepth, vertexColors: true });
   let ghosts = {}, ghostKey = '', coverKey = '', covered = [], preKey = '';
-  function flatAdd(shape, x, y, z, w, d, yaw, c, alpha, par = 1) { if (flat.n >= flat.cap) flat.make(flat.cap * 2); const n = flat.n++, o = n * 16, M = flat.M.array, cs = Math.cos(yaw), sn = Math.sin(yaw), A = flat.A.array, B = flat.B.array; M.fill(0, o, o + 16); M[o] = cs * w; M[o + 2] = -sn * w; M[o + 5] = 1; M[o + 8] = sn * d; M[o + 10] = cs * d; M[o + 12] = x; M[o + 13] = y; M[o + 14] = z; M[o + 15] = 1; A[n * 4] = c.r; A[n * 4 + 1] = c.g; A[n * 4 + 2] = c.b; A[n * 4 + 3] = alpha; B[n * 4] = shape; B[n * 4 + 1] = w; B[n * 4 + 2] = d; B[n * 4 + 3] = par; }
-  const ghostPools = {}; const ghostPool = (key, far) => { const id = key + (far ? '~' : ''); return ghostPools[id] ??= (() => { const t = kind(key), g = far && t.far ? t.far : t.geo, u = rigUniforms(key), un = { ...holoU, ...u }, a = holoPre.clone(), b = holoMat.clone(); a.uniforms = b.uniforms = un; const p = new Pool(root, g, b, { cap: 8, receive: false }); p.under = a; p.id = id; return p; })(); };
+  let ink = flat; function flatAdd(shape, x, y, z, w, d, yaw, c, alpha, par = 1) { if (ink.n >= ink.cap) ink.make(ink.cap * 2); const n = ink.n++, o = n * 16, M = ink.M.array, cs = Math.cos(yaw), sn = Math.sin(yaw), A = ink.A.array, B = ink.B.array; M.fill(0, o, o + 16); M[o] = cs * w; M[o + 2] = -sn * w; M[o + 5] = 1; M[o + 8] = sn * d; M[o + 10] = cs * d; M[o + 12] = x; M[o + 13] = y; M[o + 14] = z; M[o + 15] = 1; A[n * 4] = c.r; A[n * 4 + 1] = c.g; A[n * 4 + 2] = c.b; A[n * 4 + 3] = alpha; B[n * 4] = shape; B[n * 4 + 1] = w; B[n * 4 + 2] = d; B[n * 4 + 3] = par; }
+  const ghostPools = {}; const ghostPool = (key, far, bank = ghostPools) => { const id = key + (far ? '~' : ''); return bank[id] ??= (() => { const t = kind(key), g = far && t.far ? t.far : t.geo, u = rigUniforms(key), un = { ...holoU, ...u }, a = holoPre.clone(), b = holoMat.clone(); a.uniforms = b.uniforms = un; const p = new Pool(root, g, b, { cap: 8, receive: false }); p.under = a; p.id = id; return p; })(); };
   const fake = { belt: {} }; function fakeEnt(type, c) { const def = G.cfg.BUILDINGS[type], f = c.rot % 2, w = def.size[f], d = def.size[1 - f]; return { id: 0, type, def, gx: c.gx, gz: c.gz, rot: c.rot, w, d, cx: c.gx + w / 2, cz: c.gz + d / 2, hp: 1, maxHp: 1, sat: 1, active: false, progress: 0, arm: .5, parm: .5, items: [], held: null, from: 'back', yaw: Math.atan2(-DIRS[c.rot][0], -DIRS[c.rot][1]), pitch: .12, ammo: 1, end: 'in' }; }
   function beltFrom(c, cells) { // the corner a new belt would make
-    const feeds = (d) => { const x = c.gx - DIRS[d][0], z = c.gz - DIRS[d][1]; const g = cells.find(q => q.gx === x && q.gz === z); if (g) return g.rot === d; const o = F().at(x, z); return !!o && ((o.type === 'belt' && o.rot === d) || (o.type === 'splitter' && o.rot !== (d + 2) % 4) || (o.type === 'tunnel' && o.end === 'out' && o.rot === d)); };
+    const feeds = (d) => { const x = c.gx - DIRS[d][0], z = c.gz - DIRS[d][1]; const g = cells.look ? cells.look(x, z) : cells.find(q => q.gx === x && q.gz === z); if (g) return !g.type || g.type === 'belt' ? g.rot === d : g.type === 'splitter' ? g.rot !== (d + 2) % 4 : false; const o = F().at(x, z); return !!o && ((o.type === 'belt' && o.rot === d) || (o.type === 'splitter' && o.rot !== (d + 2) % 4) || (o.type === 'tunnel' && o.end === 'out' && o.rot === d)); };
     const r = c.rot, b = feeds(r), l = feeds((r + 1) % 4), q = feeds((r + 3) % 4); return b || l === q ? 'back' : l ? 'left' : 'right';
+  }
+  // Many different buildings at once: a blueprint in hand, or plans waiting for materials. Built again only when `sig` changes.
+  const banks = { todo: { pools: {}, sig: '' }, paste: { pools: {}, sig: '' }, pick: { pools: {}, sig: '' } };
+  function planSet(K, cells, sig, soft, box) {
+    if (K.sig === sig) return; K.sig = sig; for (const id in K.pools) K.pools[id].n = 0; if (!cells.length && !box && !K.flat) return; if (!K.flat) { K.flat = new Pool(root, quadG(), over, { cap: 128, receive: false }); K.flat.mesh.renderOrder = 5; } K.flat.n = 0; ink = K.flat; const map = new Map(); for (const c of cells) map.set(c.gx + ',' + c.gz, c); cells = Object.assign([...cells], { look: (x, z) => map.get(x + ',' + z) });
+    for (const c of cells) {
+      const type = c.type, ok = c.ok !== false, e = fakeEnt(type, c), col = ok ? LINE : BADC; if (c.same) continue; if (hypot2(e.cx - eye.x, e.cz - eye.z) > 240 * 240) continue; if (soft < 1 && hypot2(e.cx - eye.x, e.cz - eye.z) > 90 * 90) { flatAdd(0, e.cx, .05, e.cz, e.w, e.d, 0, col, .7, .8); continue; } let key = SEG[type]?.[0] ?? type; if (type === 'belt') { e.from = beltFrom(c, cells); key = keyOf(e); } if (type === 'tunnel') e.end = F().tunnelEnd?.(c.gx, c.gz, c.rot)?.end ?? 'in';
+      const v = { e, type, a: new Float32Array(4), b: new Float32Array([ok ? 1 : 0, .6, 0, 1]), insts: [], sp: 0, ph: 0, heat: 0, pw: 1, idle: 0, hit: 0, id: 0, reach: null }; if (type === 'inserter') { v.reach = [armEnd(e, -1), armEnd(e, 1)]; e.arm = e.parm = .82; } POSE[type]?.(v, e, v.a, 0); if (type === 'drill') { v.a[1] = .2; v.a[3] = 0; }
+      const add = (k, yaw) => { const p = ghostPool(k, true, K.pools); if (p.n >= p.cap) p.make(p.cap * 2); const i = { t: { cy: 0 }, m: p.M.array.subarray(p.n * 16, p.n * 16 + 16) }; setM(i, e.cx, .012, e.cz, yaw, 1.004, 1.004, 1.004); p.A.array.set(v.a, p.n * 4); p.B.array.set(v.b, p.n * 4); p.n++; };
+      add(key, SEG[type] || type === 'step' || type === 'mine' ? 0 : type === 'gate' ? (across('gate', c.gx, c.gz, c.rot, cells) ? 0 : HP) : -c.rot * HP + (e.end === 'out' ? PI : 0));
+      if (SEG[type]) { const m = joints(type, c.rot, d => { const x = c.gx + DIRS[d][0], z = c.gz + DIRS[d][1], q = cells.look(x, z); return kin(type, F().at(x, z)) || !!q && BUILD(q.type).links === BUILD(type).links; }); for (let d = 0; d < 4; d++) if (m >> d & 1) add(SEG[type][1], -d * HP); }
+      flatAdd(0, e.cx, .05, e.cz, e.w, e.d, 0, col, .9 * soft, ok ? .8 : 1); if (type === 'belt' && (c.gx + c.gz & 1)) flatAdd(2, e.cx, .47, e.cz, .95, .5, -c.rot * HP, col, 1.5 * soft, 2); else if (type === 'inserter') flatAdd(2, e.cx + DIRS[c.rot][0], .5, e.cz + DIRS[c.rot][1], .9, .45, -c.rot * HP, col, 1.3 * soft, 2);
+    }
+    if (box) flatAdd(4, (box.x0 + box.x1 + 1) / 2, .08, (box.z0 + box.z1 + 1) / 2, Math.abs(box.x1 - box.x0) + 1, Math.abs(box.z1 - box.z0) + 1, 0, box.cut ? BADC : WARM, 1.4);
+    ink = flat; for (const id in K.pools) { const p = K.pools[id]; p.done(); underlay(p); } K.flat.done();
+  }
+  const hypot2 = (x, z) => x * x + z * z, BUILD = t => G.cfg.BUILDINGS[t];
+  function planned() {
+    const P = G.plans; if (!P) return; const far = `${Math.round(eye.x / 24)},${Math.round(eye.z / 24)}`; planSet(banks.todo, P.todo.size ? [...P.todo.values()] : [], P.todo.size ? `${P.rev},${topo},${far}` : '', .55); planSet(banks.paste, P.mode === 'paste' ? P.view.cells : [], P.mode === 'paste' ? `${P.view.rev}` : '', 1);
+    const b = P.box, L = P.mode && P.mode !== 'paste' ? P.picked : [], K = banks.pick, sig = b || L.length ? `${b ? [b.x0, b.z0, b.x1, b.z1] : ''}|${L.length},${L[0]?.id}|${P.mode}` : ''; if (K.sig === sig) return; planSet(K, [], sig, 1, b ? { ...b, cut: P.mode === 'cut' } : null); if (!K.flat) return; ink = K.flat; for (const e of L) flatAdd(0, e.cx, .09, e.cz, e.w + .1, e.d + .1, 0, P.mode === 'cut' ? BADC : WARM, 1.2, 1); ink = flat; K.flat.done();
   }
   function ghost() {
     const B = G.build, g = B?.active ? B.ghost : null; flat.n = 0; for (const k in ghosts) ghosts[k].n = 0; const cells = g?.cells?.length ? g.cells : null, type = g?.type;
@@ -429,7 +449,7 @@ export function createFactoryview(G) {
       // Things out of sight keep their clocks running but only pose now and then.
       const c = v.insts[0].code; if (!c && (n + sweep) % 6) { v.lag += dt; continue; } if (pose(v, dt + v.lag)) for (const i of v.insts) i.t.live = true; v.lag = 0;
     }
-    if (wiresDirty) wires(); lights(dt); upload(); items(); ghost(); if (dt > 0) ambience(dt);
+    if (wiresDirty) wires(); lights(dt); upload(); items(); ghost(); planned(); if (dt > 0) ambience(dt);
     stats.ents = list.length; stats.items = itemCount; stats.ms = performance.now() - t0;
   }
   let lastTopo = -1;

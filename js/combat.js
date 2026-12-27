@@ -11,6 +11,7 @@ export function createCombat(G) {
       const w = G.world.raycast(o, d, max); if (w) best = { kind: 'world', ...w };
       if (!ignore.includes('building')) { const h = G.factory.raycast(o, d, cut()); if (h && h.dist < cut()) best = { kind: 'building', surface: 'metal', ...h }; }
       if (!ignore.includes('enemy')) { const h = G.enemies.raycast(o, d, cut()); if (h && h.dist < cut()) best = { kind: 'enemy', surface: 'enemy', ...h }; }
+      { const h = G.convoys?.list.length ? G.convoys.raycast(o, d, cut()) : null; if (h) best = { kind: 'truck', surface: 'metal', ...h }; }
       if (ignore.includes('world') && best?.kind === 'world') best = null;
       return best;
     },
@@ -21,7 +22,7 @@ export function createCombat(G) {
         hit = C.ray(start, d, range - gone, src === 'turret' ? { ignore: 'building' } : {});
         if (!hit) break;
         const dist = gone + hit.dist; end = hit.point;
-        if (hit.kind !== 'enemy') { G.fx.impact(hit.point, hit.normal, hit.surface ?? 'rock'); break; }
+        if (hit.kind !== 'enemy') { G.fx.impact(hit.point, hit.normal, hit.surface ?? 'rock'); if (hit.kind === 'truck' && src !== 'enemy') G.convoys.damage(hit.truck.id, total * G.cfg.COMMAND.truck.bullet); break; }
         let k = 1; if (falloff) k = dist <= falloff[0] ? 1 : dist >= falloff[1] ? falloff[2] : 1 + (falloff[2] - 1) * (dist - falloff[0]) / (falloff[1] - falloff[0]);
         G.fx.impact(hit.point, hit.normal, hit.surface ?? 'enemy');
         G.enemies.damage(hit.enemy, total * k * (hit.weak ? crit : 1), { src, by, weapon, weak: hit.weak, point: hit.point, dir: d });
@@ -43,7 +44,7 @@ export function createCombat(G) {
     explode(pos, radius, dmg, { src = 'player', kind = 'rocket', by } = {}) {
       const me = G.players?.localId ?? 1, mine = src !== 'enemy', power = mine ? dmg * (G.mods?.blast ?? 1) : dmg;
       G.fx.explosion(pos, radius, kind); G.bus.emit('explosion', { pos: pos.clone(), radius, kind }); G.director?.shake(Math.min(1, radius / 7), pos);
-      if (mine && G.auth) { near.length = 0; G.enemies.inRadius(pos, radius + 1, near); for (const e of near) { tmp.copy(e.pos); tmp.y += e.height * .5; const k = 1 - Math.min(1, Math.max(0, tmp.distanceTo(pos) - e.radius) / radius); if (k > 0) G.enemies.damage(e, power * (.35 + .65 * k), { src, by: by ?? me, weapon: kind, explosive: true, point: tmp.clone(), dir: tmp.clone().sub(pos).normalize() }); } }
+      if (mine && G.auth) { G.convoys?.blast(pos, radius + 1, power); near.length = 0; G.enemies.inRadius(pos, radius + 1, near); for (const e of near) { tmp.copy(e.pos); tmp.y += e.height * .5; const k = 1 - Math.min(1, Math.max(0, tmp.distanceTo(pos) - e.radius) / radius); if (k > 0) G.enemies.damage(e, power * (.35 + .65 * k), { src, by: by ?? me, weapon: kind, explosive: true, point: tmp.clone(), dir: tmp.clone().sub(pos).normalize() }); } }
       else if (!mine) for (const ent of [...G.factory.entities.values()]) { const dx = Math.max(Math.abs(ent.cx - pos.x) - ent.w / 2, 0), dz = Math.max(Math.abs(ent.cz - pos.z) - ent.d / 2, 0), q = Math.hypot(dx, dz); if (q < radius) G.factory.damage(ent, power * (1 - q / radius * .6), 'enemy'); }
       if (G.player.alive && kind !== 'orbital' && src !== 'turret' && (!mine || (by ?? me) === me)) { G.player.eye(tmp); tmp.y -= .6; const q = tmp.distanceTo(pos); if (q < radius) G.player.damage((mine ? Math.min(45, power * .25) : power * .6) * (1 - q / radius), pos, 'blast'); }
     },

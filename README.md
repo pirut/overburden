@@ -14,6 +14,22 @@ Play it at [overburden.jrbussard.com](https://overburden.jrbussard.com). Best on
 
 After that you can stop, or stay on and deal with whoever takes over. There are four difficulty levels.
 
+## The other side
+
+The government keeps a file on you, and it only gets thicker. It grows with every percent of grip he loses, every camp you clear, every assault you hold and every report that gets through. How thick it is decides who comes: irregulars at first, then soldiers, then specialists sent for you by name.
+
+- Camps grow only when a supply convoy reaches them. Stop the truck and the camp stays as it is, and what was in the back is yours. Convoys also set up new camps and man the ones you cleared.
+- Patrols walk the roads. One that sees an outpost of yours has to report it first. If he does, a demolition team comes for it.
+- Any man who gets a call out brings reinforcements. Interrupt him.
+- Camps that can hear your factory send men to every assault. The bigger the factory, the further it can be heard.
+- They bring what worked: charges for walls, mortars and snipers for autoguns, machine guns for you.
+
+The map (M) shows how far the factory can be heard, what they have reported, and your file.
+
+## Blueprints
+
+Press Ctrl+C and drag a box over anything you built to copy it, or Ctrl+X to pick it up. Ctrl+V puts it down again. R turns it and F mirrors it. What you cannot pay for yet stays as a plan and goes up as the parts come in. L opens the library, where you can save blueprints, use the ready-made ones and share them as text codes.
+
 ## Defending the base
 
 Attackers walk round to a gap if there is one, so walls decide where the fight happens. Gates open for you and not for them. Razor wire slows them down, sandbags are low enough to shoot over, and a firing step lets you shoot over a full wall. Mines go off once. Hold the left button and drag to lay a line. H puts back everything lost in an assault.
@@ -22,7 +38,7 @@ Attackers walk round to a gap if there is one, so walls decide where the fight h
 
 Voice is off until you turn your microphone on, in the lobby, in Settings, or with U in a match. People nearby hear you, more quietly with distance and muffled through walls.
 
-Hold Y for the radio. It works within 80 m of the core, and everywhere your radio towers cover. A tower covers 190 m and passes the signal on to towers up to 380 m away. The first one has to stand within 140 m of the core. Lose a tower in the chain and everybody beyond it is cut off. The map shows the cover.
+Hold Y for the radio. It works within 80 m of the core, and everywhere your radio towers cover. A tower covers 190 m and passes the signal on to towers up to 380 m away. The first one has to stand within 140 m of the core. Every tower needs 20 kW, so one far from home wants its own pole and coal generator beside it. Lose a tower in the chain, or its power, and everybody beyond it is cut off. The map shows the cover.
 
 Voices go directly from player to player and are not recorded.
 
@@ -46,6 +62,9 @@ python3 -m http.server 8000
 | B | Build |
 | E | Use, load, repair |
 | T | Tech tree |
+| M | Map, waypoint and your file |
+| L | Blueprints |
+| Ctrl+C, Ctrl+X, Ctrl+V | Copy, cut and paste buildings |
 | H | Rebuild what was lost |
 | N | Start the next assault early |
 | Y | Hold to talk on the radio in co-op |
@@ -59,6 +78,8 @@ The full list is in the game under Controls.
 - `js/main.js` starts everything. Each system is one module that attaches to a shared `G` object and talks over an event bus (`js/bus.js`).
 - `js/config.js` holds the numbers: weapons, enemies, machines, recipes, assaults.
 - `js/research.js`, `js/waves.js` and `js/finale.js` are the campaign: the tech tree, the assaults and the broadcast.
+- `js/command.js` is the general on the other side: patrols, reports, convoys and how much of it there is. `js/convoys.js` draws and drives the trucks, `js/squads.js` runs each fireteam.
+- `js/plans.js` is blueprints. `js/worldmap.js` draws the map.
 - `js/net.js` and `js/transport.js` run co-op for up to four players. One player hosts, and the rest connect directly over WebRTC. The public PeerJS server only introduces them to each other.
 - `js/voice.js` runs voice chat and `js/radio.js` works out where the radio reaches.
 - `js/story.js` holds the briefing, the radio lines and the regimes.

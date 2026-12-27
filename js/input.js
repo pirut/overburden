@@ -20,7 +20,7 @@ export function createInput(G) {
   addEventListener('keydown', e => {
     if (typing(e)) return;
     if (['Tab', 'Space', 'ArrowUp', 'ArrowDown', 'KeyF', 'Slash', 'Quote'].includes(e.code) && !e.ctrlKey && !e.metaKey && G.state.mode !== 'menu') e.preventDefault();
-    if (e.ctrlKey || e.metaKey) return;
+    if (e.ctrlKey || e.metaKey) { const c = { KeyC: 'Copy', KeyX: 'Cut', KeyV: 'Paste' }[e.code]; if (c && !e.repeat && G.state.mode === 'play') { e.preventDefault(); edge.add(c); } return; }
     if (!e.repeat) edge.add(e.code); keys.add(e.code);
   });
   addEventListener('keyup', e => { keys.delete(e.code); up.add(e.code); });

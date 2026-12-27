@@ -159,7 +159,7 @@ export function createEnemies(G) {
     else if (e.st === A.STAGGER) { Q.steer(e, 0, 0); e.aim = 0; if (over(e)) state(e, A.MOVE, 1); }
     else if (e.st === A.VAULT) { const k = e.stK, q = k * k * (3 - 2 * k), v = e.vlt; e.free = true; e.groundY = nav.height(e.pos.x, e.pos.z); e.pos.x = v[0] + (v[2] - v[0]) * q; e.pos.z = v[1] + (v[3] - v[1]) * q; e.pos.y = e.groundY + Math.sin(Math.min(1, k * 1.08) * PI) * v[4]; e.vel.set((v[2] - v[0]) / e.sD, 0, (v[3] - v[1]) / e.sD); if (over(e)) { e.pos.y = e.groundY; rig.plant(e); state(e, A.MOVE, 1); e.navT = 0; e.rT = 0; } }
     else if (e.st === A.SLIDE) { const k = 1 - e.stK * .55, s = Math.hypot(e.vel.x, e.vel.z) || 1; e.wx = e.vel.x / s * e.speed * 1.35 * k; e.wz = e.vel.z / s * e.speed * 1.35 * k; if (e.vis && rnd() < dt * 20) fx('dust', v1.copy(e.pos), .4); if (over(e)) state(e, A.MOVE, 1); }
-    else if (e.sq?.home) Q.guard(e, dt, p);
+    else if (e.sq?.home && !e.sq.free) Q.guard(e, dt, p);
     else { let q = p; if (q && !(e.mind === 'hunt' || (e.sees && e.td < 34))) q = e.sees && e.td < 60 ? q : null; if (e.mind === 'core' && !(e.sees && e.td < 22)) q = null; Q.ROLES[e.type](e, dt, q, e.sq); }
     if (!e.free) walk(e, dt);
   }

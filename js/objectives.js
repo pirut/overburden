@@ -68,7 +68,7 @@ export function createObjectives(G) {
     { id: 'lab', text: 'Build a field lab', hint: () => 'It has no number key: in build mode, turn the mouse wheel until it comes up. A loader arm from the core keeps it supplied.', done: () => some('lab') || G.research?.done?.size > 0, marker: core },
     { id: 'research', text: 'Finish your first research project', goal: 100, progress: () => G.research?.active ? G.research.frac(G.research.active) * 100 : 0, done: () => G.research?.done?.size > 0,
       hint: () => !G.research?.active ? 'Press T and pick a project.' : some('lab', e => !powered(e)) ? 'The lab has no power. Put a pole within 5 tiles of it.' : `${techName(G.research.active)} needs data in the lab.`, marker: () => at(some('lab'), 2) },
-    { id: 'camp', text: 'Find and clear an enemy camp', hint: () => { const c = camp(); return c && near(c.x, c.z, (c.r ?? 15) + 25) ? 'Take out everyone in it. The supplies are yours after that.' : 'Follow the marker down the road. Fill up on ammo at the core first. Clearing a camp pays in plates and data, and weakens the next assault.'; },
+    { id: 'camp', text: 'Find and clear an enemy camp', hint: () => { const c = camp(); return c && near(c.x, c.z, (c.r ?? 15) + 25) ? 'Take out everyone in it. The supplies are yours after that.' : 'Follow the marker down the road. Fill up on ammo at the core first. Clearing a camp pays in plates and data, and its men stay out of the next assault.'; },
       done: () => raids() > 0 || !(G.world.camps?.length), marker: () => at(camp(), 1.5) },
   ];
 
@@ -83,7 +83,7 @@ export function createObjectives(G) {
 
   // ---- after that: whichever long-term goal is open ----------------------------------------------------------------------
   const made = (item, k = 'made') => F().rates?.[item]?.[k] ?? 0;
-  const wave = w => ({ id: `wave${w}`, text: `Survive assault ${w}`, goal: w, progress: held, hint: () => w % G.cfg.WAVES.bossEvery === 0 ? 'They are bringing a Dredge. Shoot its vents when they glow.' : 'The bigger your factory, the more they send. Clearing camps holds them back.', done: () => held() >= w });
+  const wave = w => ({ id: `wave${w}`, text: `Survive assault ${w}`, goal: w, progress: held, hint: () => w % G.cfg.WAVES.bossEvery === 0 ? 'They are bringing a Dredge. Shoot its vents when they glow.' : 'Every camp that can hear the factory sends men. Clear some, or stop the trucks that make them bigger.', done: () => held() >= w });
   const total = () => G.world.camps?.length ?? 0;
   const T = G.cfg.TECH, R = () => G.research, Z = () => G.finale, FN = G.cfg.FINALE, grip = () => G.story?.regime?.stability ?? 100, his = () => (G.story?.regime?.short ?? 'Vant').replace(/^The /, 'the ');
   // One project on the marked road to the transmitter.
@@ -158,6 +158,7 @@ export function createObjectives(G) {
   G.bus.on('craft', ({ item }) => add('made:' + item));
   G.bus.on('build:toggle', ({ on }) => { if (on && playing()) touched = true; });
   G.bus.on('wave:clear', ({ wave: w }) => { if (playing()) cleared = Math.max(cleared, w ?? G.state.wave ?? 0); });
+  G.bus.on('camp:supplied', ({ id, how }) => { if (how !== 'grow') delete razed[id]; });
   G.bus.on('camp:clear', ({ id }) => { if (playing()) razed[id ?? `c${Object.keys(razed).length}`] = true; });
   G.bus.on('enemy:kill', ({ enemy }) => { if (enemy?.type === 'dredge') add('dredge'); });
   G.bus.on('win', () => { for (const id of AGAIN) delete longDone[id]; long = null; over = null; if (i >= STEPS.length) nextLong(); });

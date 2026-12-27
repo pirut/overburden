@@ -2,7 +2,7 @@
 //
 // Every wave has a theme (never the same twice running) that turns the budget into a mix of roles, then into
 // fireteams of 3-5 that arrive together. The mix is previewed in W.next during the build phase and re-costed as your
-// factory's power draw grows and as cleared camps lower G.state.pressure.
+// factory's power draw grows and as cleared camps leave fewer in earshot (command.js, muster).
 // Runs only where G.auth is true; joined clients receive next / remaining / phase from the host.
 import { enlist } from './squads.js';
 
@@ -34,16 +34,16 @@ export function createWaves(G) {
   const gatesOf = () => G.world.gates?.length ? G.world.gates : [{ x: 0, z: -90, name: 'North road', yaw: Math.PI }];
   // Pick what does not change while you prepare: theme, roads and the small dice.
   function choose(wave) {
-    const set = due(), boss = set ? !!set.dredge : wave % C.bossEvery === 0; let theme = set ? 'assault' : 'boss';
-    if (!boss && !set) { const pool = Object.keys(THEMES).filter(k => k !== 'boss' && (k !== 'probe' || wave === 1) && THEMES[k].from <= wave && k !== last), fresh = pool.filter(k => THEMES[k].from === wave); theme = fresh.length ? fresh[rnd() * fresh.length | 0] : pool[rnd() * pool.length | 0] ?? 'assault'; } // a new theme debuts the wave it unlocks
-    const all = gatesOf().map((g, i) => i), [lo, hi] = (set ?? THEMES[theme]).gates, most = set ? hi : wave < 3 ? 1 : Math.min(hi, 1 + Math.floor(wave / 3)), n = Math.min(all.length, Math.max(Math.min(lo, most), 1 + (rnd() * most | 0))), gates = []; while (gates.length < n) gates.push(all.splice(rnd() * all.length | 0, 1)[0]);
-    seeds = Array.from({ length: 4 }, rnd); return { wave, theme, boss, gates, set: set?.id };
+    const set = due(), boss = set ? !!set.dredge : wave % C.bossEvery === 0; let theme = set ? 'assault' : 'boss', why = '';
+    if (!boss && !set) { const pool = Object.keys(THEMES).filter(k => k !== 'boss' && (k !== 'probe' || wave === 1) && THEMES[k].from <= wave && k !== last), fresh = pool.filter(k => THEMES[k].from === wave), adv = G.command?.advice?.() ?? { w: {} }, bag = pool.flatMap(k => Array(Math.round(2 * (adv.w[k] ?? 1))).fill(k)); theme = fresh.length ? fresh[rnd() * fresh.length | 0] : bag[rnd() * bag.length | 0] ?? 'assault'; if (!fresh.length && adv.w[theme] > 1) why = theme; } // they have been watching how you win // a new theme debuts the wave it unlocks
+    const all = gatesOf().map((g, i) => i), [lo, hi] = (set ?? THEMES[theme]).gates, most = set ? hi : wave < 3 ? 1 : Math.min(hi, 1 + Math.floor(wave / 3)), n = Math.min(all.length, Math.max(Math.min(lo, most), 1 + (rnd() * most | 0))), gates = []; if (wave > 3 && n < all.length && rnd() < .7) { const g = gatesOf(), w = G.command?.weakest?.(g)?.[0], i = g.indexOf(w); if (i >= 0) { gates.push(all.splice(all.indexOf(i), 1)[0]); why ||= 'side'; } } else if (wave > 2 && n < all.length) { const c = G.command?.strongest; if (c) { const g = gatesOf(), i = all.reduce((a, b) => Math.hypot(g[a].x - c.x, g[a].z - c.z) < Math.hypot(g[b].x - c.x, g[b].z - c.z) ? a : b); gates.push(all.splice(all.indexOf(i), 1)[0]); why ||= 'camp'; } } while (gates.length < n) gates.push(all.splice(rnd() * all.length | 0, 1)[0]);
+    seeds = Array.from({ length: 4 }, rnd); return { wave, theme, boss, gates, set: set?.id, why };
   }
   // Turn the choice into numbers for the factory and crew as they are right now.
   function cost(p) {
     const { wave: w, boss } = p, most = hard().budget ** .8, k = 1 + .6 * (crew() - 1), set = setOf(p), mix = look(p).mix, types = Object.keys(mix).filter(t => set || D[t].from <= w), comp = {}; let elites = 0;
     if (w === 1) { comp.rifleman = Math.round(3 * k); comp.runner = Math.round((1 + Math.round(seeds[0])) * k); return { comp, elites }; }
-    let money = C.budget(w) * C.signature((G.factory.signature ?? 0) + 35 * guns()) * (S.pressure ?? 1) * k * (EASE[w] ?? 1) * worse() * (set?.budget ?? 1); if (set) money = clamp(money, set.least * worse() * k, set.most * worse() * k); if (boss) { const n = Math.max(1, Math.floor(w / (C.bossEvery * 2))); comp.dredge = n; money = Math.max(money * .45, money - n * D.dredge.budget); }
+    let money = C.budget(w) * C.signature((G.factory.signature ?? 0) + 35 * guns()) * k * (EASE[w] ?? 1) * worse() * (set?.budget ?? 1) * (w > 2 ? G.command?.muster ?? 1 : 1); if (set) money = clamp(money, set.least * worse() * k, set.most * worse() * k); if (boss) { const n = Math.max(1, Math.floor(w / (C.bossEvery * 2))); comp.dredge = n; money = Math.max(money * .45, money - n * D.dredge.budget); }
     let sum = 0; for (const t of types) sum += mix[t]; let left = money;
     types.forEach((t, i) => { const want = money * mix[t] / sum / D[t].budget * (.88 + .24 * seeds[i % 4]), n = clamp(Math.round(want), 1, Math.round(CAP[t](w) * most * (1 + .4 * (crew() - 1)))); comp[t] = n; left -= n * D[t].budget; });
     for (const t of ['rifleman', 'runner', 'heavy', 'sapper']) while (left > D[t].budget && D[t].from <= w && comp[t] < Math.round(CAP[t](w) * most * 1.25)) { comp[t]++; left -= D[t].budget; }
@@ -51,7 +51,7 @@ export function createWaves(G) {
   }
   const guns = () => ['turret', 'mortar', 'tesla'].reduce((n, t) => n + (G.factory.byType?.(t)?.length ?? 0), 0); // they count your guns as well as your chimneys
   const worse = () => (1 + .3 * Math.max(0, (G.story?.regime?.n ?? 1) - 1)) * hard().budget; // each government is better armed than the last
-  function preview() { if (plan && !plan.set && !warned && S.phase === 'build' && due()) plan = null; plan ??= choose(S.wave + 1); plan.gates = plan.gates.filter(i => i < gatesOf().length); if (!plan.gates.length) plan.gates = [0]; const { comp, elites } = cost(plan), g = gatesOf(); W.next = { wave: plan.wave, comp, elites, gates: plan.gates.map(i => g[i].name ?? 'Road'), boss: plan.boss, theme: plan.theme, name: look(plan).name, set: plan.set, sub: setOf(plan)?.sub, soldiers: plan.set ? 1e3 : soldiers(comp, plan.wave) }; }
+  function preview() { if (plan && !plan.set && !warned && S.phase === 'build' && due()) plan = null; plan ??= choose(S.wave + 1); plan.gates = plan.gates.filter(i => i < gatesOf().length); if (!plan.gates.length) plan.gates = [0]; const { comp, elites } = cost(plan), g = gatesOf(); W.next = { wave: plan.wave, comp, elites, gates: plan.gates.map(i => g[i].name ?? 'Road'), boss: plan.boss, theme: plan.theme, name: look(plan).name, set: plan.set, why: plan.why ?? '', sub: setOf(plan)?.sub, soldiers: plan.set ? 1e3 : soldiers(comp, plan.wave) }; }
   // How many of them are trained soldiers; the rest are irregulars. From the first wave with any, every fireteam has one to lead
   // it and every marksman is one. The Dredge brings its own crew.
   const soldiers = (comp, w) => { const share = C.trained?.(w) ?? 0; if (!share) return 0; const T = teams(comp), n = T.reduce((a, m) => a + m.length, 0); return Math.min(n, Math.max(Math.round(n * share), T.filter(m => m.some(r => r !== 'runner')).length + (comp.marksman ?? 0))); };
@@ -82,7 +82,7 @@ export function createWaves(G) {
   const LAST = ['assault', 'rush', 'breach', 'assault', 'gunline', 'siege', 'overwatch'];
   function surge() {
     const n = FIN.n++, w = Math.max(9, S.wave) + n * .5, F = G.cfg.FINALE, k = 1 + .6 * (crew() - 1), mix = THEMES[LAST[n % LAST.length]].mix, comp = {}; let sum = 0; for (const t in mix) sum += mix[t];
-    const money = C.budget(w) * F.share * (1 + n * .04) * k * worse() * (.75 + .25 * (S.pressure ?? 1)); for (const t in mix) comp[t] = Math.max(1, Math.round(money * mix[t] / sum / D[t].budget)); if (n % 5 === 3) comp.dredge = 1;
+    const money = C.budget(w) * F.share * (1 + n * .04) * k * worse() * (.65 + .35 * (G.command?.muster ?? 1)); for (const t in mix) comp[t] = Math.max(1, Math.round(money * mix[t] / sum / D[t].budget)); if (n % 5 === 3) comp.dredge = 1;
     const list = teams(comp), total = list.reduce((a, m) => a + m.length, 0), trained = enlist(list, Math.round(total * .7)), all = gatesOf(), g0 = rnd() * all.length | 0; plan = { wave: S.wave, theme: LAST[n % LAST.length], boss: !!comp.dredge, gates: all.map((_, i) => i) };
     list.forEach((m, i) => { const team = { mind: i % 5 < 3 ? 'core' : i % 5 === 3 ? 'raid' : 'hunt', squad: null }; m.forEach((type, j) => queue.push({ t: elapsed + i * 1.8 + j * .4, type, gate: (g0 + i % 2) % all.length, side: j - (m.length - 1) / 2, team, trained: trained[i][j], elite: trained[i][j] && rnd() < .16 })); });
     for (let i = 0; i < (comp.dredge ?? 0); i++) queue.push({ t: elapsed + 4, type: 'dredge', gate: g0, side: 0, team: { mind: 'raid', squad: null } }); queue.sort((a, b) => a.t - b.t);

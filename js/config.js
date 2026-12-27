@@ -98,8 +98,8 @@ export const BUILDINGS = {
                range: 15, dmg: 55, chain: 4, rof: 1.1, desc: 'Chains lightning through packs. Runs on power alone.' },
   transmitter: { name: 'Transmitter', size: [5, 5], hp: 2600, cost: { iron_plate: 80, steel: 20, gear: 20, circuit: 10 }, power: 400, cat: 'operation', height: 3.4, solid: true, tech: 'broadcast', single: true, reach: 42, frail: 2.2,
                desc: 'Tells the whole country he has resigned. Draws parts from stock while it goes up, then needs 400 kW to speak.' },
-  radio:     { name: 'Radio tower',   size: [2, 2], hp: 360, cost: { iron_plate: 16, gear: 4, circuit: 4 }, cat: 'operation', height: 2.6, solid: true,
-               desc: 'Carries squad radio 190 m each way and passes it on to towers up to 380 m off. Uncovers the map around it. Needs no power.' },
+  radio:     { name: 'Radio tower',   size: [2, 2], hp: 360, cost: { iron_plate: 16, gear: 4, circuit: 4 }, power: 20, cat: 'operation', height: 2.6, solid: true,
+               desc: 'Carries squad radio 190 m each way and passes it on to towers up to 380 m off. Silent without power.' },
   locker:    { name: 'Ammo locker',   size: [1, 1], hp: 200, cost: { iron_plate: 8, gear: 2 }, cat: 'defence', key: '0', height: 1.6, solid: true, radius: 3,
                desc: 'Refills your guns from stock when you stand near it.' },
   lamp:      { name: 'Floodlight',    size: [1, 1], hp: 70,  cost: { iron_plate: 2, copper_plate: 1 }, power: 3, cat: 'power', height: 5, supply: 0,
@@ -221,7 +221,7 @@ export const TECH = {
   accounting:{ name: 'Creative accounting', branch: 'factory', tier: 4, cost: { sci_red: 24, sci_blue: 20, intel: 4 }, req: ['overclock'], fx: { productivity: .25 }, short: 'A quarter more output for free', desc: 'Every fourth thing your furnaces and assemblers make comes with one that is not on the books.' },
   overtime:  { name: 'Mandatory overtime', branch: 'factory', tier: 5, cost: { sci_blue: 48, intel: 14 }, req: ['accounting'], fx: { craftSpeed: 1.4, drillRate: 1.4 }, short: 'Machines and drills 40% faster', desc: 'The machines were not consulted.' },
 
-  listening: { name: 'Listening post',     branch: 'operation', tier: 1, path: 1, cost: { sci_red: 10 }, fx: { reveal: 700 }, short: 'Shows every camp within 700 m', desc: 'Camps hold the intel you need later. Now they are on your map.' },
+  listening: { name: 'Listening post',     branch: 'operation', tier: 1, path: 1, cost: { sci_red: 10 }, fx: { reveal: 700 }, short: 'Shows camps, patrols and convoys within 700 m', desc: 'Camps hold the intel you need later. Now they are on your map, and so is anything of theirs that moves on a road.' },
   leaflets:  { name: 'Leaflet drops',      branch: 'operation', tier: 2, path: 1, cost: { sci_red: 24 }, req: ['listening'], fx: { grip: 1.5 }, short: 'His grip slips 50% faster', desc: 'Every assault you hold and camp you clear costs him half as much again.' },
   boilers:   { name: 'High-pressure boilers', branch: 'operation', tier: 3, path: 1, cost: { sci_red: 30, sci_blue: 16 }, req: ['leaflets', 'drills'], fx: { genPower: 1.5 }, short: 'Generators give 50% more power', desc: 'A coal generator goes from 160 to 240 kW. The transmitter will want all of it.' },
   informants:{ name: 'Paid informants',    branch: 'operation', tier: 4, path: 1, cost: { sci_red: 20, sci_blue: 16, intel: 10 }, req: ['boilers'], fx: { intel: 2 }, short: 'Twice the intel from everything', desc: 'It turns out most of his army is happy to talk. Several have asked for references.' },
@@ -231,10 +231,34 @@ for (const t of Object.values(TECH)) { t.col = t.tier - 1; t.row = BRANCHES.find
 export const MODS0 = { bulletDmg: 1, buildHp: 1, beltSpeed: 1, turretRof: 1, playerHp: 1, regen: 1, drillRate: 1, blast: 1, grenades: 0, craftSpeed: 1, autoRepair: 0,
   recoil: 1, crit: 1, reload: 1, adsTime: 1, mag: 1, pierce: 0, tac: 1, lifesteal: 0, secondWind: 0, regenDelay: 1, respawn: 1, productivity: 0, reveal: 0, grip: 1, genPower: 1, intel: 1 };
 
-// Squad radio in co-op. core and tower = metres they cover, link = how far apart two towers can still pass the signal on, reach = the same for the core, edge = the outer share of the circle where it breaks up.
-export const RADIO = { core: 80, tower: 190, link: 380, reach: 140, edge: .35 };
+// Squad radio in co-op. core and tower = metres they cover, link = how far apart two towers can still pass the signal on, reach = the same for the core, edge = the outer share of the circle where it breaks up. A tower goes quiet below `off` of the power it wants and comes back at `on`; the core's own set never does.
+export const RADIO = { core: 80, tower: 190, link: 380, reach: 140, edge: .35, on: .5, off: .4 };
 // Voices without a radio: full loudness up to `near` metres, gone at `far`.
 export const VOICE = { near: 3, far: 42 };
+
+// How the government comes after you. It keeps a file on you, and the file only gets thicker (command.js, `file`): what he has lost
+// of his grip, camps you cleared, assaults you held, everything somebody saw and lived to report. at = how thick for each step.
+// patrols on the roads and how many men in each; trained = share of real soldiers; raid = seconds between teams sent to a place that
+// was reported; backup = how many answer a call for help; hunt = seconds between specialists sent for you; convoy = seconds between
+// supply runs, which are the only way a camp grows; top = the biggest camp he will pay for at this step.
+export const COMMAND = {
+  levels: [
+    { name: 'Not on their list',     at: 0,   patrols: 2, size: 3, trained: 0,   raid: 0,   backup: 2, hunt: 0,   convoy: 170, top: 2, trucks: 1 },
+    { name: 'Under investigation',   at: 14,  patrols: 3, size: 3, trained: .15, raid: 240, backup: 3, hunt: 0,   convoy: 140, top: 3, trucks: 1 },
+    { name: 'State of emergency',    at: 42,  patrols: 4, size: 4, trained: .45, raid: 200, backup: 4, hunt: 0,   convoy: 115, top: 4, trucks: 1 },
+    { name: 'Martial law',           at: 82,  patrols: 4, size: 4, trained: .8,  raid: 160, backup: 5, hunt: 420, convoy: 95,  top: 5, trucks: 2 },
+    { name: 'Total mobilisation',    at: 128, patrols: 5, size: 5, trained: 1,   raid: 125, backup: 6, hunt: 300, convoy: 80,  top: 5, trucks: 2 },
+  ],
+  camps: ['', 'Checkpoint', 'Field camp', 'Garrison', 'Forward base', 'Headquarters'],
+  file: { minute: .25, noise: .35, report: 2, call: 1, convoy: 1.5, camp: 5, wave: 1.5, stage: 6, regime: 20 }, // noise = a minute for every 1000 kW
+  walk: 1.7, run: 4.2, drive: 5.6, near: 112,  // metres a second on the road; a group closer than `near` to a player is real people
+  react: 3.5, call: 4.5, again: 7, quiet: 55,  // seconds before somebody reaches for the radio, on it, before the next man tries, between calls
+  sight: 58, tell: 9, visit: [55, 100],        // how far a patrol sees a building, seconds to report it, seconds until somebody comes for it
+  hear: kw => Math.min(660, 150 + 9.6 * Math.sqrt(kw)),   // metres from home at which a camp can hear the factory
+  muster: { base: .62, each: .03, most: .85 }, // an assault is the base plus this for every level of every camp in earshot
+  found: .3,                                   // share of convoys that pitch a new camp or take a lost one back, once they are looking for you
+  truck: { hp: 900, bullet: .55, loot: l => ({ iron_plate: 30 + 12 * l, gear: 8 + 3 * l, coal: 12, rounds: 8 + 4 * l, ...(l > 1 ? { circuit: 6 + 3 * l } : {}), ...(l > 2 ? { steel: 8 + 4 * l } : {}) }), intel: 2, score: 350 },
+};
 
 // The way out. Holding assaults and clearing camps loosens the regime's grip down to `floor`; the transmitter does the rest.
 export const FINALE = {

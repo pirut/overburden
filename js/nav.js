@@ -181,6 +181,8 @@ export function createNav(G) {
     // Have the ground ready around a place somebody is about to be.
     prepare(x, z, r = 40) { for (let tz = fl(z - r) >> 5; tz <= fl(z + r) >> 5; tz++) for (let tx = fl(x - r) >> 5; tx <= fl(x + r) >> 5; tx++) want(tx, tz, Math.hypot(tx * T + 16 - x, tz * T + 16 - z)); },
     touch() { dirty = true; },
+    // Something was built or torn down out there: look at that ground again.
+    forget(x, z, r) { for (const [k, t] of tiles) if (t.tx * T < x + r && t.tx * T + T > x - r && t.tz * T < z + r && t.tz * T + T > z - r) { tiles.delete(k); want(t.tx, t.tz, 40); } lastK = -1; version++; dirty = true; },
     update(active, budget = .8) {
       const t0 = performance.now(); clock += G.time.dt; routes = 0; if (G.world?.gates !== worldKey) { worldKey = G.world?.gates; tiles.clear(); queue.clear(); half = making = null; stamped = []; lastK = -1; built = 0; version++; job = null; dirty = true; for (const f of fields.values()) f.ok = false; A.prepare(0, 0, 100); } // new seed, new world
       if (queue.size) stream(t0 + (active ? 1.1 : 2)); tScan -= G.time.dt; if (dirty || tScan <= 0) { dirty = false; tScan = 1.5; stamp(); }

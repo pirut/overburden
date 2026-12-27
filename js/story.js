@@ -57,6 +57,22 @@ const LINES = {
   broadcast: 'You can build the transmitter. His resignation speech is already recorded. He is very moving in it.',
   placed: 'That is a very large antenna for a trade delegation. Keep the parts coming.',
   relay: 'A radio tower. You can now disagree with each other over much longer distances.',
+  g1: { who: 'State radio', text: 'There is no foreign installation in the hills. Citizens are asked not to go near it.' },
+  g2: { who: 'State radio', text: 'A state of emergency is in force. It is unrelated to the emergency.' },
+  g3: { who: 'State radio', text: 'Martial law has been declared. Weddings may go ahead with a permit.' },
+  g4: { who: 'State radio', text: 'Every citizen who owns a uniform is asked to put it on.' },
+  c_call: 'That one is calling for help. It would be convenient if he were interrupted.',
+  c_help: 'His friends are on their way. You might want to be somewhere solid.',
+  c_raid: 'Some people with satchels are walking up to one of your buildings.',
+  c_saw: 'He has seen one of your buildings and is reaching for the radio. There is still time to talk him out of it.',
+  c_told: 'That report got through. It goes in the file, and then somebody comes to have a look.',
+  c_convoy: 'A supply convoy is on the road. Camps grow when those arrive. They do not when those do not.',
+  c_truck: 'The truck has stopped and the men are getting out. Whatever is in the back is not on any inventory we recognise.',
+  c_took: 'Thank them for the supplies. The ministry will write the truck off as weather.',
+  c_found: 'They have opened a new checkpoint. The sign says temporary. They all say temporary.',
+  c_back: 'They have moved back into a camp you cleared. A tower or a gun standing there would discourage them.',
+  c_grow: 'Their camps are getting bigger. Every truck that gets through brings more tents, more men and more signs.',
+  c_hunt: 'They have sent specialists, for you personally. Do try to be flattered.',
   s_crackdown: 'He has called out the regular army. All of it, by the sound of things. Expect them on every road.',
   c_crackdown: 'The army has gone back to barracks to think about it. They left some paperwork behind.',
   s_night: 'They are coming after dark, with explosives. Apparently it is less embarrassing if nobody can see.',
@@ -90,7 +106,7 @@ export function createStory(G) {
   const S = {
     get regime() { const r = name(); return { ...r, stability: st.stability, n: st.n }; },
     press: () => pick(PRESS),
-    say(id, delay = 0) { const L = LINES[id]; if (!L || (said[id] && !Array.isArray(L))) return; said[id] = 1; queue.push({ text: pick(L), at: G.time.now + delay }); if (queue.length > 3) queue.splice(1, queue.length - 3); },
+    say(id, delay = 0) { const L = LINES[id]; if (!L || (said[id] && !Array.isArray(L))) return; said[id] = 1; const l = pick(L); queue.push({ text: l.text ?? l, who: l.who, at: G.time.now + delay }); if (queue.length > 3) queue.splice(1, queue.length - 3); },
     // Every assault you hold and camp you clear costs the government some of its nerve.
     shake(amount) {
       if (!G.auth || !(amount > 0) || G.finale?.on) return; const floor = G.cfg.FINALE.floor, before = st.stability; st.stability = Math.min(before, Math.max(floor, before - amount * (G.mods.grip ?? 1)));
@@ -105,13 +121,13 @@ export function createStory(G) {
     reset() { heir = null; st = { n: 1, stability: 100 }; said = {}; queue = []; t = gap = 0; show(box, false); },
     update(dt) {
       if (!solo()) { show(box, false); return; } if (t > 0) { t -= dt; cls(box, 'out', t < .4); if (t <= 0) { show(box, false); gap = 1.2; } return; }
-      if ((gap -= dt) > 0 || !queue.length || queue[0].at > G.time.now) return; const q = queue.shift(); text(line, q.text); show(box, true); cls(box, 'out', false); t = 2.6 + q.text.length * .048; G.audio?.play?.('radio', { vol: .5 });
+      if ((gap -= dt) > 0 || !queue.length || queue[0].at > G.time.now) return; const q = queue.shift(); text(who, q.who ?? 'Control'); cls(box, 'state', q.who); text(line, q.text); show(box, true); cls(box, 'out', false); t = 2.6 + q.text.length * .048; G.audio?.play?.('radio', { vol: .5 });
     },
   };
   let heir = null; // whoever took over, announced once you decide to stay
   function fall() { const old = name(); st = { n: st.n + 1, stability: 100 }; announce(old, name()); }
   function announce(old, next) {
-    queue = []; t = 0; gap = 0; for (const id of ['s_crackdown', 'c_crackdown', 's_night', 'c_night', 's_guard', 'c_guard', 'low50', 'floor', 'air', 'air50', 'air15', 'weak', 'offair']) delete said[id]; S.say('won', .4); heir = next;
+    queue = []; t = 0; gap = 0; for (const id of ['g1', 'g2', 'g3', 'g4', 's_crackdown', 'c_crackdown', 's_night', 'c_night', 's_guard', 'c_guard', 'low50', 'floor', 'air', 'air50', 'air15', 'weak', 'offair']) delete said[id]; S.say('won', .4); heir = next;
     G.bus.emit('story:fall', { regime: old, next }); G.bus.emit('medal', { name: 'Regime change' });
   }
 
@@ -122,6 +138,7 @@ export function createStory(G) {
   on('craft', ({ item }) => { if (item === 'rounds') S.say('rounds', 1); });
   on('biome', () => S.say('climate', 3));
   on('wave:warn', ({ wave, set }) => { if (set) { S.say(`s_${set}`); return; } if (wave === 1) S.say('warn1'); if (wave === 4) S.say('army'); if (wave % G.cfg.WAVES.bossEvery === 0) S.say('dredge'); });
+  on('command:level', ({ level }) => S.say(`g${level}`, 3)); on('enemy:backup', () => S.say('c_help', .5)); on('convoy:go', ({ seen }) => { if (seen) S.say('c_convoy', 1); });
   on('set:clear', ({ id, grip }) => { S.say(`c_${id}`, 4); S.shake(grip ?? 5); });
   on('wave:clear', ({ wave, set }) => { if (!set) S.say({ 1: 'clear1', 2: 'clear2', 5: 'clear5' }[wave], 4); S.shake(1.2 + Math.min(1.8, wave * .12)); });
   on('camp:clear', ({ level = 1 }) => { S.say((G.state.camps | 0) >= 3 ? 'camp3' : 'camp', 3); S.shake(1.6 + level * 1.2); });

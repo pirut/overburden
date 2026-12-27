@@ -68,7 +68,7 @@ export function createUi(G) {
   // ---------------------------------------------------------------- keyboard in menus
   const focusables = () => [...((U.top ?? menus.menu).el.querySelectorAll('button:not([disabled]),input:not([disabled]),a[href],[tabindex="0"]'))].filter(n => n.offsetParent);
   const move = d => { const l = focusables(); if (!l.length) return; const i = l.indexOf(document.activeElement), n = l[(i < 0 ? (d > 0 ? 0 : l.length - 1) : i + d + l.length) % l.length]; n.focus(); n.scrollIntoView({ block: 'nearest' }); };
-  const CLOSES = { recipe: ['Escape', 'KeyE'], setup: ['Escape'], brief: ['Escape'], research: ['Escape', 'KeyT'], fabricate: ['Escape', 'KeyI'], map: ['Escape', 'KeyM'], pause: ['Escape'], settings: ['Escape'], controls: ['Escape'], coop: ['Escape'], air: ['Escape', 'KeyE'], over: [], victory: [] };
+  const CLOSES = { recipe: ['Escape', 'KeyE'], setup: ['Escape'], brief: ['Escape'], research: ['Escape', 'KeyT'], fabricate: ['Escape', 'KeyI'], map: ['Escape', 'KeyM'], plans: ['Escape', 'KeyL'], pause: ['Escape'], settings: ['Escape'], controls: ['Escape'], coop: ['Escape'], air: ['Escape', 'KeyE'], over: [], victory: [] };
   addEventListener('keydown', e => {
     if (!U.blocking || e.ctrlKey || e.metaKey || e.altKey) return; if (loading.on) { e.stopPropagation(); if (e.code === 'Tab') e.preventDefault(); return; }
     const p = U.top, field = e.target?.tagName === 'INPUT' && e.target.type !== 'range' && e.target.type !== 'checkbox';
@@ -103,6 +103,7 @@ export function createUi(G) {
     else if (I.pressed('KeyT')) U.open('research');
     else if (I.pressed('KeyI')) U.open('fabricate');
     else if (I.pressed('KeyM')) U.open('map');
+    else if (I.pressed('KeyL')) U.open('plans');
     else if (I.pressed('KeyE')) { const e = O(G.build.openable), p = e && { assembler: 'recipe', lab: 'research', core: 'fabricate', transmitter: G.finale.stage >= 3 && !G.finale.on ? 'air' : null }[e.type]; if (p) U.open(p, e); }
   }
   // Middle click in first person marks what you aim at for the squad.

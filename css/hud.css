@@ -178,7 +178,7 @@
 #ui[data-panel] .centre,#ui[data-panel=recipe] .bcard,#ui[data-panel=recipe] .bc,#ui[data-panel=recipe] .cbr,#ui[data-panel=recipe] .wave,#ui[data-panel=recipe] .info{visibility:hidden}
 
 /* ---------------------------------------------------------------- narrower and shorter windows */
-@media (max-width:1240px){ #ui .tool{width:2.9rem;height:2.9rem} }
+@media (max-width:1700px){ #ui .tool{width:2.95rem;height:2.95rem} } @media (max-width:1380px){ #ui .tool{width:2.6rem;height:2.6rem} }
 
 /* ---------------------------------------------------------------- touch */
 .tctl{display:contents}
@@ -227,3 +227,8 @@
 .vset{display:grid;gap:.3rem;padding:.45rem .6rem .5rem .5rem;width:max-content;min-width:12rem;font-size:.95rem;font-weight:600} .vr{display:flex;align-items:center;gap:.45rem;color:var(--dim)} .vr .g{font-size:1.1rem} .vset.live .vr:first-child{color:var(--bone)} .vset.live .vr:first-child .g{color:#8fcf4f} .vr .vt{flex:1;white-space:nowrap}
 .vb{display:flex;align-items:flex-end;gap:2px;height:.95rem} .vb i{width:3px;background:currentColor;opacity:.28} .vb i:nth-child(1){height:30%} .vb i:nth-child(2){height:53%} .vb i:nth-child(3){height:77%} .vb i:nth-child(4){height:100%} .vb i.on{opacity:1} .vr.tx{color:#ff9a5c} .vr.none .vb{opacity:.6}
 .hud[data-build] .vset{display:none}
+.why2{margin-top:.25rem;color:#f0b400;font-size:.92rem;font-weight:600;line-height:1.25} .hunt .cl{flex:1;width:auto;white-space:nowrap} .pips{display:flex;gap:3px} .pips i{width:.55rem;height:.55rem;background:currentColor;opacity:.25} .pips i.on{opacity:1} .hunt{color:var(--dim)} .hunt.high{color:#ff7a5c}
+.radio.state{border-left-color:#ff5a4a} .radio.state b{color:#ff7a5c}
+.hear{margin-top:.3rem;color:rgba(228,223,210,.75);font-size:.92rem;line-height:1.25}
+.tool.bp .ico{display:grid;place-items:center;font-size:1.45rem;color:var(--bone)} .tool.bp.on .ico{color:var(--ink)} .tool.bp kbd{width:auto;padding:0 .25rem;font-size:.62rem;white-space:nowrap}
+#ui .waits{align-self:center;padding:.3rem .7rem;background:rgba(12,14,16,.82);color:#f0b400;font-weight:650;font-size:.92rem;pointer-events:auto;border:0}

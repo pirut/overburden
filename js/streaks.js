@@ -39,7 +39,8 @@ export function createStreaks(G) {
     if (def.boss) { G.bus.emit('medal', { name: 'Decommissioned' }); if (!G.net.online) G.director.slowmo(.25, 1.6); }
   });
   // Raiding a camp pays data and plates, and the next assaults arrive weaker.
-  G.bus.on('camp:clear', ({ level = 1 }) => { K.add(400 * level, 'Camp cleared', 'medal'); if (!G.auth) return; G.state.camps = (G.state.camps ?? 0) + 1; G.state.pressure = Math.max(.55, (G.state.pressure ?? 1) * .85); const loot = { iron_plate: 40 * level, gear: 10 * level, circuit: 6 * level, rounds: 10 * level, sci_red: 6 * level, ...(level > 1 ? { steel: 10 * level, sci_blue: 3 * level } : {}), intel: Math.round(G.cfg.INTEL.camp(level) * (G.mods.intel ?? 1)) }; for (const k in loot) G.factory.add(k, loot[k]); });
+  G.bus.on('convoy:down', () => K.add(G.cfg.COMMAND.truck.score, 'Convoy stopped', 'medal'));
+  G.bus.on('camp:clear', ({ level = 1 }) => { K.add(400 * level, 'Camp cleared', 'medal'); if (!G.auth) return; G.state.camps = (G.state.camps ?? 0) + 1; const loot = { iron_plate: 40 * level, gear: 10 * level, circuit: 6 * level, rounds: 10 * level, sci_red: 6 * level, ...(level > 1 ? { steel: 10 * level, sci_blue: 3 * level } : {}), intel: Math.round(G.cfg.INTEL.camp(level) * (G.mods.intel ?? 1)) }; for (const k in loot) G.factory.add(k, loot[k]); });
   G.bus.on('player:die', () => { K.score = 0; K.given = {}; G.state.streakScore = 0; chain = 0; });
   return K;
 }

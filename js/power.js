@@ -29,7 +29,7 @@ export function createPower(S) {
     for (const n of P.nets) n.dem = S.savedDem?.[n.id] ?? raw(n); S.savedDem = null;
     G.bus.emit('power:changed');
   }
-  const draw = e => e.def.power * (e.type === 'lamp' ? 1 : e.type === 'tesla' ? (e.targetId != null ? 1 : .15) : e.want ? 1 : IDLE);
+  const draw = e => e.def.power * (e.type === 'lamp' || e.type === 'radio' ? 1 : e.type === 'tesla' ? (e.targetId != null ? 1 : .15) : e.want ? 1 : IDLE);
   const raw = n => { let q = 0; for (let i = 0; i < n.users.length; i++) q += draw(n.users[i]); return q; };
 
   function step() {
@@ -38,7 +38,7 @@ export function createPower(S) {
       const n = P.nets[i], base = n.poles[0].type === 'core' ? CORE : 0; let gen = 0;
       for (let j = 0; j < n.gens.length; j++) { const g = n.gens[j]; g.sat = 1; if (g.fuel > 0 || g.inv.coal > 0) gen -= g.def.power * (G.mods.genPower ?? 1); }
       n.dem += (raw(n) - n.dem) * SMOOTH; n.cap = n.supply = base + gen; n.demand = n.dem; n.sat = n.dem > .01 ? Math.min(1, n.cap / n.dem) : n.cap > 0 ? 1 : 0;
-      const sat = n.sat, on = sat > .1; for (let j = 0; j < n.users.length; j++) { const e = n.users[j]; e.sat = sat; if (e.type === 'lamp' || e.type === 'tesla') e.active = on; }
+      const sat = n.sat, on = sat > .1; for (let j = 0; j < n.users.length; j++) { const e = n.users[j]; e.sat = sat; if (e.type === 'lamp' || e.type === 'tesla' || e.type === 'radio') e.active = on; }
       // The core's own output is free, so coal burns only for what it can't cover.
       const load = gen > 0 ? Math.max(0, Math.min(1, (n.dem - base) / gen)) : 0;
       for (let j = 0; j < n.gens.length; j++) {

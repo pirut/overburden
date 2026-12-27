@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { PROPS } from './propdefs.js';
 
-const CAP = { camp: 520 };
+const CAP = { camp: 1000 };
 export const isYard = p => !!PROPS[p.k]?.src;
 export function makeYard(kit) {
   const group = new THREE.Group(), sets = new Map(), M = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), s = new THREE.Vector3(), c = new THREE.Color(); group.name = 'yard'; let ax = 0, az = 0;

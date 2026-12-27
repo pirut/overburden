@@ -10,7 +10,7 @@ export function createBuild(G) {
   const { BUILDINGS, DIRS, ITEMS } = G.cfg, o = new THREE.Vector3(), d = new THREE.Vector3(), rots = {}, pool = [];
   let last = 'belt', lastRecipe = null, fpsActive = false, wasOn = false, drag = null, paint = null, key = '', age = 0;
   let rHeld = 0, rCount = 0, rEnt = null, rDead = false, eEnt = null, eHeld = 0, ePending = false, eTick = 0, down = null;
-  const at = { ok: false, far: false, x: 0, z: 0 };
+  const at = { ok: false, far: false, x: 0, z: 0, pin: { ok: false, dist: 0, x: 0, z: 0 } };
   const ghost = { type: null, rot: 0, cells: [], ok: false, reason: '', out: null, powered: true, needsPower: false, end: null, pair: null, links: [], ore: 0, line: false, count: 0, cost: 0 };
   const outBuf = [0, 0];
   const B = {
@@ -18,9 +18,11 @@ export function createBuild(G) {
     get types() { return list(); }, get lastRecipe() { return lastRecipe; },
     select(type) {
       const def = BUILDINGS[type]; if (!def || def.hidden) return false; if (!open(type)) { deny('Locked: needs research'); return false; }
-      if (B.sel) rots[B.sel] = B.rot; B.sel = last = type; B.rot = rots[type] ?? B.rot; B.active = true; if (G.view === 'fps') fpsActive = true; drag = paint = null; key = ''; return true;
+      if (B.sel) rots[B.sel] = B.rot; G.plans?.stop(); B.sel = last = type; B.rot = rots[type] ?? B.rot; B.active = true; if (G.view === 'fps') fpsActive = true; drag = paint = null; key = ''; return true;
     },
-    cancel() { if (B.sel) rots[B.sel] = B.rot; B.sel = null; B.active = false; fpsActive = false; B.ghost = null; B.mode = 'place'; B.removeT = 0; drag = paint = null; },
+    // The tool out and nothing on it: a blueprint is being drawn or placed.
+    hold() { if (B.sel) rots[B.sel] = B.rot; B.sel = null; B.active = true; B.ghost = null; B.mode = 'place'; B.removeT = 0; drag = paint = null; key = ''; if (G.view === 'fps') fpsActive = true; },
+    cancel() { G.plans?.stop(); if (B.sel) rots[B.sel] = B.rot; B.sel = null; B.active = false; fpsActive = false; B.ghost = null; B.mode = 'place'; B.removeT = 0; drag = paint = null; },
     toggle() { B.active ? B.cancel() : B.select(open(last) ? last : 'belt'); },
     turn(by = 1) { if (!B.sel) return; if (drag) drag.flip = !drag.flip; else rots[B.sel] = B.rot = (B.rot + by + 4) & 3; key = ''; },
     pick(e) { // copy what a building is and how it faces
@@ -43,12 +45,13 @@ export function createBuild(G) {
     if (G.state.mode !== 'play' || G.ui.blocking || (!tac && !P.alive)) { if (B.ghost || B.hover || B.openable || drag || B.removeT) quiet(); sync(); return; }
     if (tac && G.ui.overHud) { B.ghost = null; keys(I, tac); sync(); return; }
     keys(I, tac); aim(tac, P);
+    if (G.plans.mode) { B.ghost = null; B.openable = null; B.prompt = B.status = ''; if (I.pressed('Escape')) B.escUsed = true; G.plans.drive(I, at.pin); sync(); return; }
     if (B.active || tac) { remove(I, dt, tac); if (B.sel) place(I, dt); else { B.ghost = null; if (tac) click(I); } } else { B.ghost = null; B.removeT = 0; B.mode = 'place'; }
     use(I, dt, tac, P); sync();
   }
 
   function keys(I, tac) {
-    if (I.pressed('KeyB')) B.toggle();
+    if (I.pressed('KeyB')) B.toggle(); for (const [k, m] of [['Copy', 'copy'], ['Cut', 'cut'], ['Paste', 'paste']]) if (I.pressed(k)) { G.plans.start(m); return; } if (G.plans.mode) { for (const t in BUILDINGS) { const k = BUILDINGS[t].key; if (k && I.pressed('Digit' + k)) B.select(t); } return; }
     if (I.pressed('Escape') && (B.sel || drag)) { B.cancel(); B.escUsed = true; }
     if (!B.active && !tac) return;
     for (const t in BUILDINGS) { const k = BUILDINGS[t].key; if (k && I.pressed('Digit' + k)) B.select(t); }
@@ -65,6 +68,7 @@ export function createBuild(G) {
     if (e && !tac) { // aiming at the side of a machine means "next to it"; at a belt or a top, "here"
       x = o.x + d.x * h.dist; z = o.z + d.z * h.dist; const side = h.ny === 0; if (side && e.def.solid) { x += h.nx * w / 2; z += h.nz * w / 2; } else { x -= h.nx * .02; z -= h.nz * .02; } at.ok = true;
     } else if (tg < 400) { x = o.x + d.x * tg; z = o.z + d.z * tg; at.ok = true; }
+    at.pin.ok = tg < 400; at.pin.x = Math.floor(o.x + d.x * tg); at.pin.z = Math.floor(o.z + d.z * tg); at.pin.dist = tac || !at.pin.ok ? 0 : Math.hypot(at.pin.x - P.pos.x, at.pin.z - P.pos.z);
     if (!tac) { if (at.ok && Math.hypot(x - P.pos.x, z - P.pos.z) > REACH + w / 2) at.far = true; if (e) { const dx = Math.max(0, Math.abs(P.pos.x - e.cx) - e.w / 2), dz = Math.max(0, Math.abs(P.pos.z - e.cz) - e.d / 2); if (Math.hypot(dx, dz) > (B.active ? REACH : USE)) e = null; } }
     at.x = Math.round(x - w / 2); at.z = Math.round(z - w / 2); B.hover = e;
   }
@@ -94,7 +98,7 @@ export function createBuild(G) {
     }
     const c = ghost.cells[ghost.cells.length - 1]; ghost.rot = c.rot; ghost.count = good; ghost.ok = good > 0 || !todo; if (!todo) ghost.reason = 'Already here';
     ghost.out = F.outCell(type, c.gx, c.gz, c.rot, outBuf); ghost.needsPower = def.power > 0; ghost.links = type === 'pole' ? F.poleLinks(c.gx, c.gz) : NONE;
-    ghost.note = type === 'radio' ? G.radio.plan(c.gx + 1, c.gz + 1) : null; ghost.powered = type === 'pole' ? ghost.links.length > 0 : def.power ? !!F.covers(c.gx, c.gz, def.size[0], def.size[1]) : true;
+    ghost.note = type === 'radio' ? G.radio.plan(c.gx + 1, c.gz + 1) : null; if (ghost.note && !c.powered) ghost.note = { ok: false, text: `${ghost.note.text}. Needs a pole within 5 tiles` }; ghost.powered = type === 'pole' ? ghost.links.length > 0 : def.power ? !!F.covers(c.gx, c.gz, def.size[0], def.size[1]) : true;
     if (type === 'tunnel') { const t = F.tunnelEnd(c.gx, c.gz, c.rot); ghost.end = t.end; ghost.pair = t.pair; } else ghost.end = ghost.pair = null;
     ghost.ore = 0; if (type === 'drill') for (let i = 0; i < 4; i++) if (G.world.oreAt(c.gx + (i & 1), c.gz + (i >> 1))?.left > 0) ghost.ore++;
   }
@@ -122,7 +126,7 @@ export function createBuild(G) {
     const m = I.mouse; if (m.rp) { rHeld = rCount = 0; rEnt = null; rDead = !!(drag || paint); if (rDead) { drag = paint = null; key = ''; } }
     if (m.r && !rDead) {
       rHeld += dt; const e = B.hover && B.hover.type !== 'core' ? B.hover : null; if (e !== rEnt) { rEnt = e; B.removeT = 0; } if (rHeld > .1) B.mode = 'remove';
-      if (e) { B.removeT = Math.min(1, B.removeT + dt / (rCount ? REMOVE_NEXT : REMOVE)); if (B.removeT >= 1) { G.factory.remove(e); rCount++; rEnt = B.hover = null; B.removeT = 0; } } else if (B.hover && rHeld > REMOVE && !rCount) { rCount++; deny('The core stays where it is'); }
+      if (e) { B.removeT = Math.min(1, B.removeT + dt / (rCount ? REMOVE_NEXT : REMOVE)); if (B.removeT >= 1) { G.factory.remove(e); rCount++; rEnt = B.hover = null; B.removeT = 0; } } else if (!B.hover && rHeld > .15 && G.plans.todo.size && G.plans.eraseAt(at.pin.x, at.pin.z)) rCount++; else if (B.hover && rHeld > REMOVE && !rCount) { rCount++; deny('The core stays where it is'); }
     }
     if (m.rr || !m.r) { if (m.rr && !rDead && !rCount && rHeld < TAP && B.sel) B.cancel(); B.mode = 'place'; B.removeT = 0; rEnt = null; if (!m.r) rDead = false; }
   }
@@ -137,7 +141,7 @@ export function createBuild(G) {
       case 'lab': return ['Research', () => G.ui.open('research')];
       case 'transmitter': return G.finale.stage < 3 || G.finale.on ? [G.finale.why(), null] : ['Go on the air', () => G.ui.open('air')];
       case 'turret': case 'mortar': case 'generator': {
-        const id = e.def.ammo ?? 'coal', per = G.cfg.AMMO_PER_BOX[id] ?? 1, have = e.def.ammo ? Math.ceil(e.ammo / per) : e.inv.coal ?? 0, cap = e.def.ammoCap ?? 8;
+        const id = e.def.ammo ?? 'coal', per = G.cfg.AMMO_PER_BOX[id] ?? 1, have = e.def.ammo ? Math.ceil(e.ammo / per) : e.inv.coal ?? 0, cap = e.def.ammoCap ?? 50;
         if (!F.accepts(e, id)) return [`Full: ${have}/${cap} ${name(id)}`, null]; if (!(F.stock[id] >= 1)) return [`No ${name(id)} in stock`, null];
         return [`Load ${name(id)} (${have}/${cap})`, () => { const n = F.insertByHand(e, id, 99); if (n) G.bus.emit('hand:load', { ent: e, item: id, n: +n || 1 }); }];
       }
