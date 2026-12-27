@@ -30,6 +30,21 @@ The map (M) shows how far the factory can be heard, what they have reported, and
 
 Press Ctrl+C and drag a box over anything you built to copy it, or Ctrl+X to pick it up. Ctrl+V puts it down again. R turns it and F mirrors it. What you cannot pay for yet stays as a plan and goes up as the parts come in. L opens the library, where you can save blueprints, use the ready-made ones and share them as text codes.
 
+## Vehicles
+
+They bring them. What stops each one is different:
+
+| Theirs | What works |
+| --- | --- |
+| Gun truck | Anything |
+| Armoured car | The Longbow .50, grenades, mines, rockets, autoguns. Rifles barely scratch it |
+| Troop carrier | The same, and more of it. Kill it before the five men in the back get out |
+| Tank | Rockets, mines, rocket batteries and Hammerfall. Bullets bounce off, except on the engine at the back |
+
+They come with patrols and convoys, in assaults, and parked in the bigger camps. Tanks stay away until you can build something that kills one.
+
+You can have your own. Research the motor pool (T), build it, give it power and press E. It makes an armoured car from factory parts, and later a battle tank. Drive with W A S D, aim with the mouse, and press E to get in or out. In co-op, others can ride along and shoot. Park beside the pad to repair and rearm.
+
 ## Defending the base
 
 Attackers walk round to a gap if there is one, so walls decide where the fight happens. Gates open for you and not for them. Razor wire slows them down, sandbags are low enough to shoot over, and a firing step lets you shoot over a full wall. Mines go off once. Hold the left button and drag to lay a line. H puts back everything lost in an assault.
@@ -70,6 +85,7 @@ python3 -m http.server 8000
 | Y | Hold to talk on the radio in co-op |
 | U | Mute, or hold to talk nearby |
 | Tab | Overhead view |
+| F | In a tank: fire the roof gun |
 
 The full list is in the game under Controls.
 
@@ -79,6 +95,7 @@ The full list is in the game under Controls.
 - `js/config.js` holds the numbers: weapons, enemies, machines, recipes, assaults.
 - `js/research.js`, `js/waves.js` and `js/finale.js` are the campaign: the tech tree, the assaults and the broadcast.
 - `js/command.js` is the general on the other side: patrols, reports, convoys and how much of it there is. `js/convoys.js` draws and drives the trucks, `js/squads.js` runs each fireteam.
+- `js/vehicles.js` drives everything with an engine, theirs and yours. `js/vehiclemodels.js` builds the models.
 - `js/plans.js` is blueprints. `js/worldmap.js` draws the map.
 - `js/net.js` and `js/transport.js` run co-op for up to four players. One player hosts, and the rest connect directly over WebRTC. The public PeerJS server only introduces them to each other.
 - `js/voice.js` runs voice chat and `js/radio.js` works out where the radio reaches.

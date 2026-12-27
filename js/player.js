@@ -42,7 +42,7 @@ export function createPlayer(G) {
     protect(sec) { safe = Math.max(safe, sec); }, unprotect() { safe = 0; },
 
     damage(amount, src, kind) {
-      if (!(amount > 0) || !P.alive || safe > 0 || G.state.mode !== 'play') return;
+      if (!(amount > 0) || !P.alive || safe > 0 || G.state.mode !== 'play') return; if (P.ride && G.vehicles.shield(amount, src, kind)) return;
       P.hp = Math.max(0, P.hp - amount); sinceHurt = 0; healed = false;
       // flinch away from where it came from
       const k = clamp(amount / 30, .25, 1.4) * (P.adsT > .5 ? .55 : 1); let side = G.rng() - .5; if (src?.isVector3) { tmp.copy(src).sub(P.pos); side = clamp((tmp.x * Math.cos(P.yaw) - tmp.z * Math.sin(P.yaw)) / (tmp.length() || 1), -1, 1); }
@@ -69,11 +69,14 @@ export function createPlayer(G) {
       }
       tapT += dt; if (P.st.tac && P.st.sprint) { tacT = Math.max(0, tacT - dt / (C.tacTime * (G.mods?.tac ?? 1))); tacWait = .6; } else if ((tacWait -= dt) < 0) tacT = Math.min(1, tacT + dt * (G.mods?.tac ?? 1) / C.tacRest); P.tacLeft = tacT; P.tacK = damp(P.tacK, P.st.tac && P.st.sprint ? 1 : 0, 11, dt);
       aimState(live, dt); wishDir(live);
+      if (P.ride) { P.speed = P.sprintT = P.slideT = 0; bobAmp = 0; Object.assign(P.st, { sprint: false, tac: false, slide: false, crouch: P.seat > 0, grounded: true, mantle: false }); m.on = false; eyeH = P.seat > 0 ? 1.15 : C.eye; airTop = P.pos.y; if (P.seat > 0) feel(dt); return; } // carried: vehicles.js puts us where the seat is
       const n = Math.max(1, Math.ceil(dt * 120 - 1e-6)), h = dt / n; for (let i = 0; i < n; i++) move(h, live);
       feel(dt);
     },
 
+    get fov0() { return verticalFov(G.settings.fov); },
     applyCamera(cam) {
+      if (P.ride && G.vehicles.camera(cam)) return;
       P.eye(cam.position); cam.position.add(camOffset(tmp2));
       const sway = P.sprintT * bobAmp; // the only rotation that is not aim: roll
       const roll = lean + sp.roll.x + sp.flR.x + (slideT * rad(6.5)) * tiltSide + Math.sin(bobPh) * rad(.55) * sway + (m.on ? Math.sin(m.t / m.len * PI) * rad(3.2) : 0);
@@ -104,6 +107,7 @@ export function createPlayer(G) {
   function face() { const c = G.world?.corePos; if (c) { P.yaw = Math.atan2(-(P.pos.x - c.x), -(P.pos.z - c.z)); P.pitch = 0; } }
 
   function die(src) {
+    if (P.ride) G.vehicles.leave();
     if (G.view === 'tactical') G.director.setView?.('fps');
     P.alive = false; P.st.ads = P.st.sprint = P.st.slide = false; deadT = C.respawn * (G.mods?.respawn ?? 1); P.respawnIn = deadT; m.on = false; G.bus.emit('player:die', { from: src ?? null });
   }
@@ -210,7 +214,7 @@ export function createPlayer(G) {
     let bx = 0, bz = 0; if (st.grounded && P.pos.y > .2 && P.pos.y < 1) { G.factory?.beltPush?.(P.pos.x, P.pos.z, push.set(0, 0, 0)); bx = push.x || 0; bz = push.z || 0; }
     const ox = P.pos.x, oz = P.pos.z, oy = P.pos.y; P.pos.x += (P.vel.x + bx) * h; P.pos.z += (P.vel.z + bz) * h;
     // walls
-    const mx = P.pos.x, mz = P.pos.z, h1 = G.factory?.collide?.(P.pos, C.radius, height()), h2 = G.world?.collide?.(P.pos, C.radius, height()), hit = h1 || h2;
+    const mx = P.pos.x, mz = P.pos.z, h1 = G.factory?.collide?.(P.pos, C.radius, height()), h2 = G.world?.collide?.(P.pos, C.radius, height()), h3 = G.vehicles?.block(P.pos, C.radius), hit = h1 || h2 || h3;
     if (hit || P.pos.x !== mx || P.pos.z !== mz) unstick(P.pos.x - mx, P.pos.z - mz);
     const lim = (G.world?.half ?? 130) - 1.5; P.pos.x = clamp(P.pos.x, -lim, lim); P.pos.z = clamp(P.pos.z, -lim, lim);
     let f = floorAt(P.pos.x, P.pos.z, P.pos.y); if (f > P.pos.y + STEP + .25) { P.pos.x = ox; P.pos.z = oz; P.vel.x = P.vel.z = 0; f = floorAt(ox, oz, oy); if (f > P.pos.y + STEP + .25) P.pos.y = f; } // inside terrain: come up for air

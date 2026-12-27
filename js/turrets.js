@@ -12,7 +12,7 @@ import { GUN } from './buildingmodels.js';
 const PI = Math.PI, clamp = THREE.MathUtils.clamp, angle = a => { a = (a + PI) % (PI * 2); return a < 0 ? a + PI : a - PI; };
 const TALL = 2.3;            // buildings lower than this never block a turret: it fires over them
 const THIN = new Set(['pole', 'lamp']);
-const THREAT = { runner: 1.1, rifleman: 1, sapper: 1.4, marksman: 1.15, grenadier: 1.35, heavy: .9, dredge: 1.1 };
+const THREAT = { runner: 1.1, rifleman: 1, sapper: 1.4, marksman: 1.15, grenadier: 1.35, heavy: .9, dredge: 1.1, technical: 1.5, armcar: .6, apc: .5 };
 const ROCKET = { g: 14, speed: 24 }, HOP = 7; // rocket arc, metres between lightning hops
 
 export function createTurrets(G) {
@@ -40,7 +40,7 @@ export function createTurrets(G) {
   // ---- choosing ----------------------------------------------------------------------------------------------
   function pickGun(ent, s) { // near and dangerous first, stick with the current one unless something is clearly better
     let best = null, bs = -1; const R = ent.def.range; pivot(ent, o); near.length = 0;
-    for (const e of G.enemies.list) { if (!alive(e)) continue; const r = flat(ent, e); if (r > R + e.radius) continue; const aimOff = Math.abs(angle(Math.atan2(-(e.pos.x - ent.cx), -(e.pos.z - ent.cz)) - ent.yaw)); near.push({ e, k: (THREAT[e.type] ?? 1) * (e.elite ? 1.2 : 1) * (1.15 - r / R) * (1 - aimOff * .06) * (e === s.target ? 1.3 : 1) * (e.hp < e.maxHp * .35 ? 1.12 : 1) }); }
+    for (const e of G.enemies.list) { if (!alive(e)) continue; const r = flat(ent, e); if (r > R + e.radius || e.type === 'tank') continue; /* rounds bounce off a tank */ const aimOff = Math.abs(angle(Math.atan2(-(e.pos.x - ent.cx), -(e.pos.z - ent.cz)) - ent.yaw)); near.push({ e, k: (THREAT[e.type] ?? 1) * (e.elite ? 1.2 : 1) * (1.15 - r / R) * (1 - aimOff * .06) * (e === s.target ? 1.3 : 1) * (e.hp < e.maxHp * .35 ? 1.12 : 1) }); }
     near.sort((a, b) => b.k - a.k); for (let i = 0; i < Math.min(near.length, 7); i++) if (near[i].k > bs && clear(ent, o, middle(near[i].e, p))) { best = near[i].e; break; } near.length = 0; return best;
   }
   function pickMortar(ent, s) { // the enemy whose neighbourhood holds the most machine

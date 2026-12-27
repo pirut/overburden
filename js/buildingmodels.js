@@ -151,7 +151,7 @@ export const RIGS = {
   mortar: [J('rot', [0, 0, 0], [0, 1, 0], [1, 0, 0, 0]), J('rot', [-.1, GUN.mortar.y, 0], [0, 0, 1], [0, 1, 0, 0], 1), J('push', [0, 0, 0], [-1, 0, 0], [0, 0, 1, 0], 2)],
   tesla: [J('rot', [0, 0, 0], [0, 1, 0], [1, 0, 0, 0]), J('rot', [0, 0, 0], [0, 1, 0], [-1.6, 0, 0, 0])],
   splitter: [J('rot', [0, 0, 0], [0, 1, 0], [0, 1, 0, 0])],
-  gate: [J('slide', [0, 0, 0], [0, 1, 0], [1, 0, 0, 0])], chest: [], locker: [J('rot', [.4, 0, .4], [0, 1, 0], [-1, 0, 0, 0]), J('rot', [.4, 0, -.4], [0, 1, 0], [1, 0, 0, 0])],
+  gate: [J('slide', [0, 0, 0], [0, 1, 0], [1, 0, 0, 0])], chest: [], motorpool: [], locker: [J('rot', [.4, 0, .4], [0, 1, 0], [-1, 0, 0, 0]), J('rot', [.4, 0, -.4], [0, 1, 0], [1, 0, 0, 0])],
   core: [J('rot', [-1.05, 0, 1.05], [0, 1, 0], [1, 0, 0, 0]), J('rot', [0, 0, 0], [0, 1, 0], [0, 1, 0, 0]), J('rot', [0, 0, 0], [0, 1, 0], [0, -.7, 0, 0])],
 };
 export function rigUniforms(type) {
@@ -406,6 +406,14 @@ function radio(k) {
   drum(H - .75, .3, .34); drum(H - 1.6, 2.5, .27); for (let i = 0; i < 3; i++) { const a = i / 3 * PI * 2; k.box(.1, .9, .16, bone([Math.cos(a) * .32, H + .45, Math.sin(a) * .32], [0, -a, 0], { b: .02 })); }
   k.cyl(.02, .035, 2.4, { ...bone([0, H + 1.2, 0]), seg: 6, keep: 1 }); for (const y of [.9, 1.5]) k.box(.62 - y * .15, .025, .025, steel([0, H + y, 0], undefined, { flat: 1 })); k.cyl(.06, .075, .14, { ...heat([0, H + 2.45, 0]), seg: 10, keep: 1 });
 }
+// Motor pool: a slab with a painted bay, a crane over the back edge, tools and tyres down one side.
+function motorpool(k) {
+  k.prism(oct(2.46, 2.46, .3), 0, .16, conc()); k.box(3.5, .02, 3.0, dark([.45, .17, 0], undefined, { flat: 1 })); for (const s of [-1, 1]) { k.box(3.6, .012, .1, orange([.45, .186, s * 1.5], undefined, { flat: 1 })); for (let i = 0; i < (k.lod ? 3 : 7); i++) k.box(.34, .013, .1, orange([-1.0 + i * .5, .187, s * 1.72], [0, .7 * s, 0], { flat: 1 })); }
+  for (const s of [-1, 1]) { k.box(.26, 3.3, .3, bone([-2.05, 1.8, s * 2.05], undefined, { b: .03 })); k.box(.42, .3, .46, gun([-2.05, .3, s * 2.05], undefined, { b: .03 })); k.tube([[-2.05, 2.5, s * 2.05], [-1.2, 3.42, s * 2.05]], .05, { ...steel(), keep: 1 }); k.box(2.9, .24, .2, orange([-.75, 3.5, s * 2.05], undefined, { b: .02 })); k.box(.1, .1, .1, heat([.72, 3.5, s * 2.05])); }
+  k.box(.24, .26, 4.5, bone([-.5, 3.74, 0], undefined, { b: .03 })); k.box(.5, .34, .6, gun([-.5, 3.5, .5], undefined, { b: .04 })); k.cyl(.02, .02, 1.1, { ...steel([-.5, 2.8, .5]), seg: 6, keep: 1 }); k.box(.16, .22, .1, orange([-.5, 2.2, .5], undefined, { b: .02 }));
+  k.box(.5, 1.05, 1.7, bone([-2.05, .7, 0], undefined, { b: .03 })); k.box(.54, .08, 1.76, orange([-2.05, 1.26, 0], undefined, { b: .02 })); if (!k.lod) for (let i = 0; i < 4; i++) k.box(.02, .18, 1.5, dark([-1.79, .36 + i * .23, 0], undefined, { flat: 1 })); k.box(.02, .06, .5, status([-1.78, 1.18, 0]));
+  for (const [x, z, n] of [[-1.35, 2.12, 3], [-.6, 2.2, 2]]) for (let i = 0; i < n; i++) k.cyl(.36, .36, .22, { ...rubber([x, .28 + i * .23, z]), seg: 16 }); k.cyl(.28, .28, .86, { ...orange([.3, .6, 2.14]), seg: 14 }); k.cyl(.28, .28, .86, { ...gun([.95, .6, 2.16]), seg: 14 }); k.ladder(3.1, { at: [-2.24, .2, -1.55], rot: [0, 0, 0] });
+}
 function locker(k) {
   k.box(.92, .1, .9, dark([0, .05, 0])); k.box(.5, 1.36, .84, bone([-.16, .78, 0], undefined, { b: .03 })); for (const s of [-1, 1]) k.box(.4, 1.36, .05, bone([.2, .78, s * .4])); k.box(.42, .05, .84, bone([.2, .125, 0])); k.box(.9, .1, .9, orange([0, 1.5, 0], undefined, { b: .025 })); k.box(.5, .05, .6, gun([-.1, 1.57, 0]));
   // shelves of ammunition behind the doors
@@ -444,7 +452,7 @@ function coreModel(k) {
 }
 
 export const MODELS = {
-  belt, beltL: k => curve(k, -1), beltR: k => curve(k, 1), splitter, tunnel, inserter, chest, drill, furnace, assembler, generator, pole, lab, wallcore, wallarm, bastcore, bastarm, bagcore, bagarm, razcore, razarm, gate, step, mine, radio, turret, mortar, tesla, locker, lamp, transmitter, core: coreModel,
+  belt, beltL: k => curve(k, -1), beltR: k => curve(k, 1), splitter, tunnel, inserter, chest, drill, furnace, assembler, generator, pole, lab, wallcore, wallarm, bastcore, bastarm, bagcore, bagarm, razcore, razarm, gate, step, mine, radio, motorpool, turret, mortar, tesla, locker, lamp, transmitter, core: coreModel,
 };
 export function buildModel(key, lod = 0) { const k = new BKit(lod); MODELS[key](k); return k.geometry(); }
 // Which rig drives a model key

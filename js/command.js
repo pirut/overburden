@@ -44,17 +44,21 @@ export function createCommand(G) {
   function nearest(x, z, r = 800) { let b = null, bl = 1e9; for (const c of standing(x, z, r).slice(0, 5)) { const p = G.world.roadPath(c.x, c.z, x, z); if (!p) continue; const l = lengthOf(p); if (l < bl) { bl = l; b = p; } } return b; }
   function show(g, x, z, ux = 0, uz = 1) { // the dot becomes people
     if (!g.men.length || !room(g.men.length) || !G.enemies.ready) return false; nav().prepare(x, z, 45); if (!nav().has(x, z)) return false;
-    const sq = Q().makeSquad(g.kind, 'guard', { home: { x, z, r: g.kind === 'patrol' ? 34 : 60 }, group: g, alert: false }); sq.kind = 'guard'; g.sq = sq; let i = 0; for (const m of g.men) { const a = i++, px = x - ux * a * 2.1 - uz * (a % 2 ? .9 : -.9), pz = z - uz * a * 2.1 + ux * (a % 2 ? .9 : -.9), f = { x: 0, z: 0 }; if (!nav().free(px, pz, f)) continue; const e = G.enemies.spawn(m.type, f.x, f.z, { rise: false, squad: sq, irregular: m.irregular, elite: m.elite, yaw: atan2(-ux, -uz) }); if (!e) continue; e.calm = 1; e.duty = 'march'; e.slot = a; e.post = { x: f.x, z: f.z, yaw: e.yaw }; e.man = m; } if (!sq.members.length) { g.sq = null; return false; } return true;
+    const sq = Q().makeSquad(g.kind, 'guard', { home: { x, z, r: g.kind === 'patrol' ? 34 : 60 }, group: g, alert: false }); sq.kind = 'guard'; g.sq = sq; let i = 0; for (const m of g.men) { const a = i++, px = x - ux * a * 2.1 - uz * (a % 2 ? .9 : -.9), pz = z - uz * a * 2.1 + ux * (a % 2 ? .9 : -.9), f = { x: 0, z: 0 }; if (!nav().free(px, pz, f)) continue; const e = G.enemies.spawn(m.type, f.x, f.z, { rise: false, squad: sq, irregular: m.irregular, elite: m.elite, yaw: atan2(-ux, -uz) }); if (!e) continue; e.calm = 1; e.duty = 'march'; e.slot = a; e.post = { x: f.x, z: f.z, yaw: e.yaw }; e.man = m; } if (!sq.members.length) { g.sq = null; return false; } g.ride ??= g.asked ? null : escort(g.kind); g.asked = true; if (g.ride) roll(g, x + ux * 9, z + uz * 9, atan2(-ux, -uz)); return true;
   }
+  // What rolls along with them: its own little squad, tied to theirs, so that each knows when the other is in trouble.
+  function escort(kind) { const r = rnd(); if (kind === 'patrol') return level >= 1 && r < .2 + level * .1 ? level >= 3 && r < .2 ? 'armcar' : 'technical' : null; if (kind === 'convoy') return level >= 3 && r < .6 ? 'armcar' : level >= 1 && r < .55 ? 'technical' : null; if (kind === 'raid') return level >= 2 && r < .4 ? 'technical' : null; if (kind === 'backup') return level >= 4 && r < .35 ? 'apc' : level >= 3 && r < .7 ? 'armcar' : level >= 1 && r < .5 ? 'technical' : null; return null; }
+  function roll(g, x, z, yaw) { if (!g.ride || g.car && !g.car.dead) return; const f = { x: 0, z: 0 }; if (!nav().free(x, z, f)) return; const sq = Q().makeSquad('motor', 'guard', { home: g.sq.home, group: g, alert: g.sq.alert, escort: g.sq }), e = G.enemies.spawn(g.ride, f.x, f.z, { rise: false, squad: sq, yaw, irregular: false }); if (!e) return; if (g.carHp) e.hp = e.maxHp * g.carHp; e.post = { x: f.x, z: f.z, yaw }; e.pace = g.v; g.car = e; }
+  const park = g => { const e = g.car; if (!e) return; if (e.dead) { g.ride = null; g.carHp = 0; } else { g.carHp = e.hp / e.maxHp; Q().remove(e); } g.car = null; };
   const left = g => g.sq.members.filter(e => !e.dead);
-  function hide(g) { g.men = left(g).map(e => e.man); for (const e of [...g.sq.members]) Q().remove(e); g.sq = null; g.farT = 0; }
+  function hide(g) { park(g); g.men = left(g).map(e => e.man); for (const e of [...g.sq.members]) Q().remove(e); g.sq = null; g.farT = 0; }
   const drop = g => { const i = groups.indexOf(g); if (i >= 0) groups.splice(i, 1); }, end = g => { if (g.sq) hide(g); for (const t of g.trucks ?? []) t.left = 2; drop(g); };
-  const loose = (sq, mind) => { sq.free = true; sq.alert = true; sq.mind = mind; for (const e of sq.members) { e.mind = mind; e.calm = 0; e.flankless = false; e.duty = ''; e.post = null; e.navT = 0; e.pickT = 0; } };
-  const recall = sq => { sq.free = false; sq.target = null; sq.alert = false; sq.mind = 'guard'; for (const e of sq.members) { e.calm = 1; e.duty = 'march'; e.contact = 0; e.route = null; e.post = { x: e.pos.x, z: e.pos.z, yaw: e.yaw }; } };
+  const loose = (sq, mind) => { const car = sq.group?.car; if (car && !car.dead) { car.sq.free = true; car.sq.alert = true; car.mind = mind; car.path = null; } sq.free = true; sq.alert = true; sq.mind = mind; for (const e of sq.members) { e.mind = mind; e.calm = 0; e.flankless = false; e.duty = ''; e.post = null; e.navT = 0; e.pickT = 0; } };
+  const recall = sq => { const car = sq.group?.car; if (car && !car.dead) { car.sq.free = false; car.sq.alert = false; } sq.free = false; sq.target = null; sq.alert = false; sq.mind = 'guard'; for (const e of sq.members) { e.calm = 1; e.duty = 'march'; e.contact = 0; e.route = null; e.post = { x: e.pos.x, z: e.pos.z, yaw: e.yaw }; } };
 
   function walk(g, dt) {
     if (g.kind === 'convoy') { drive(g, dt); return; }
-    if (g.sq) { g.men = left(g).map(e => e.man); if (!g.men.length) { drop(g); return; } }
+    if (g.sq) { g.men = left(g).map(e => e.man); if (!g.men.length) { if (g.car && !g.car.dead) { g.car.sq.free = true; g.car.mind = 'hunt'; g.car.path = null; } drop(g); return; } }
     const p = point(g, g.s), x = p.x, z = p.z, ux = p.ux, uz = p.uz, d = distP(x, z); g.x = x; g.z = z; g.a = atan2(uz, ux);
     if (!g.sq) { // a dot
       g.s += g.v * dt * g.dir; if (d < C.near + 45) nav().prepare(x, z, 45); if (d < C.near && !(d < 55 && players().some(q => hypot(q.pos.x - x, q.pos.z - z) < 55 && nav().sees(q.pos.x, q.pos.y + 1.6, q.pos.z, x, G.world.heightAt(x, z) + 1.5, z)))) show(g, x, z, ux, uz);
@@ -63,7 +67,7 @@ export function createCommand(G) {
       if (sq.free) { g.farT = distP(cx, cz) > 150 && g.kind !== 'raid' ? g.farT + dt : 0; if (g.farT > 12) { end(g); return; } }
       else {
         if (sq.alert && !M.some(e => e.sees || now() - e.contact < 14)) { sq.alert = false; for (const e of M) { e.calm = 1; e.notice = 0; e.route = null; } }
-        if (!sq.alert && !M.some(e => e.calling)) { if (hypot(cx - x, cz - z) < 9) g.s += g.v * dt * g.dir; sq.home.x = x; sq.home.z = z; for (const e of M) { const a = M.indexOf(e); e.post.x = x - ux * (a * 2.1 - 2) - uz * (a % 2 ? .9 : -.9); e.post.z = z - uz * (a * 2.1 - 2) + ux * (a % 2 ? .9 : -.9); e.pace = g.v; } nav().prepare(x + ux * 20, z + uz * 20, 24); }
+        if (!sq.alert && !M.some(e => e.calling)) { if (hypot(cx - x, cz - z) < 9) g.s += g.v * dt * g.dir; sq.home.x = x; sq.home.z = z; for (const e of M) { const a = M.indexOf(e); e.post.x = x - ux * (a * 2.1 - 2) - uz * (a % 2 ? .9 : -.9); e.post.z = z - uz * (a * 2.1 - 2) + ux * (a % 2 ? .9 : -.9); e.pace = g.v; } if (g.car && !g.car.dead) { const q = point(g, g.s + 9 * g.dir, {}); g.car.post.x = q.x; g.car.post.z = q.z; g.car.pace = g.v * 1.3; } nav().prepare(x + ux * 20, z + uz * 20, 24); }
         g.farT = distP(cx, cz) > C.near + 50 && !sq.alert ? g.farT + dt : 0; if (g.farT > 6 && !(g.goal && hypot(g.goal.x - x, g.goal.z - z) < 90)) { hide(g); return; }
       }
     }

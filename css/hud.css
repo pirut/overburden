@@ -21,9 +21,9 @@
 .cross[data-c=tool] .c0,.cross[data-c=tool] .c1{width:6px} .cross[data-c=tool] .c2,.cross[data-c=tool] .c3{height:6px}
 .hit{position:absolute;left:-30px;top:-30px;width:60px;height:60px;opacity:0;overflow:visible}
 .hit g{display:none} .hit path{fill:none;stroke:#fff;stroke-width:2.4;filter:drop-shadow(0 0 1px #000)}
-.hit[data-k=ar] .ar,.hit[data-k=n] .n,.hit[data-k=wk] .wk,.hit[data-k=k] .k{display:block}
+.hit[data-k=ar] .ar,.hit[data-k=n] .n,.hit[data-k=wk] .wk,.hit[data-k=k] .k,.hit[data-k=kh] .k,.hit[data-k=kh] .kh{display:block}
 .hit .ar path{stroke:#b9c2ca;stroke-width:2.2} .hit .wk path{stroke:var(--amber);stroke-width:3} .hit .wk .sq{stroke-width:2}
-.hit .k path{stroke:var(--bad);stroke-width:3.6} .hit .k .sq{stroke-width:2.4}
+.hit .k path{stroke:#ff3b26;stroke-width:3.6;stroke-linecap:square} .hit .k .bk{stroke:rgba(0,0,0,.55);stroke-width:6.2} .hit .k .sq{stroke-width:2.2;stroke-linecap:butt} .hit .kh path{fill:#ff3b26;stroke:rgba(0,0,0,.55);stroke-width:1.2}
 .arc{position:absolute;left:-160px;top:-160px;width:320px;height:320px;opacity:0;will-change:transform}
 .arc path{fill:var(--bad);stroke:rgba(8,10,12,.55);stroke-width:1.2}
 .threat{position:absolute;left:-15px;top:-15px;width:30px;height:30px;opacity:0}
@@ -232,3 +232,5 @@
 .hear{margin-top:.3rem;color:rgba(228,223,210,.75);font-size:.92rem;line-height:1.25}
 .tool.bp .ico{display:grid;place-items:center;font-size:1.45rem;color:var(--bone)} .tool.bp.on .ico{color:var(--ink)} .tool.bp kbd{width:auto;padding:0 .25rem;font-size:.62rem;white-space:nowrap}
 #ui .waits{align-self:center;padding:.3rem .7rem;background:rgba(12,14,16,.82);color:#f0b400;font-weight:650;font-size:.92rem;pointer-events:auto;border:0}
+.vbox{min-width:17rem;padding:.7rem .9rem .75rem;background:rgba(12,14,16,.72);border-left:3px solid var(--bone)} .vbox.low{border-left-color:var(--bad)} .vbox .vh{display:flex;justify-content:space-between;align-items:baseline;gap:1rem;margin-bottom:.35rem} .vbox .vh b{font-size:1.25rem;font-weight:750} .vbox .vg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:1.1rem;margin-top:.6rem} .vbox .vg b{display:block;font-size:2.1rem;font-weight:800;line-height:1} .vbox .vg span,.vn2{font-size:.9rem;color:rgba(228,223,210,.8)} .vbox .vg .bar{display:block;margin-top:.35rem} .vn2{display:block;margin-top:.5rem} .vbox.low .fill{background:var(--bad)}
+.vring,.vdot{position:absolute;left:0;top:0} .vring{width:2.4rem;height:2.4rem;margin:-1.2rem;border:2px solid rgba(255,255,255,.85);border-radius:50%;box-shadow:0 0 3px #000} .vring.on{border-color:#ffb347} .vdot{width:.5rem;height:.5rem;margin:-.25rem;border-radius:50%;background:#ffb347;box-shadow:0 0 4px #000}

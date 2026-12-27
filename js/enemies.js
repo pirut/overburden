@@ -13,7 +13,7 @@ import { createPeople } from './peoplerender.js';
 
 const V = () => new THREE.Vector3(), clamp = (v, a, b) => v < a ? a : v > b ? b : v, wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), PI = Math.PI;
 const PACK = 10, LAG = .12, CHARGE = 7; // numbers per body in a network pack, seconds clients render behind, type index of a charge
-const MASS = { runner: 1, rifleman: 1, sapper: 1.2, marksman: 1, grenadier: 1.1, heavy: 1.8, dredge: 400 };
+const MASS = { runner: 1, rifleman: 1, sapper: 1.2, marksman: 1, grenadier: 1.1, heavy: 1.8, dredge: 400, technical: 40, armcar: 80, apc: 120, tank: 300 };
 
 export function createEnemies(G) {
   const C = G.cfg, list = [], ids = new Map(), nav = createNav(G), M = createModels(G), rig = createRig(G, { height: nav.height }); M.ground = nav.height;
@@ -33,14 +33,14 @@ export function createEnemies(G) {
   const bite = (ent, n) => G.factory.damage(ent, ent.type === 'core' ? n * .5 : n, 'enemy'); // the core is braced: hand work on it goes at half speed
   const state = (e, st, len) => { e.st = st; e.sT = 0; e.sD = Math.max(.01, len); e.stK = 0; e.done = false; }, over = e => e.sT >= e.sD;
   const Q = createSquads({ G, C, nav, list, now, rnd, emit, fx, state, over, shake, bite, rig, spawn: (...a) => spawn(...a), remove: e => { e.dead = true; drop(e); }, ready: () => ready });
-  nav.walkers = (f, add) => { const w = G.state.phase === 'assault' || G.state.timer < 25; if (f.key === 'core' || f.key === 'site' || f.key === 'any') { if (w) for (const g of G.world.gates ?? []) add(g.x, g.z); for (const e of list) if (!e.post && !e.mount) add(e.pos.x, e.pos.z); } else for (const e of list) if (!e.mount && e.tp?.id === f.pid) add(e.pos.x, e.pos.z); };
+  nav.walkers = (f, add) => { const w = G.state.phase === 'assault' || G.state.timer < 25; if (f.key === 'core' || f.key === 'site' || f.key === 'any') { if (w) for (const g of G.world.gates ?? []) add(g.x, g.z); for (const e of list) if (!e.post && !e.mount && !e.vehicle) add(e.pos.x, e.pos.z); } else for (const e of list) if (!e.mount && e.tp?.id === f.pid) add(e.pos.x, e.pos.z); };
 
   // ---- birth and death ------------------------------------------------------------------------
   function make(type, id, elite, hpMul = 1) {
-    const def = C.ENEMIES[type], w = Math.max(0, G.state.wave | 0), grade = C.DIFFS[G.state.diff] ?? C.DIFFS.regular, hp = def.hp * C.WAVES.hp(w) * grade.hp * (elite ? 1.6 : 1) * hpMul, soldier = type !== 'dredge';
+    const def = C.ENEMIES[type], w = Math.max(0, G.state.wave | 0), grade = C.DIFFS[G.state.diff] ?? C.DIFFS.regular, vehicle = !!def.vehicle, hp = def.hp * (vehicle ? 1 + (C.WAVES.hp(w) - 1) * .5 : C.WAVES.hp(w)) * grade.hp * (elite ? 1.6 : 1) * hpMul, soldier = !vehicle && !def.boss;
     return {
-      id, type, ti: TYPES.indexOf(type), def, soldier, pos: V(), vel: V(), yaw: 0, hp, maxHp: hp, radius: def.radius, height: def.height, flying: false, dead: false, elite: !!elite, look: (id * .6180339887) % 1, irregular: false,
-      dmg: def.dmg * C.WAVES.dmg(w) * grade.dmg * (elite ? 1.15 : 1), shotDmg: (def.shot ?? 5) * C.WAVES.dmg(w) * grade.dmg, born: now(), seed: rnd(), speed: def.speed * (.94 + rnd() * .12), body: soldier ? def.radius - .04 : 2.4,
+      id, type, ti: TYPES.indexOf(type), def, soldier, vehicle, pos: V(), vel: V(), yaw: 0, hp, maxHp: hp, radius: def.radius, height: def.height, flying: false, dead: false, elite: !!elite, look: (id * .6180339887) % 1, irregular: false,
+      dmg: def.dmg * C.WAVES.dmg(w) * grade.dmg * (elite ? 1.15 : 1), shotDmg: (def.shot ?? 5) * C.WAVES.dmg(w) * grade.dmg, born: now(), seed: rnd(), speed: def.speed * (.94 + rnd() * .12), body: soldier ? def.radius - .04 : vehicle ? def.radius * .8 : 2.4,
       // mind
       sq: null, mount: null, post: null, mind: def.targets === 'player' ? 'hunt' : 'raid', tp: null, te: null, td: 1e9, sees: false, seesT: false, seeAt: 1e9, lostAt: -99, clear: false, contact: 0, lx: 0, lz: 0, thinkT: rnd() * .2, pickT: 0, notice: 0, alertT: 0,
       job: 'go', jobT: 0, cv: null, cvT: 0, lookT: 0, fired: 0, fired0: 0, flank: 0, side: rnd() < .5 ? 1 : -1, sideT: rnd(), kneel: false, mag: def.mag ?? 0, cd: .4 + rnd() * .6, cd2: 2 + rnd() * 3, cd3: 4 + rnd() * 6, fs: 0, ft: 0, fl: 1, shots: 0, shotT: 0, expo: 0, supp: 0, hurtAt: -9, anger: 0, stg: 0, stgCd: 0, scope: 0, tube: false, chg: null, hitEnt: null, fxT: 0,
@@ -57,7 +57,7 @@ export function createEnemies(G) {
     if (!e.outfit) return; people.put(e, lod, e.flash, Math.max(0, fade - 1)); held.set(e.P.subarray(256, 304)); for (let i = 0; i < 3; i++) { held[i * 16 + 12] = 0; held[i * 16 + 13] = 1; held[i * 16 + 15] = fade; } M.put(M.kinds['gun.' + e.type], held, lod > 0);
   }
   function join(e) {
-    if (e.soldier) { people.dress(e); rig.newRig(e, M.kinds[e.type]); rig.pose(e, 0); } else { e.k = M.kinds.dredge; e.P = new Float32Array(e.k.stride); e.mz = new Float32Array(3); e.sta = new Float32Array(9); e.lastYaw = e.yaw; M.poseDredge(e, 0); }
+    if (e.soldier) { people.dress(e); rig.newRig(e, M.kinds[e.type]); rig.pose(e, 0); } else if (e.vehicle) G.vehicles.attach(e); else { e.k = M.kinds.dredge; e.P = new Float32Array(e.k.stride); e.mz = new Float32Array(3); e.sta = new Float32Array(9); e.lastYaw = e.yaw; M.poseDredge(e, 0); }
     list.push(e); ids.set(e.id, e); emit('enemy:spawn', { enemy: e }); return e;
   }
   function spawn(type, x, z, { elite = false, hpMul = 1, rise = true, yaw, id, squad, mind, mount, irregular } = {}) {
@@ -67,16 +67,16 @@ export function createEnemies(G) {
     join(e); if (e.def.boss) { if (rise) { state(e, B.RISE, 3); shake(.7, e.pos); } for (let i = 0; i < 3; i++) { const g = spawn('rifleman', x, z, { rise: false, squad: e.crew ??= Q.makeSquad('crew', 'hunt'), mount: { host: e, i } }); if (g) { g.mag = 40; g.def = { ...g.def, burst: 9, burstGap: 1.8 }; } } }
     return e;
   }
-  function drop(e) { const i = list.indexOf(e); if (i >= 0) list.splice(i, 1); ids.delete(e.id); }
+  function drop(e) { if (e.vehicle && e.o) G.vehicles.detach(e); const i = list.indexOf(e); if (i >= 0) list.splice(i, 1); ids.delete(e.id); }
   function die(e, o) {
-    if (e.dead) return; e.dead = true; e.hp = 0; e.killedBy = o.by; drop(e); const pos = e.pos.clone(); pos.y += e.height * .5;
+    if (e.dead) return; e.dead = true; e.hp = 0; e.killedBy = o.by; if (e.vehicle) G.vehicles.wreck(e); drop(e); const pos = e.pos.clone(); pos.y += e.height * .5;
     if (e.soldier) {
       let d = o.dir; if (!d) { const p = G.players?.byId?.(o.by); d = p ? v1.copy(e.pos).sub(p.pos).setY(0).normalize() : v1.set(Math.sin(e.yaw), 0, Math.cos(e.yaw)); }
       const k = o.explosive ? 6.5 : o.weapon === 'melee' ? 4 : o.weapon === 'brute' || o.weapon === 'longbow' ? 4.6 : o.weak ? 1.6 : 2.3, up = o.explosive ? 3.6 : .3; if (!e.rag || e.st === A.GETUP) rig.limp(e, d.x * k + (rnd() - .5) * .8, up + Math.max(0, d.y) * k, d.z * k + (rnd() - .5) * .8, (rnd() - .5) * 3);
       if (corpses.length >= 22) corpses.shift(); corpses.push({ e, t: 0 }); if (!o.explosive) fx('dust', v2.copy(e.pos), .4);
-    } else { e.end = { t: 0, len: 4, next: 0 }; e.st = B.STAGGER; e.stK = .4; e.vel.multiplyScalar(.1); dying.push(e); if (auth()) for (const g of e.crew?.members.slice() ?? []) if (!g.dead) die(g, { src: o.src, by: o.by, explosive: true, weapon: o.weapon, dir: v3.set(rnd() - .5, 1, rnd() - .5).clone() }); }
+    } else if (!e.vehicle) { e.end = { t: 0, len: 4, next: 0 }; e.st = B.STAGGER; e.stK = .4; e.vel.multiplyScalar(.1); dying.push(e); if (auth()) for (const g of e.crew?.members.slice() ?? []) if (!g.dead) die(g, { src: o.src, by: o.by, explosive: true, weapon: o.weapon, dir: v3.set(rnd() - .5, 1, rnd() - .5).clone() }); }
     emit('enemy:kill', { enemy: e, src: o.src ?? 'player', weapon: o.weapon, weak: !!o.weak, pos: o.pos ?? pos, by: o.by, explosive: !!o.explosive });
-    if (auth() && e.def.scrap) emit('pickup', { item: 'scrap', n: e.def.scrap * (e.elite ? 2 : 1), pos }); if (auth() && (e.def.boss || e.elite && rnd() < C.INTEL.veteran) && o.weapon !== 'timeout') emit('pickup', { item: 'intel', n: Math.round((e.def.boss ? C.INTEL.boss : 1) * (G.mods.intel ?? 1)), pos }); if (auth() && rnd() < .4) { const m = e.sq?.members.find(q => q !== e && !q.dead); if (m) Q.bark(m, 'down'); }
+    if (auth() && e.def.scrap) emit('pickup', { item: 'scrap', n: e.def.scrap * (e.elite ? 2 : 1), pos }); if (auth() && (e.def.boss || e.def.intel || e.elite && rnd() < C.INTEL.veteran) && o.weapon !== 'timeout') emit('pickup', { item: 'intel', n: Math.round((e.def.boss ? C.INTEL.boss : e.def.intel ?? 1) * (G.mods.intel ?? 1)), pos }); if (auth() && rnd() < .4) { const m = e.sq?.members.find(q => q !== e && !q.dead); if (m) Q.bark(m, 'down'); }
   }
   const lodAt = d2 => d2 < 420 ? 0 : d2 < 2000 ? 1 : 2; // 20 m, 45 m
   function fallen(dt) {
@@ -96,13 +96,13 @@ export function createEnemies(G) {
   function damage(e, amount, o = {}) {
     if (!e || e.dead || !(amount > 0)) return 0; const src = o.src ?? 'player', by = o.by ?? (src === 'player' ? G.players?.localId ?? 1 : undefined); if (!auth() && src !== 'player') return 0;
     if (e.isCharge) { emit('enemy:hit', { enemy: e, amount, weak: false, src, point: o.point, killed: true, by, weapon: o.weapon }); if (auth()) Q.defuse(e, by); else G.net?.hit?.(e.id, amount, o); return amount; }
-    const k = soak(e, o), dealt = amount * k, armored = k < .6; react(e, dealt, o); if (e.soldier) { if (o.point) fx('dust', o.point, .16); } else if (armored && o.point && rnd() < .6) fx('sparks', o.point, o.dir ? v1.copy(o.dir).negate() : v1.set(0, 1, 0), 4);
+    if (e.vehicle && o.explosive && o.dir) o = { ...o, weak: -(o.dir.x * Math.sin(e.yaw) + o.dir.z * Math.cos(e.yaw)) > .5 }; const k = e.vehicle ? G.vehicles.soak(e.type, o) : soak(e, o), dealt = amount * k, armored = k < .6; if (dealt <= 0) { if (o.point) { fx('sparks', o.point, o.dir ? v1.copy(o.dir).negate() : v1.set(0, 1, 0), 5); G.audio?.play?.('veh_ricochet', { pos: o.point, vol: .7 }); } if (auth()) { e.hurtAt = now(); emit('enemy:hit', { enemy: e, amount: 0, weak: false, src, point: o.point, killed: false, by, weapon: o.weapon, armored: true }); } return 0; } react(e, dealt, o); if (e.soldier) { if (o.point) fx('dust', o.point, .16); } else if (armored && o.point && rnd() < .6) fx('sparks', o.point, o.dir ? v1.copy(o.dir).negate() : v1.set(0, 1, 0), 4);
     if (!auth()) { const killed = e.hp > 0 && e.hp - dealt <= 0; e.hp = Math.max(e.maxHp * .001, e.hp - dealt); emit('enemy:hit', { enemy: e, amount: dealt, weak: !!o.weak, src, point: o.point, killed, by, weapon: o.weapon, armored, explosive: o.explosive }); G.net?.hit?.(e.id, amount, o); return dealt; }
     e.hp -= dealt; const quiet = now() - e.hurtAt; e.hurtAt = now(); const killed = e.hp <= 0; if (e.sq?.home) Q.alarm(e.sq, killed ? null : e);
     if (src === 'player') { e.anger += dealt; const p = G.players.byId?.(by); if (p?.alive && !killed) { e.contact = now(); e.lx = p.pos.x; e.lz = p.pos.z; if (!e.sees) e.lostAt = now(); if (e.tp !== p && e.mind !== 'core') { e.tp = p; e.td = e.pos.distanceTo(p.pos); } } }
     emit('enemy:hit', { enemy: e, amount: dealt, weak: !!o.weak, src, point: o.point, killed, by, weapon: o.weapon, armored, explosive: o.explosive });
     if (killed) { die(e, { ...o, src, by }); return dealt; }
-    if (!e.soldier) { if (o.weak) e.stg += dealt / e.maxHp; if (e.stg > .055 && e.stgCd < now() && e.st !== B.STAGGER && e.st !== B.RISE) { e.stg = 0; e.stgCd = now() + 18; state(e, B.STAGGER, 3.4); emit('enemy:stagger', { enemy: e, time: 3.4 }); } const ph = e.hp < e.maxHp * .33 ? 2 : e.hp < e.maxHp * .66 ? 1 : 0; if (ph > e.phaseN) { e.phaseN = e.rage = ph; e.cd2 = 1; e.cd3 = 3.5; tell(e, 'rage', 1); } return dealt; }
+    if (e.vehicle) return dealt; if (!e.soldier) { if (o.weak) e.stg += dealt / e.maxHp; if (e.stg > .055 && e.stgCd < now() && e.st !== B.STAGGER && e.st !== B.RISE) { e.stg = 0; e.stgCd = now() + 18; state(e, B.STAGGER, 3.4); emit('enemy:stagger', { enemy: e, time: 3.4 }); } const ph = e.hp < e.maxHp * .33 ? 2 : e.hp < e.maxHp * .66 ? 1 : 0; if (ph > e.phaseN) { e.phaseN = e.rage = ph; e.cd2 = 1; e.cd3 = 3.5; tell(e, 'rage', 1); } return dealt; }
     if (e.mount || e.st === A.DOWN || e.st === A.GETUP) return dealt;
     if (o.explosive && dealt > e.maxHp * .28 && e.type !== 'heavy') { const d = o.dir ?? v1.set(0, 1, 0); rig.limp(e, d.x * 4.6, 2.8, d.z * 4.6, (rnd() - .5) * 2); e.vel.set(0, 0, 0); e.fs = 0; e.tube = false; e.job = 'open'; e.cv = null; state(e, A.DOWN, 1.35 + rnd() * .5); }
     else if ((dealt > e.maxHp * .42 || (o.explosive && dealt > 30)) && e.stgCd < now()) { e.stgCd = now() + 2.4; e.fs = 0; if (e.tube) e.tube = false; if (o.dir) { e.vel.x += o.dir.x * 1.6; e.vel.z += o.dir.z * 1.6; } state(e, A.STAGGER, .55); emit('enemy:stagger', { enemy: e, time: .55 }); }
@@ -142,7 +142,7 @@ export function createEnemies(G) {
   // ---- per-frame thinking and motion ---------------------------------------------------------------------
   let truce = false;
   function think(e, dt) {
-    if (truce && e.st !== A.DOWN) { e.wx = e.wz = 0; e.fs = 0; e.scope = 0; e.sprint = false; e.calm = 1; e.lean = 0; e.crouch = Math.max(0, e.crouch - dt * 2); e.aim = Math.max(0, e.aim - dt * 3); e.sees = false; if (e.soldier) { e.sT += dt; e.stK = Math.min(1, e.sT / e.sD); if (e.st !== A.MOVE && over(e)) state(e, A.MOVE, 1); } walk(e, dt); return; } // it is over: guns down, stand still
+    if (truce && e.vehicle) { e.sp = 0; e.vel.set(0, 0, 0); return; } if (truce && e.st !== A.DOWN) { e.wx = e.wz = 0; e.fs = 0; e.scope = 0; e.sprint = false; e.calm = 1; e.lean = 0; e.crouch = Math.max(0, e.crouch - dt * 2); e.aim = Math.max(0, e.aim - dt * 3); e.sees = false; if (e.soldier) { e.sT += dt; e.stK = Math.min(1, e.sT / e.sD); if (e.st !== A.MOVE && over(e)) state(e, A.MOVE, 1); } walk(e, dt); return; } // it is over: guns down, stand still
     e.sT += dt; e.stK = Math.min(1, e.sT / e.sD); e.cd -= dt; e.cd2 -= dt; e.cd3 -= dt; e.anger *= Math.exp(-dt * .12); e.stg *= Math.exp(-dt * .35); e.supp = Math.max(0, e.supp - dt * .55); e.wx = e.wz = 0; e.free = false; if (e.fs === 0) e.scope = 0;
     if ((e.pickT -= dt) < 0) { // who and what am I after?
       e.pickT = .5 + rnd() * .3; let best = null, bs = 1e9; if (hunting()) for (const p of G.players.list) { if (!p.alive) continue; const s = Math.hypot(p.pos.x - e.pos.x, p.pos.z - e.pos.z) * (p === e.tp ? .72 : 1); if (s < bs) { bs = s; best = p; } } if (best !== e.tp) { e.seeAt = 1e9; e.sees = false; e.expo = 0; } e.tp = best;
@@ -150,10 +150,10 @@ export function createEnemies(G) {
     }
     let p = e.tp; if (p && p.alive && hunting()) e.td = Math.hypot(p.pos.x - e.pos.x, p.pos.z - e.pos.z); else { p = e.tp = null; e.td = 1e9; e.sees = false; }
     if ((e.thinkT -= dt) < 0) {
-      const step = .14 + rnd() * .08; e.thinkT = step; if (p) { const h = e.pos.y + (e.soldier ? 1.55 : 5), s = e.td < 130 && nav.sees(e.pos.x, h - e.crouch * .35, e.pos.z, p.pos.x, Q.chestY(p), p.pos.z); if (s && !e.sees && now() - e.lostAt > 4) { e.seeAt = now(); e.expo = Math.min(e.expo, .1); } if (!s && e.sees) e.lostAt = now(); e.sees = s; if (s) { e.lx = p.pos.x; e.lz = p.pos.z; e.contact = now(); } }
+      const step = .14 + rnd() * .08; e.thinkT = step; if (p) { const h = e.pos.y + (e.soldier ? 1.55 : e.vehicle ? e.height : 5), s = e.td < 130 && nav.sees(e.pos.x, h - e.crouch * .35, e.pos.z, p.pos.x, Q.chestY(p), p.pos.z); if (s && !e.sees && now() - e.lostAt > 4) { e.seeAt = now(); e.expo = Math.min(e.expo, .1); } if (!s && e.sees) e.lostAt = now(); e.sees = s; if (s) { e.lx = p.pos.x; e.lz = p.pos.z; e.contact = now(); } }
       e.expo = clamp(e.expo + (e.sees ? step / 2.4 * drill(e).settle : -step / 4), 0, 1); if (e.te && e.soldier) e.seesT = nav.sees(e.pos.x, e.pos.y + 1.5, e.pos.z, e.te.cx, Q.entY(e.te), e.te.cz, e.te.id);
     }
-    if (!e.soldier) dredge(e, dt, p); else if (e.mount) Q.gunner(e, dt, p);
+    if (e.vehicle) { e.free = true; G.vehicles.think(e, dt, p); } else if (!e.soldier) dredge(e, dt, p); else if (e.mount) Q.gunner(e, dt, p);
     else if (e.st === A.DOWN) { rig.ragdoll(e, dt); e.free = true; if (over(e)) { const r = e.rag.p; e.pos.set((r[0] + r[3]) / 2, 0, (r[2] + r[5]) / 2); nav.slide(e.pos, e.body); e.pos.y = nav.height(e.pos.x, e.pos.z); e.ragP = e.P.slice(); e.vel.set(0, 0, 0); rig.plant(e); state(e, A.GETUP, 1.05); e.crouch = 1; } }
     else if (e.st === A.GETUP) { Q.steer(e, 0, 0); e.crouch = Math.max(0, 1 - e.stK * 1.2); e.aim = 0; if (over(e)) { e.rag = e.ragP = null; state(e, A.MOVE, 1); } }
     else if (e.st === A.STAGGER) { Q.steer(e, 0, 0); e.aim = 0; if (over(e)) state(e, A.MOVE, 1); }
@@ -193,7 +193,7 @@ export function createEnemies(G) {
 
   // ---- co-op replication ------------------------------------------------------------------------------------
   // [id, bits, x, y, z, yaw, aimYaw, aimPitch, hp or time left, action progress]
-  const flag = e => e.ti | (e.elite ? 8 : 0) | (e.st & 15) << 4 | (e.aim > .5 ? 256 : 0) | (e.crouch > .5 ? 512 : 0) | (e.sprint ? 1024 : 0) | (e.calm ? 2048 : 0) | (e.tube ? 4096 : 0) | (e.side > 0 ? 8192 : 0) | (e.open > .4 ? 16384 : 0) | e.rage << 15 | (e.lean > .3 ? 1 : e.lean < -.3 ? 2 : 0) << 17 | (e.scope > .02 ? 1 << 19 : 0) | (e.irregular ? 1 << 20 : 0);
+  const flag = e => e.ti & 7 | (e.ti >> 3) << 21 | (e.elite ? 8 : 0) | (e.st & 15) << 4 | (e.aim > .5 ? 256 : 0) | (e.crouch > .5 ? 512 : 0) | (e.sprint ? 1024 : 0) | (e.calm ? 2048 : 0) | (e.tube ? 4096 : 0) | (e.side > 0 ? 8192 : 0) | (e.open > .4 ? 16384 : 0) | e.rage << 15 | (e.lean > .3 ? 1 : e.lean < -.3 ? 2 : 0) << 17 | (e.scope > .02 ? 1 << 19 : 0) | (e.irregular ? 1 << 20 : 0);
   const cm = v => Math.round(v * 100), mr = v => Math.round(v * 1000);
   function pack() { const a = []; for (const e of list) a.push(e.id, flag(e), cm(e.pos.x), cm(e.pos.y), cm(e.pos.z), mr(e.yaw), mr(e.aimY), mr(e.aimP), Math.max(1, mr(e.hp / e.maxHp)), Math.round((e.scope > .02 ? e.scope : e.stK) * 100)); for (const c of Q.charges) a.push(c.id, CHARGE, cm(c.pos.x), cm(c.pos.y), cm(c.pos.z), mr(c.yaw), 0, 0, cm(c.t), 0); return a; }
   const dead = new Set(); // ids killed on this client: late packs must not bring them back
@@ -201,8 +201,8 @@ export function createEnemies(G) {
     if (auth() || !Array.isArray(a) && !ArrayBuffer.isView(a)) return; for (const e of list) e.fresh = false; const n = (a.length / PACK) | 0; for (const c of Q.charges) c.fresh = false;
     for (let k = 0; k < n; k++) {
       const o = k * PACK, id = a[o], bits = a[o + 1], x = a[o + 2] / 100, y = a[o + 3] / 100, z = a[o + 4] / 100; if (!Number.isFinite(x + y + z)) continue;
-      if ((bits & 7) === CHARGE) { let c = Q.charges.find(q => q.id === id); if (!c) { c = { id, type: 'charge', isCharge: true, def: { name: 'Charge', score: 75, scrap: 0, hp: 20 }, pos: V().set(x, y, z), vel: V(), yaw: a[o + 5] / 1000, hp: 20, maxHp: 20, height: .3, radius: .2 }; Q.charges.push(c); tell({ type: 'sapper', pos: c.pos }, 'charge', a[o + 8] / 100, c.pos); } c.t = a[o + 8] / 100; c.fresh = true; continue; }
-      const type = TYPES[bits & 7]; if (!type) continue; let e = ids.get(id); if (!e) { if (dead.has(id)) continue; e = make(type, id, !!(bits & 8)); e.irregular = !!(bits & 1 << 20); e.pos.set(x, y, z); e.yaw = e.aimY = a[o + 5] / 1000; e.buf = []; e.st = bits >> 4 & 15; if (e.st === A.DOWN && e.soldier) e.st = 0; join(e); }
+      if ((bits & 7) === CHARGE && !(bits >> 21 & 7)) { let c = Q.charges.find(q => q.id === id); if (!c) { c = { id, type: 'charge', isCharge: true, def: { name: 'Charge', score: 75, scrap: 0, hp: 20 }, pos: V().set(x, y, z), vel: V(), yaw: a[o + 5] / 1000, hp: 20, maxHp: 20, height: .3, radius: .2 }; Q.charges.push(c); tell({ type: 'sapper', pos: c.pos }, 'charge', a[o + 8] / 100, c.pos); } c.t = a[o + 8] / 100; c.fresh = true; continue; }
+      const type = TYPES[bits & 7 | (bits >> 21 & 7) << 3]; if (!type) continue; let e = ids.get(id); if (!e) { if (dead.has(id)) continue; e = make(type, id, !!(bits & 8)); e.irregular = !!(bits & 1 << 20); e.pos.set(x, y, z); e.yaw = e.aimY = a[o + 5] / 1000; e.buf = []; e.st = bits >> 4 & 15; if (e.st === A.DOWN && e.soldier) e.st = 0; join(e); }
       e.fresh = true; e.gone = 0; e.buf.push([clock, x, y, z, a[o + 5] / 1000, a[o + 6] / 1000, a[o + 7] / 1000, bits, a[o + 9] / 100]); if (e.buf.length > 8) e.buf.shift(); e.hp = a[o + 8] / 1000 * e.maxHp;
     }
     for (const e of list) if (!e.fresh && !e.gone) e.gone = clock; for (let i = Q.charges.length - 1; i >= 0; i--) if (!Q.charges[i].fresh) Q.charges.splice(i, 1);
@@ -235,7 +235,7 @@ export function createEnemies(G) {
   function raycast(o, d, max = 200) {
     let hit = null, ht = max, weak = false, nx = 0, ny = 0, nz = 0;
     for (let i = 0; i < list.length; i++) {
-      const e = list[i], big = !e.soldier, b0 = big ? 9.5 : 1.25, cy = e.pos.y + e.height * .5, lx = e.pos.x - o.x, ly = cy - o.y, lz = e.pos.z - o.z, b = lx * d.x + ly * d.y + lz * d.z; if (b < -b0 || b > ht + b0 || lx * lx + ly * ly + lz * lz - b * b > b0 * b0) continue;
+      const e = list[i]; if (e.vehicle) { const q = e.o && Math.abs(e.pos.x - o.x) < ht + 9 && G.vehicles.raycast(e, o, d, ht); if (q) { ht = q.t; hit = e; weak = q.weak; nx = q.nx; ny = q.ny; nz = q.nz; } continue; } const big = !e.soldier, b0 = big ? 9.5 : 1.25, cy = e.pos.y + e.height * .5, lx = e.pos.x - o.x, ly = cy - o.y, lz = e.pos.z - o.z, b = lx * d.x + ly * d.y + lz * d.z; if (b < -b0 || b > ht + b0 || lx * lx + ly * ly + lz * lz - b * b > b0 * b0) continue;
       let bt = 1e9, wt = 1e9, bx = 0, by = 0, bz = 0, x2 = 0, y2 = 0, z2 = 0; const P = e.P, vols = VOLUMES[e.type], sz = big ? 1 : e.size;
       for (let v = 0; v < vols.length; v++) { const q = vols[v], s = q[0] * 16, c = q[2], ok = q[1] === 'ball' ? rayBall(o.x, o.y, o.z, d, mat4.px(P, s, c[0], c[1], c[2]), mat4.py(P, s, c[0], c[1], c[2]), mat4.pz(P, s, c[0], c[1], c[2]), q[3] * sz) : rayBox(P, s, c, q[3], o.x, o.y, o.z, d, sz); if (!ok) continue; if (q[4] === 1 || (q[4] === 2 && e.open > .35)) { if (R.t < wt) { wt = R.t; x2 = R.nx; y2 = R.ny; z2 = R.nz; } } else if (R.t < bt) { bt = R.t; bx = R.nx; by = R.ny; bz = R.nz; } }
       if (!big) for (let j = 0; j < 8; j++) { const l = LIMBS[j]; if (rayLimb(o.x, o.y, o.z, d, P, l[0], l[1], l[2] * sz) && R.t < bt) { bt = R.t; bx = R.nx; by = R.ny; bz = R.nz; } }
@@ -257,7 +257,7 @@ export function createEnemies(G) {
     // Waves call this when an assault drags on: forget the players and go for the core.
     rush(on = true) { rushing = on; if (on) for (const e of list) if (!e.sq?.home && e.mind !== 'core') { e.mind = 'core'; e.navT = 0; e.cv = null; e.job = 'go'; e.speed = Math.min(e.speed * 1.2, 6.8); } },
     truce(on = true) { truce = on; if (on) { rushing = false; for (let i = Q.charges.length - 1; i >= 0; i--) Q.charges.splice(i, 1); } },
-    clear() { truce = false; for (const e of list) e.dead = true; list.length = 0; ids.clear(); corpses.length = dying.length = 0; dead.clear(); rushing = false; const c = [...Q.cleared]; Q.reset(); for (const id of c) Q.cleared.add(id); },
+    clear() { truce = false; for (const e of list) { e.dead = true; if (e.vehicle && e.o) G.vehicles.detach(e); } list.length = 0; ids.clear(); corpses.length = dying.length = 0; dead.clear(); rushing = false; const c = [...Q.cleared]; Q.reset(); for (const id of c) Q.cleared.add(id); },
     reset() { E.clear(); Q.cleared.clear(); revealT = revealK = 0; nav.reset(); },
     update(dt) {
       const t0 = performance.now(); clock += G.time.real || dt; M.begin(); people.begin(); M.clearLines(); if (cold.length && ready) { const k = cold.pop(); if (!list.length) { M.put(k, NONE, false); M.put(k, NONE, true); } } const on = auth(), cam = G.camera, active = list.length > 0 || G.state.phase === 'assault' || G.state.timer < 25; nav.update(active, .7);
@@ -266,7 +266,7 @@ export function createEnemies(G) {
       for (const e of list) {
         ball.center.set(e.pos.x, e.pos.y + e.height * .5, e.pos.z); ball.radius = e.soldier ? 1.7 : 12; e.vis = frustum.intersectsSphere(ball) || (e.pos.x - focus.x) ** 2 + (e.pos.z - focus.z) ** 2 < 26 * 26; const d2 = (e.pos.x - cx) ** 2 + (e.pos.y - cy) ** 2 + (e.pos.z - cz) ** 2;
         e.late += dt; e.skip = (e.skip + 1) % 6; if (e.vis && (d2 < 2000 * zoom || !e.soldier) ? true : e.vis ? e.skip % 2 === 0 : e.skip % 3 === 0) { // half rate beyond 45 m, a third when out of sight
-          if (!e.soldier) M.poseDredge(e, e.late); else if (e.st !== A.DOWN) rig.pose(e, e.late); e.late = 0; } if (e.vis && d2 < 320 * 320 * zoom) e.soldier ? draw(e, lodAt(d2 / zoom)) : M.put(e.k, e.P, false); extras(e);
+          if (e.vehicle) ; else if (!e.soldier) M.poseDredge(e, e.late); else if (e.st !== A.DOWN) rig.pose(e, e.late); e.late = 0; } if (e.vehicle) { G.vehicles.pose(e, dt); continue; } if (e.vis && d2 < 320 * 320 * zoom) e.soldier ? draw(e, lodAt(d2 / zoom)) : M.put(e.k, e.P, false); extras(e);
       }
       shells(); fallen(dt); revealT = Math.max(0, revealT - dt); revealK += ((revealT > 0 ? 1 : 0) - revealK) * Math.min(1, dt * 4); M.end(revealK > .01 ? revealK : 0); people.end(revealK > .01 ? revealK : 0); ms = performance.now() - t0;
     },

@@ -16,7 +16,7 @@ import { buildItem } from './itemmodels.js';
 
 const PI = Math.PI, HP = PI / 2, clamp = THREE.MathUtils.clamp, lerp = THREE.MathUtils.lerp, smooth = x => x * x * (3 - 2 * x);
 const OFF = 0, GOOD = 1, LOW = 2, BAD = 3; // status light codes
-const FAR = { core: 60, belt: 15, beltL: 15, beltR: 15, splitter: 17, tunnel: 17, inserter: 19, chest: 19, pole: 24, wallcore: 22, wallarm: 22, bastcore: 22, bastarm: 22, bagcore: 20, bagarm: 20, razcore: 18, razarm: 18, locker: 18, lamp: 24, radio: 34 }; // metres at which the light model takes over (default 26)
+const FAR = { core: 60, belt: 15, beltL: 15, beltR: 15, splitter: 17, tunnel: 17, inserter: 19, chest: 19, pole: 24, wallcore: 22, wallarm: 22, bastcore: 22, bastarm: 22, bagcore: 20, bagarm: 20, razcore: 18, razarm: 18, locker: 18, lamp: 24, radio: 34, motorpool: 40 }; // metres at which the light model takes over (default 26)
 const HOLO = new THREE.Color(.42, .80, 1), LINE = new THREE.Color(.16, .60, 1), BADC = new THREE.Color(1, .13, .06);
 
 // ---- shaders ----------------------------------------------------------------------------------------------

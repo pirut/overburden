@@ -12,6 +12,7 @@ export function createCombat(G) {
       if (!ignore.includes('building')) { const h = G.factory.raycast(o, d, cut()); if (h && h.dist < cut()) best = { kind: 'building', surface: 'metal', ...h }; }
       if (!ignore.includes('enemy')) { const h = G.enemies.raycast(o, d, cut()); if (h && h.dist < cut()) best = { kind: 'enemy', surface: 'enemy', ...h }; }
       { const h = G.convoys?.list.length ? G.convoys.raycast(o, d, cut()) : null; if (h) best = { kind: 'truck', surface: 'metal', ...h }; }
+      { const h = G.vehicles?.raymine(o, d, cut()); if (h) best = { kind: 'vehicle', surface: 'metal', ...h }; }
       if (ignore.includes('world') && best?.kind === 'world') best = null;
       return best;
     },
@@ -35,17 +36,17 @@ export function createCombat(G) {
     rocket({ pos, vel, dmg, splash, src = 'player', kind = 'rocket', gravity = 0, by }) { live.push({ by, id: ++C.uid, type: 'rocket', pos: pos.clone(), vel: vel.clone(), dmg, splash, src, kind, g: gravity, life: 6 }); return live.at(-1); },
     throwGrenade(pos, vel, fuse = G.cfg.GRENADE.fuse, by) { live.push({ by, id: ++C.uid, type: 'grenade', pos: pos.clone(), vel: vel.clone(), dmg: G.cfg.GRENADE.dmg, splash: G.cfg.GRENADE.radius, src: 'player', kind: 'grenade', g: 16, life: fuse }); return live.at(-1); },
     // Straight bolt, or a lobbed shell solved to land on target.
-    enemyShot({ pos, dir: dv, target, speed = 42, dmg, kind = 'bolt', splash = 0 }) {
-      const p = { id: ++C.uid, type: 'enemy', kind, pos: pos.clone(), vel: V(), dmg, splash, src: 'enemy', g: 0, life: 5 };
+    enemyShot({ pos, dir: dv, target, speed = 42, dmg, kind = 'bolt', splash = 0, bld = 1 }) {
+      const p = { id: ++C.uid, type: 'enemy', kind, bld, pos: pos.clone(), vel: V(), dmg, splash, src: 'enemy', g: 0, life: 5 };
       if ((kind === 'shell' || kind === 'frag') && target) { const g = 14, dx = target.x - pos.x, dz = target.z - pos.z, t = Math.max(1.6, Math.hypot(dx, dz) / 16); p.vel.set(dx / t, (target.y - pos.y) / t + g * t / 2, dz / t); p.g = g; p.life = t + 2; p.target = target.clone(); }
       else p.vel.copy(dv ?? dir.copy(target).sub(pos).normalize()).multiplyScalar(speed);
       live.push(p); return p;
     },
-    explode(pos, radius, dmg, { src = 'player', kind = 'rocket', by } = {}) {
+    explode(pos, radius, dmg, { src = 'player', kind = 'rocket', by, bld = 1 } = {}) {
       const me = G.players?.localId ?? 1, mine = src !== 'enemy', power = mine ? dmg * (G.mods?.blast ?? 1) : dmg;
       G.fx.explosion(pos, radius, kind); G.bus.emit('explosion', { pos: pos.clone(), radius, kind }); G.director?.shake(Math.min(1, radius / 7), pos);
       if (mine && G.auth) { G.convoys?.blast(pos, radius + 1, power); near.length = 0; G.enemies.inRadius(pos, radius + 1, near); for (const e of near) { tmp.copy(e.pos); tmp.y += e.height * .5; const k = 1 - Math.min(1, Math.max(0, tmp.distanceTo(pos) - e.radius) / radius); if (k > 0) G.enemies.damage(e, power * (.35 + .65 * k), { src, by: by ?? me, weapon: kind, explosive: true, point: tmp.clone(), dir: tmp.clone().sub(pos).normalize() }); } }
-      else if (!mine) for (const ent of [...G.factory.entities.values()]) { const dx = Math.max(Math.abs(ent.cx - pos.x) - ent.w / 2, 0), dz = Math.max(Math.abs(ent.cz - pos.z) - ent.d / 2, 0), q = Math.hypot(dx, dz); if (q < radius) G.factory.damage(ent, power * (1 - q / radius * .6), 'enemy'); }
+      else if (!mine) for (const ent of [...G.factory.entities.values()]) { const dx = Math.max(Math.abs(ent.cx - pos.x) - ent.w / 2, 0), dz = Math.max(Math.abs(ent.cz - pos.z) - ent.d / 2, 0), q = Math.hypot(dx, dz); if (q < radius) G.factory.damage(ent, power * bld * (1 - q / radius * .6), 'enemy'); }
       if (G.player.alive && kind !== 'orbital' && src !== 'turret' && (!mine || (by ?? me) === me)) { G.player.eye(tmp); tmp.y -= .6; const q = tmp.distanceTo(pos); if (q < radius) G.player.damage((mine ? Math.min(45, power * .25) : power * .6) * (1 - q / radius), pos, 'blast'); }
     },
     // Orbital barrage around a point.
@@ -63,9 +64,9 @@ export function createCombat(G) {
           if (p.life <= 0) { C.explode(p.pos, p.splash, p.dmg, { src: 'player', kind: 'grenade', by: p.by }); done = true; }
         } else {
           const foe = p.src === 'enemy', h = C.ray(p.pos, dir, step, { ignore: foe ? 'enemy' : p.src === 'turret' && p.life > 5.6 ? 'building' : '' }); let hitP = false;
-          if (foe && G.player.alive && !p.splash) { G.player.eye(b); b.y -= .45; n.copy(b).sub(p.pos); const t = Math.max(0, Math.min(h ? h.dist : step, n.dot(dir))); tmp.copy(p.pos).addScaledVector(dir, t); const dx = tmp.x - b.x, dz = tmp.z - b.z, dy = tmp.y - b.y; if (dx * dx + dz * dz < .2 && Math.abs(dy) < .85) { G.player.damage(p.dmg, p.pos, 'bolt'); hitP = true; } }
+          if (foe && G.player.alive && !p.splash) { G.player.eye(b); b.y -= .45; n.copy(b).sub(p.pos); const t = Math.max(0, Math.min(h ? h.dist : step, n.dot(dir))); tmp.copy(p.pos).addScaledVector(dir, t); const dx = tmp.x - b.x, dz = tmp.z - b.z, dy = tmp.y - b.y; const big = G.player.ride && G.player.seat === 0; if (dx * dx + dz * dz < (big ? 2.4 : .2) && Math.abs(dy) < (big ? 2 : .85)) { G.player.damage(p.dmg, p.pos, 'bolt'); hitP = true; } }
           if (hitP) done = true;
-          else if (h) { done = true; if (p.splash) C.explode(h.point, p.splash, p.dmg, { src: p.src, by: p.by, kind: p.kind === 'shell' ? 'shell' : p.kind === 'frag' ? 'grenade' : 'rocket' }); else { G.fx.impact(h.point, h.normal, h.surface ?? 'rock'); if (h.kind === 'building') G.factory.damage(h.ent, p.dmg, 'enemy'); } }
+          else if (h) { done = true; if (p.splash) C.explode(h.point, p.splash, p.dmg, { src: p.src, by: p.by, bld: p.bld, kind: p.kind === 'shell' ? 'shell' : p.kind === 'frag' ? 'grenade' : 'rocket' }); else { G.fx.impact(h.point, h.normal, h.surface ?? 'rock'); if (h.kind === 'building') G.factory.damage(h.ent, p.dmg, 'enemy'); } }
           else { p.pos.addScaledVector(p.vel, dt); if (p.life <= 0) { done = true; if (p.splash) C.explode(p.pos, p.splash, p.dmg, { src: p.src, by: p.by, kind: 'rocket' }); } }
         }
         G.fx.trail?.(p.id, done ? null : p.pos, p.kind, p.vel);

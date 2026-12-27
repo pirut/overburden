@@ -100,6 +100,8 @@ export const BUILDINGS = {
                desc: 'Tells the whole country he has resigned. Draws parts from stock while it goes up, then needs 400 kW to speak.' },
   radio:     { name: 'Radio tower',   size: [2, 2], hp: 360, cost: { iron_plate: 16, gear: 4, circuit: 4 }, power: 20, cat: 'operation', height: 2.6, solid: true,
                desc: 'Carries squad radio 190 m each way and passes it on to towers up to 380 m off. Silent without power.' },
+  motorpool: { name: 'Motor pool',    size: [5, 5], hp: 700, cost: { iron_plate: 60, steel: 10, gear: 20, circuit: 6 }, power: 40, cat: 'operation', height: .25, tech: 'motorpool',
+               desc: 'Builds your vehicles out of stock. Park beside it to repair and rearm.' },
   locker:    { name: 'Ammo locker',   size: [1, 1], hp: 200, cost: { iron_plate: 8, gear: 2 }, cat: 'defence', key: '0', height: 1.6, solid: true, radius: 3,
                desc: 'Refills your guns from stock when you stand near it.' },
   lamp:      { name: 'Floodlight',    size: [1, 1], hp: 70,  cost: { iron_plate: 2, copper_plate: 1 }, power: 3, cat: 'power', height: 5, supply: 0,
@@ -151,6 +153,14 @@ export const ENEMIES = {
                desc: 'Big man, light machine gun, plate carrier. Pins you while the others move. Slow to reload.' },
   dredge:    { name: 'Dredge',    hp: 9000, speed: 1.6, dmg: 130, rate: 1.8, range: 7,   radius: 3.4,  height: 8.6,  budget: 60, score: 2500, scrap: 80, targets: 'building', from: 10, armor: 0.45, boss: true, splash: 5,
                desc: 'Crewed armoured excavator. Three vents glow before it fires.' },
+  technical: { name: 'Gun truck', hp: 380, speed: 8.2, dmg: 6, rate: .11, range: 52, radius: 1.8, height: 1.9, budget: 13, score: 350, scrap: 12, targets: 'player', from: 4, vehicle: true, shot: 6,
+               desc: 'A pickup with a machine gun in the back. Fast, loud and made of tin.' },
+  armcar:    { name: 'Armoured car', hp: 820, speed: 7, dmg: 8, rate: .13, range: 58, radius: 2.1, height: 2.6, budget: 26, score: 700, scrap: 24, targets: 'player', from: 8, vehicle: true, shot: 8,
+               desc: 'Rifle rounds bounce off. A .50, grenades, mines and rockets do not.' },
+  apc:       { name: 'Troop carrier', hp: 1200, speed: 6, dmg: 20, rate: .3, range: 62, radius: 2.7, height: 2.7, budget: 40, score: 1100, scrap: 36, targets: 'player', from: 12, vehicle: true, shot: 18, carries: 5,
+               desc: 'Eight wheels, an autocannon and five men in the back. Stop it before the ramp drops.' },
+  tank:      { name: 'Tank', hp: 1700, speed: 4.6, dmg: 95, rate: 5.5, range: 78, radius: 3, height: 2.5, budget: 66, score: 2500, scrap: 70, targets: 'player', from: 15, vehicle: true, intel: 5,
+               desc: 'Drives through walls. Only explosives trouble the front. The engine at the back is another matter.' },
 };
 
 export const WAVES = {
@@ -163,6 +173,25 @@ export const WAVES = {
   signature: s => 1 + Math.min(0.8, s / 2500),               // s = kW demand: bigger factory, bigger assault
 };
 
+// Vehicles, theirs and yours. armour = how much of each kind of hit gets through; weak = the same for an engine deck hit from behind.
+export const VEHICLES = {
+  most: 4, // how many of yours at once
+  armour: {
+    technical: { bullet: 1, heavy: 1.3, blast: 1.3 }, armcar: { bullet: .12, heavy: .8, blast: 1.1 }, apc: { bullet: .06, heavy: .5, blast: 1 },
+    tank: { bullet: 0, heavy: .1, blast: .85, weak: { bullet: .4, heavy: 1.1, blast: 1.8 } },
+  },
+  shield: { armcar: .22, tank: .05 }, // what your own armour lets through of bullets meant for you
+  drive: { technical: { accel: 5, brake: 11, turn: 1.1, radius: 6 }, armcar: { accel: 5.2, brake: 12, turn: 1, radius: 6.4, top: 17 }, apc: { accel: 3, brake: 9, turn: .8, radius: 8 }, tank: { accel: 3.4, brake: 10, turn: .85, radius: 5, pivot: true, top: 11.5 } },
+  guns: { // theirs. burst and rest in rounds and seconds, turn in radians a second, lay = how long a tank takes to be sure
+    technical: { range: 52, speed: 95, rate: .11, burst: 12, rest: 1.7, turn: 2.2, sound: 'mounted_mg' }, armcar: { range: 58, speed: 100, rate: .12, burst: 14, rest: 1.6, turn: 1.8, sound: 'mounted_mg' },
+    apc: { range: 62, speed: 90, rate: .3, burst: 5, rest: 2.4, turn: 1.3, splash: 2.2, sound: 'autocannon' }, tank: { range: 78, speed: 110, rate: 5.5, turn: .7, lay: 1.15, shell: true, splash: 5, bld: 3.4, sound: 'tank_cannon' },
+  },
+  yours: {
+    armcar: { name: 'Armoured car', hp: 1500, seats: 3, slew: 2.6, belt: 600, shells: 0, mg: 46, rof: 620, cost: { steel: 30, iron_plate: 60, gear: 40, circuit: 15 }, desc: 'Fast, with a .50 on the roof. Shrugs off rifles, and people who stand in the road. Seats three.' },
+    tank: { name: 'Battle tank', hp: 6000, seats: 4, slew: 1.5, belt: 900, shells: 30, dmg: 620, splash: 8.5, reload: 2.6, mg: 46, rof: 700, tech: 'tank', cost: { steel: 180, iron_plate: 120, gear: 90, circuit: 60 }, desc: 'A cannon that flattens a camp, a .50 for whoever is left, and armour that makes the rest of it a formality. Pushes trees over. Seats four.' },
+  },
+};
+
 // How hard the government tries. budget = how many come, hp and dmg = how good they are, gap = how long you get between assaults.
 export const DIFFS = {
   recruit:  { name: 'Recruit',  budget: .7,  hp: .85, dmg: .65, gap: 1.25, desc: 'Fewer of them, worse shots, and longer to build. A good first run.' },
@@ -172,9 +201,9 @@ export const DIFFS = {
 };
 // The three assaults he plans himself. Each comes once per government, as the next assault after his grip falls to `at`.
 export const SETS = [
-  { id: 'crackdown', at: 82, name: 'The crackdown', sub: 'Regular army on every road', mood: 'storm', budget: 1.5, least: 70, most: 150, elite: .12, intel: 6, grip: 3, mix: { rifleman: 6, heavy: 2.5, marksman: 1.5, sapper: 1.5, grenadier: 1 }, gates: [3, 4] },
+  { id: 'crackdown', at: 82, name: 'The crackdown', sub: 'Regular army on every road', mood: 'storm', budget: 1.5, least: 70, most: 150, elite: .12, intel: 6, grip: 3, cars: { technical: 2 }, mix: { rifleman: 6, heavy: 2.5, marksman: 1.5, sapper: 1.5, grenadier: 1 }, gates: [3, 4] },
   { id: 'night', at: 58, name: 'The night raid', sub: 'Demolition crews first. Watch your walls', mood: 'night', budget: 1.6, least: 110, most: 250, elite: .2, intel: 8, grip: 4, mix: { sapper: 4, runner: 4, rifleman: 4, marksman: 2, heavy: 1 }, gates: [3, 4] },
-  { id: 'guard', at: 33, name: 'The Presidential Guard', sub: 'The best he has. Beat them and nothing stands between you and the microphone', mood: 'night', budget: 1.8, least: 190, most: 400, elite: .55, intel: 12, grip: 5, dredge: 1, mix: { rifleman: 5, heavy: 3.5, marksman: 2, grenadier: 2, sapper: 2 }, gates: [4, 4] },
+  { id: 'guard', at: 33, name: 'The Presidential Guard', sub: 'The best he has. Beat them and nothing stands between you and the microphone', mood: 'night', budget: 1.8, least: 240, most: 460, elite: .55, intel: 12, grip: 5, dredge: 1, cars: { tank: 1, armcar: 1 }, mix: { rifleman: 5, heavy: 3.5, marksman: 2, grenadier: 2, sapper: 2 }, gates: [4, 4] },
 ];
 
 export const RANKS = [0, 1500, 4000, 8000, 14000, 22000, 34000, 50000, 72000, 100000]; // score thresholds
@@ -188,7 +217,7 @@ export const STREAKS = {
 
 // Research. Six branches, five tiers. cost = data items a lab works through; field data and combat data are made, intel is taken.
 // fx keys multiply into G.mods, except the ones in ADDS (research.js), which add. path = on the shortest road to the transmitter.
-export const BRANCHES = [['guns', 'Guns', 'New weapons'], ['ammo', 'Handling', 'Every gun you carry'], ['asset', 'Asset 11', 'You'], ['defence', 'Defence', 'Walls and turrets'], ['factory', 'Factory', 'More, faster'], ['operation', 'Operation', 'How this ends']];
+export const BRANCHES = [['guns', 'Guns', 'New weapons'], ['ammo', 'Handling', 'Every gun you carry'], ['asset', 'Asset 11', 'You'], ['defence', 'Defence', 'Walls and turrets'], ['motor', 'Motor pool', 'Yours, with engines'], ['factory', 'Factory', 'More, faster'], ['operation', 'Operation', 'How this ends']];
 export const TIERS = [['Arrival', 'Field data'], ['Foothold', 'Field data'], ['Escalation', 'Combat data'], ['Leverage', 'Intel'], ['Regime change', 'Intel, and lots of it']];
 export const TECH = {
   brute:     { name: 'Brute 12 shotgun',   branch: 'guns', tier: 1, cost: { sci_red: 8 }, unlock: { weapon: 'brute' }, short: 'Unlocks a shotgun', desc: 'Settles things at close range. Needs shells: copper, iron and coal.' },
@@ -214,6 +243,12 @@ export const TECH = {
   arc:       { name: 'Arc towers',         branch: 'defence', tier: 3, cost: { sci_red: 30, sci_blue: 8 }, req: ['autoload'], unlock: { building: 'tesla' }, short: 'Unlocks a tower that needs only power', desc: 'Lightning that jumps between people standing too close together.' },
   rocketry:  { name: 'Rocket batteries',   branch: 'defence', tier: 4, cost: { sci_red: 36, sci_blue: 28, intel: 6 }, req: ['arc'], unlock: { building: 'mortar' }, short: 'Unlocks long-range rocket turrets', desc: 'Reaches the men with mortars, who thought they were out of reach.' },
   nanites:   { name: 'Repair crews',       branch: 'defence', tier: 5, cost: { sci_blue: 44, intel: 14 }, req: ['rocketry'], fx: { autoRepair: 6 }, short: 'Powered buildings repair themselves', desc: 'Six health a second, day and night, and nobody asks for overtime.' },
+
+  motorpool: { name: 'Motor pool',         branch: 'motor', tier: 1, cost: { sci_red: 14 }, unlock: { building: 'motorpool' }, short: 'Unlocks armoured cars', desc: 'A concrete pad, a crane and no questions about mileage. Builds an armoured car with a .50 on the roof.' },
+  tuning:    { name: 'Tuned engines',      branch: 'motor', tier: 2, cost: { sci_red: 24 }, req: ['motorpool'], fx: { vehSpeed: 1.25 }, short: 'Vehicles 25% faster', desc: 'The limiter was a suggestion from the manufacturer.' },
+  slats:     { name: 'Slat armour',        branch: 'motor', tier: 3, cost: { sci_red: 24, sci_blue: 14 }, req: ['tuning'], fx: { vehHp: 1.5 }, short: '+50% vehicle health', desc: 'Looks like garden furniture. Works.' },
+  tank:      { name: 'Battle tank',        branch: 'motor', tier: 4, cost: { sci_red: 32, sci_blue: 28, intel: 10 }, req: ['slats'], short: 'Order a tank at the motor pool', desc: 'The embassy has described it as agricultural equipment.' },
+  heavyshell:{ name: 'Unreasonable shells', branch: 'motor', tier: 5, cost: { sci_blue: 48, intel: 16 }, req: ['tank'], fx: { cannon: 1.6, vehReload: .65 }, short: 'Cannon +60% damage, loads 35% faster', desc: 'Somebody wrote no on the order form. It was not the right box.' },
 
   logistics: { name: 'Fast belts',         branch: 'factory', tier: 1, path: 1, cost: { sci_red: 16 }, fx: { beltSpeed: 1.6 }, short: 'Conveyors run 60% faster', desc: 'Every belt, splitter and tunnel you have.' },
   drills:    { name: 'Diamond bits',       branch: 'factory', tier: 2, path: 1, cost: { sci_red: 24 }, req: ['logistics'], fx: { drillRate: 1.5 }, short: 'Drills dig 50% faster', desc: 'Paid for by the drills, eventually.' },

@@ -41,7 +41,7 @@ export function createBuild(G) {
   G.bus.on('view', ({ view }) => { drag = paint = null; if (view === 'fps' && !fpsActive) B.cancel(); sync(); });
 
   function update(dt) {
-    const I = G.input, tac = G.view === 'tactical', P = G.player; B.escUsed = false;
+    const I = G.input, tac = G.view === 'tactical', P = G.player; B.escUsed = false; if (P.ride) { if (B.active) B.cancel(); quiet(); sync(); return; }
     if (G.state.mode !== 'play' || G.ui.blocking || (!tac && !P.alive)) { if (B.ghost || B.hover || B.openable || drag || B.removeT) quiet(); sync(); return; }
     if (tac && G.ui.overHud) { B.ghost = null; keys(I, tac); sync(); return; }
     keys(I, tac); aim(tac, P);
@@ -136,6 +136,7 @@ export function createBuild(G) {
   function deed(e) {
     const F = G.factory, name = id => ITEMS[id].name.toLowerCase();
     switch (e.type) {
+      case 'motorpool': return ['Order a vehicle', () => G.ui.open('motor', e)];
       case 'core': return ['Fabricate', () => G.ui.open('fabricate')];
       case 'assembler': return [e.recipe ? `Change recipe: ${name(Object.keys(G.cfg.RECIPES[e.recipe].out)[0])}` : 'Pick a recipe', () => G.ui.open('recipe', e)];
       case 'lab': return ['Research', () => G.ui.open('research')];

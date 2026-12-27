@@ -18,7 +18,7 @@ export function createHud(G, U, survey, paint) {
 
   // ================================================================ centre: crosshair, hitmarker, arcs
   const cross = el('div', 'cross', ...pool(4, i => el('i', 'c' + i)), el('i', 'dot'));
-  const hit = svg(`<svg class="hit" viewBox="-30 -30 60 60" aria-hidden="true"><g class="ar"><path d="M-13-6V-13H-6M13-6V-13H6M-13 6V13H-6M13 6V13H6"/></g><g class="n"><path d="M-8-8l-9-9M8-8l9-9M-8 8l-9 9M8 8l9 9"/></g><g class="wk"><path d="M-7-7l-12-12M7-7l12-12M-7 7l-12 12M7 7l12 12"/><path class="sq" d="M0-6l6 6-6 6-6-6z"/></g><g class="k"><path d="M-3-3l-15-15M3-3l15-15M-3 3l-15 15M3 3l15 15"/><path class="sq" d="M-7-24H7M-7 24H7M-24-7V7M24-7V7"/></g></svg>`);
+  const hit = svg(`<svg class="hit" viewBox="-30 -30 60 60" aria-hidden="true"><g class="ar"><path d="M-13-6V-13H-6M13-6V-13H6M-13 6V13H-6M13 6V13H6"/></g><g class="n"><path d="M-8-8l-9-9M8-8l9-9M-8 8l-9 9M8 8l9 9"/></g><g class="wk"><path d="M-7-7l-12-12M7-7l12-12M-7 7l-12 12M7 7l12 12"/><path class="sq" d="M0-6l6 6-6 6-6-6z"/></g><g class="k"><path class="bk" d="M-5-5l-14-14M5-5l14-14M-5 5l-14 14M5 5l14 14"/><path d="M-5-5l-14-14M5-5l14-14M-5 5l-14 14M5 5l14 14"/><path class="sq" d="M0-19V-25M0 19V25M-19 0H-25M19 0H25"/></g><g class="kh"><path d="M0-34l5 6-5 6-5-6z"/></g></svg>`), hitFly = hit.querySelector('.k .sq');
   const shot = el('div', 'headshot'); let shotT = 0; const callout = s => { text(shot, s); shotT = .8; };
   const HM = { t: 0, life: .3, power: 0, last: 0, kind: 'n' };
   const arcs = pool(5, () => { const n = svg('<svg class="arc" viewBox="-160 -160 320 320" aria-hidden="true"><path d="M-62-122A137 137 0 0 1 62-122L52-114A125 125 0 0 0-52-114Z"/></svg>'); return { el: n, t: 0, x: 0, z: 0, k: 1 }; });
@@ -58,6 +58,7 @@ export function createHud(G, U, survey, paint) {
 
   // ================================================================ bottom right: guns, streaks
   const aMag = el('b', 'mag'), aRes = el('span', 'res'), aName = el('span', 'gn'), aGun = el('span', 'gi'), aBar = el('i', 'fill'), aNote = el('div', 'note'), aNade = el('div', 'nades'), aSlots = el('div', 'slots'), aGain = el('div', 'gain');
+  const vN = el('b'), vHp = el('i', 'fill'), vHpT = el('span'), vMain = el('b'), vMainL = el('span'), vBelt = el('b'), vRe = el('i', 'fill'), vNote = el('span', 'vn2'), vBox = el('div', 'vbox', el('div', 'vh', vN, vHpT), el('div', 'bar', vHp), el('div', 'vg', el('div', '', vMain, vMainL, el('i', 'bar thin', vRe)), el('div', '', vBelt, el('span', '', 'rounds, .50'))), vNote), vDot = el('i', 'vdot'), vRing = el('i', 'vring'); let rideT = 0; vBox.hidden = vDot.hidden = vRing.hidden = true;
   const ammo = el('div', 'ammo', aGain, aNote, aSlots, el('div', 'count', aMag, aRes), el('div', 'bar thin', aBar), el('div', 'gunrow', aGun, aName, aNade)); let gainT = 0, gains = {};
   const slotEls = Object.entries(W).map(([id, d]) => { const n = el('i', '', String(d.slot)); n.dataset.id = id; aSlots.append(n); return n; });
   const streaks = el('div', 'streaks'), sk = Object.entries(C.STREAKS).map(([id, d]) => { const fill = el('i', 'lvl'), n = el('button', 'sk', fill, svg(glyph(id)), key(d.key), el('span', 'pc')); n.type = 'button'; n.tabIndex = -1; n.title = `${d.name}. ${d.desc}`; n.addEventListener('click', () => G.streaks.use(id)); streaks.append(n); return { id, d, n, fill, pc: n.lastChild }; });
@@ -88,8 +89,8 @@ export function createHud(G, U, survey, paint) {
   const inf = el('div', 'infil', el('b', '', 'Protect the core'), el('span')); inf.hidden = true;
 
   const column = el('div', 'tc', boss, banner, medal);
-  root.append(el('div', 'centre', cross, hit, ...arcs.map(a => a.el), ...threats.map(a => a.el), pops, breath, shot, ...nades.map(n => n.el)), ...dmg.map(d => d.el), ...marks.map(m => m.el), left, compass, cName, column, wave, stock, info, card,
-    el('div', 'blk cbl', squad, power, health), el('div', 'blk cbr', streaks, ammo), el('div', 'bc', lookHint, prompt, build), placeCard, down, inf);
+  root.append(el('div', 'centre', cross, vRing, vDot, hit, ...arcs.map(a => a.el), ...threats.map(a => a.el), pops, breath, shot, ...nades.map(n => n.el)), ...dmg.map(d => d.el), ...marks.map(m => m.el), left, compass, cName, column, wave, stock, info, card,
+    el('div', 'blk cbl', squad, power, health), el('div', 'blk cbr', streaks, vBox, ammo), el('div', 'bc', lookHint, prompt, build), placeCard, down, inf);
   for (const n of [prompt, pops, banner, medal, power, boss]) n.hidden = true;
 
   const resize = () => { w = innerWidth; h = innerHeight; rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16; const cw = Math.min(28 * rem, w * .34); ppd = cw / 120; css(strip, 'width', `${(720 * ppd).toFixed(1)}px`); css(compass, '--cw', cw + 'px'); };
@@ -99,8 +100,8 @@ export function createHud(G, U, survey, paint) {
   const on = G.bus.on;
   on('enemy:hit', ({ enemy, amount, weak, src, point, killed, by, armored }) => {
     if (src !== 'player' || !local(by)) return;
-    const now = clockT, kind = killed ? 'k' : weak ? 'wk' : armored ? 'ar' : 'n'; HM.power = now - HM.last < .1 ? Math.min(.8, HM.power + .1) : 0; HM.last = now;
-    if (!(HM.kind === 'k' && HM.t > .18)) HM.kind = kind; HM.life = HM.kind === 'k' ? .5 : .28; HM.t = HM.life;
+    const now = clockT, kind = killed ? 'k' : weak ? 'wk' : armored || enemy?.def?.armor >= .3 ? 'ar' : 'n'; HM.power = now - HM.last < .1 ? Math.min(.8, HM.power + .1) : 0; HM.last = now;
+    if (!(HM.kind[0] === 'k' && HM.t > .22)) { HM.kind = kind; HM.t = HM.life = kind === 'k' ? .55 : .28; }
     if (G.settings.dmgNumbers && point && amount > 0) {
       let d = dmg.find(q => q.t > .62 && q.id === enemy?.id); if (!d) { d = dmg[dmgI = (dmgI + 1) % dmg.length]; d.n = 0; d.x = point.x; d.y = point.y; d.z = point.z; d.dx = (G.rng() - .5) * 34; }
       d.id = enemy?.id; d.n += amount; d.t = .75; text(d.el, String(Math.round(d.n))); cls(d.el, 'wk', weak); cls(d.el, 'k', killed); d.el.style.display = 'block';
@@ -108,7 +109,7 @@ export function createHud(G, U, survey, paint) {
   });
   on('enemy:kill', ({ enemy, src, weapon, weak, by }) => {
     const def = enemy?.def; if (!def) return; const p = by != null ? G.players.byId(by) : src === 'player' ? G.player : null;
-    if (src === 'player') { if (local(by)) { HM.kind = 'k'; HM.life = HM.t = .5; } push(p?.name ?? 'Asset 11', p?.color ?? '#e8590c', weapon, def.name, weak ? 'weak' : ''); if (weak && local(by)) callout(def.boss ? 'Vent hit' : 'Headshot'); }
+    if (src === 'player') { if (local(by)) { HM.kind = weak ? 'kh' : 'k'; HM.life = HM.t = .55; } push(p?.name ?? 'Asset 11', p?.color ?? '#e8590c', weapon, def.name, weak ? 'weak' : ''); if (weak && local(by)) callout(def.boss ? 'Vent hit' : 'Headshot'); }
     else if (src === 'streak') push(weapon === 'orbital' ? 'Hammerfall' : 'Overwatch', '#e4dfd2', weapon ?? 'gunship', def.name);
     else push(B[weapon]?.name ?? 'Turret', '#e4dfd2', weapon ?? 'turret', def.name);
   });
@@ -156,6 +157,7 @@ export function createHud(G, U, survey, paint) {
   on('camp:supplied', ({ how, level, x, z }) => U.toast(how === 'grow' ? `A convoy got through. There is a ${post(level)} ${where(x, z)}` : how === 'retake' ? `They have moved back in ${where(x, z)}` : `They have set up a checkpoint ${where(x, z)}`, 'warn', 'camp'));
   on('radio:lost', ({ why }) => U.toast(why === 'power' ? 'A radio tower has no power' : 'A radio tower is down', 'warn', 'radio'));
   on('plans:put', ({ n, wait, bad, asked }) => { const a = [n ? `${n} placed` : '', wait ? asked ? `${wait} sent to the host` : `${wait} waiting for materials` : '', bad ? `${bad} did not fit` : ''].filter(Boolean); U.toast(a.join(', '), bad && !n ? 'warn' : 'good', 'plans'); }); on('plans:taken', ({ n, cut }) => U.toast(`${plural(n, 'building')} ${cut ? 'picked up' : 'copied'}`, 'good', 'plans')); on('plans:done', () => U.toast('Every plan is built', 'good', 'plans'));
+  on('veh:ready', ({ kind }) => U.toast(`${C.VEHICLES.yours[kind].name} ready at the motor pool`, 'good', 'veh')); on('veh:lost', ({ kind }) => say(`${C.VEHICLES.yours[kind].name} lost`, '', 'hot', 4));
   on('rebuild', ({ n, left, lacks }) => { if (n) U.toast(`${plural(n, 'building')} back up${left ? `, ${left} to go` : ''}`, 'good', 'rebuild'); if (lacks) U.toast(`Not enough ${C.ITEMS[lacks].name.toLowerCase()} for the rest`, 'warn', 'rebuildlack'); });
   on('ent:hurt', ({ ent }) => { if (ent?.type === 'transmitter') mastHurt = 2.4; });
   on('finale:stage', ({ stage }) => say(stage >= 3 ? 'The transmitter is up' : `Transmitter: ${C.FINALE.stages[stage].name.toLowerCase()} next`, stage >= 3 ? 'Give it 400 kW and go on the air' : '', 'good', 4)); on('finale:off', ({ why }) => { if (why === 'lost') say('The transmitter is down', 'Hold on, then build it again', 'hot', 5); }); on('win', ({ stats }) => say(`${stats.regime.short} has resigned`, 'They are putting their guns down', 'good', 7));
@@ -175,16 +177,19 @@ export function createHud(G, U, survey, paint) {
   function fast(real, fps, play) {
     const p = G.player, wp = G.weapons, d = W[wp.cur], busy = U.blocking, building = G.build.active === true;
     // crosshair
-    const seen = fps && play && !busy && p.alive !== false, ads = N(p.adsT), a = !seen ? 0 : building ? .9 : clamp(1 - ads * 1.8, 0, 1) * (p.st?.sprint ? .35 : 1);
+    const seen = fps && play && !busy && p.alive !== false, ads = N(p.adsT), wheel_ = p.ride && p.seat === 0, a = !seen || wheel_ ? 0 : building ? .9 : clamp(1 - ads * 1.8, 0, 1) * (p.st?.sprint ? .35 : 1);
     css(cross, 'opacity', a.toFixed(2));
     if (a > 0) {
       attr(cross, 'data-c', building ? 'tool' : CLASS[d?.cls] ?? 'rifle');
       const gap = building ? 4 : clamp(Math.tan(N(wp.spread, 2) * DEG) / Math.tan(N(G.camera.fov, 80) * DEG / 2) * h / 2, 3, h * .24), c = cross.children, g = gap.toFixed(1);
       tr(c[0], `translate(${-g}px,0)`); tr(c[1], `translate(${g}px,0)`); tr(c[2], `translate(0,${-g}px)`); tr(c[3], `translate(0,${g}px)`);
     }
+    show(vRing, seen && wheel_); show(vDot, seen && wheel_); if (seen && wheel_) { // the ring is where you look, the dot is where the gun points by now
+      const v = p.ride, D = G.vehicles.info[v.kind], L = Math.max(12, Math.hypot(G.vehicles.aimPoint.x - v.x, G.vehicles.aimPoint.z - v.z)); v2.set(v.x - Math.sin(v.ty) * L, v.y + D.turret.at[1] + D.gun.at[1] + Math.tan(v.gp) * L, v.z - Math.cos(v.ty) * L); const s = project(v2); show(vDot, !s.behind); tr(vDot, `translate(${(s.x - w / 2).toFixed(1)}px,${(s.y - h / 2).toFixed(1)}px)`); cls(vRing, 'on', v.on);
+    }
     const scoped = seen && !building && d?.scope && ads > .9 && typeof p.breath === 'number'; show(breath, scoped); if (scoped) tr(brF, `scaleX(${clamp(p.breath, 0, 1).toFixed(2)})`);
     // hitmarker
-    if (HM.t > 0) { HM.t -= real; const k = 1 - clamp(HM.t / HM.life, 0, 1); attr(hit, 'data-k', HM.kind); css(hit, 'opacity', (k < .45 ? 1 : 1 - (k - .45) / .55).toFixed(2)); tr(hit, `scale(${((1 + HM.power) * (HM.kind === 'k' ? 1.12 : .92) * (1 + .38 * Math.max(0, 1 - k * 5))).toFixed(3)})`); } else css(hit, 'opacity', '0');
+    if (HM.t > 0) { HM.t -= real; const k = 1 - clamp(HM.t / HM.life, 0, 1); attr(hit, 'data-k', HM.kind); css(hit, 'opacity', (k < .45 ? 1 : 1 - (k - .45) / .55).toFixed(2)); const dead = HM.kind[0] === 'k', q = Math.max(0, 1 - k * (dead ? 7 : 5)); /* snaps in from large; a kill hits harder and throws four ticks outward */ if (dead) tr(hitFly, `scale(${(.85 + .55 * (1 - (1 - k) ** 3)).toFixed(3)})`); tr(hit, `scale(${(dead ? 1.02 * (1 + .85 * q * q) : (1 + HM.power) * .92 * (1 + .45 * q * q)).toFixed(3)})`); } else css(hit, 'opacity', '0');
     // damage arcs and threat arrows
     for (const q of arcs) if (q.t > 0) { q.t -= real; css(q.el, 'opacity', q.t <= 0 || !seen ? '0' : clamp(q.t * 1.4, 0, .95).toFixed(2)); tr(q.el, `rotate(${(bearing(q.x, q.z) / DEG).toFixed(1)}deg) scale(${q.k.toFixed(2)})`); }
     for (const q of threats) if (q.on > 0 || q.vis) { q.on -= real; const b = bearing(q.x, q.z), vis = q.on > 0 && seen && Math.abs(b) > .5; q.vis = vis; css(q.el, 'opacity', vis ? clamp(q.on * 3, 0, .9).toFixed(2) : '0'); if (vis) tr(q.el, `translate(${(Math.sin(b) * h * .3).toFixed(1)}px,${(-Math.cos(b) * h * .3).toFixed(1)}px) rotate(${(b / DEG).toFixed(1)}deg)`); }
@@ -262,7 +267,8 @@ for (const q of camps) near(put(q.x, q.z, 'camp', 'camp'), `${C.COMMAND.camps[q.
     // objective
     const o = O(G.objectives.current); show(obj, o && S(o.text)); if (o) { text(oText, S(o.text)); text(oHint, S(o.hint)); const goal = N(o.goal), has = goal > 1; show(oNum, has); show(oBarBox, has); if (has) { text(oNum, `${Math.min(goal, Math.floor(N(o.progress)))} / ${goal}`); tr(oBar, `scaleX(${clamp(N(o.progress) / goal, 0, 1).toFixed(3)})`); } }
     // interaction prompt: plain text, or { key, text, progress }
-    const q = G.build.prompt, raw = typeof q === 'string' ? q : S(O(q)?.text), ps = G.input.touch ? raw.replace(/Hold \[E\] /, 'Hold Use to ').replace(/\[\w+\] ?/g, '') : raw, taking = N(G.build.removeT), on_ = play && !U.blocking && (taking > 0 || ps); show(prompt, on_);
+    rideT = p.ride ? rideT + (G.time.real || .016) : 0; const rideP = p.ride ? rideT < 6 ? '[E] Get out' : '' : O(G.vehicles.near) ? `[E] ${G.vehicles.near.seats[0] ? 'Ride along in' : 'Drive'} the ${C.VEHICLES.yours[G.vehicles.near.kind].name.toLowerCase()}` : ''; const v_ = O(p.ride); show(vBox, v_ && p.seat === 0); show(ammo, !(v_ && p.seat === 0)); if (v_ && p.seat === 0) { const Y = C.VEHICLES.yours[v_.kind], f = clamp(v_.hp / v_.max, 0, 1); text(vN, Y.name); text(vHpT, `${num(Math.ceil(v_.hp))} / ${num(v_.max)}`); tr(vHp, `scaleX(${f.toFixed(3)})`); cls(vBox, 'low', f < .35); show(vMain.parentNode, Y.shells); text(vMain, String(v_.shells)); text(vMainL, `of ${Y.shells} shells`); tr(vRe, `scaleX(${clamp(1 - G.vehicles.reload / (Y.reload * N(G.mods.vehReload, 1)), 0, 1).toFixed(2)})`); text(vBelt, num(Math.floor(v_.belt))); text(vNote, v_.served ? v_.hp < v_.max || v_.shells < Y.shells || v_.belt < Y.belt ? 'Repairing and rearming' : 'Ready to go' : !Y.shells ? 'E gets out' : 'F fires the roof gun, E gets out'); }
+    const q = G.build.prompt || rideP, raw = typeof q === 'string' ? q : S(O(q)?.text), ps = G.input.touch ? raw.replace(/Hold \[E\] /, 'Hold Use to ').replace(/\[\w+\] ?/g, '') : raw, taking = N(G.build.removeT), on_ = play && !U.blocking && (taking > 0 || ps); show(prompt, on_);
     if (on_) {
       const sig = taking > 0 ? `Removing ${S(O(G.build.hover)?.def?.name, 'building').toLowerCase()}` : (O(q)?.key ?? '') + ps;
       if (prompt._sig !== sig) { prompt._sig = sig; const parts = (taking > 0 ? sig : G.input.touch || /\[/.test(ps) ? ps : `[E] ${ps}`).split(/\s+·\s+/); prompt.replaceChildren(...parts.map(t => el('span', 'pp', ...t.split(/\[(\w+)\]/).map((x, i) => i % 2 ? key(x === 'E' ? 'KeyE' : x) : x.trim() || null))), promptBar); }

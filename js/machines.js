@@ -11,7 +11,7 @@ const GIVES = new Set(['core', 'chest', 'drill', 'furnace', 'assembler']);
 const DATA = ['sci_red', 'sci_blue', 'intel'], SCI = id => DATA.includes(id);
 
 // strict: no overfilling of any kind (used when the source is a store that could pour in without end).
-export function accepts(S, D, id, strict) {
+export function accepts(S, D, id, strict, hand) { // hand: you may heap up a generator's hopper, belts and loaders only keep it topped up
   if (D.isBelt) return true; const have = D.inv[id] ?? 0;
   switch (D.type) {
     case 'core': return true;
@@ -22,7 +22,7 @@ export function accepts(S, D, id, strict) {
       // A mixed belt can deliver a run of one ingredient. Swallow some extra while waiting for the other one, so it doesn't jam.
       if (strict || D.cur || have >= need * CRAFTS + SLACK) return false; for (const k in D.need) if (k !== id && (D.inv[k] ?? 0) < D.need[k]) return true; return false;
     }
-    case 'generator': return id === 'coal' && have < COAL_CAP;
+    case 'generator': return id === 'coal' && have < (hand ? 50 : COAL_CAP);
     case 'lab': return SCI(id) && have < LAB_CAP && !!S.G.research?.wants?.(id);
     case 'turret': case 'mortar': return id === D.def.ammo && D.ammo + S.perBox(id) <= D.def.ammoCap * S.perBox(id);
   }
@@ -204,7 +204,7 @@ export function createMachines(S) {
       case 'turret': case 'mortar': return m.ammo <= 0 ? 'Out of ammo' : m.ammo < S.perBox(m.def.ammo) * 2 ? 'Low ammo' : 'Armed';
       case 'inserter': return !m.src ? 'Nothing behind it to take from' : !m.dst ? 'Nothing in front to load' : m.held && m.wait > 8 ? 'Target is full' : low || (m.active ? 'Working' : 'Waiting');
       case 'tunnel': return m.pair ? 'Connected' : m.end === 'in' ? 'Needs an exit ahead' : 'Needs an entrance behind';
-      case 'radio': return G.radio?.status(m) ?? ''; case 'pole': return m.net?.cap > 0 ? 'Live' : 'No power source'; case 'chest': return `${m.count} / ${m.def.capacity}`;
+      case 'radio': return G.radio?.status(m) ?? ''; case 'motorpool': return 'Ready'; case 'pole': return m.net?.cap > 0 ? 'Live' : 'No power source'; case 'chest': return `${m.count} / ${m.def.capacity}`;
       case 'belt': case 'splitter': case 'wall': case 'bastion': case 'sandbag': case 'razor': case 'step': case 'locker': return ''; case 'gate': return m.ajar ? 'Open' : 'Shut'; case 'mine': return 'Armed'; default: return low;
     }
   }

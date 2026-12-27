@@ -11,6 +11,8 @@
 //   glint(pos,strength)             scope flash, laser(a,b,strength) marksman beam, charge(pos,secondsLeft) blinking demolition charge:
 //                                   call these every frame while they should show; they last one frame
 //   impact(..., 'enemy')            cloth and dust on a person; 'armor' = shield, helmet, plate; the Dredge always counts as armour
+//   magazine(pos,vel,part,yaw)      a dropped magazine: part 0 pistol, 1 rifle, 2 marksman, 3 belt box
+//   wisp(pos,dir,strength)          a curl of smoke off a hot muzzle, call every ~50 ms
 //   explosion(..., kind)            repeated calls for the same spot in the same instant are merged
 import * as THREE from 'three';
 import { Kit, hullMaterial } from './kit.js';
@@ -40,14 +42,15 @@ function soilFor(biome, surface) {
 
 // Muzzle looks: flash colour (HDR), star size, tongue length and width, spikes 2 = four-way brake, smoke amount, light candela
 const MUZZLE = {
-  sidekick:  { c: [7, 3.6, 1.2], star: .22, len: .30, w: .075, smoke: .5, light: 26, life: .050 },
-  kestrel:   { c: [8, 4.0, 1.3], star: .27, len: .50, w: .09, brake: 1, smoke: .5, light: 34, life: .050 },
-  brute:     { c: [9, 4.0, 1.1], star: .58, len: .62, w: .16, smoke: 1.6, light: 80, life: .065, sparks: 10 },
-  longbow:   { c: [9, 4.8, 1.8], star: .46, len: .80, w: .12, brake: 1, side: 1, smoke: 2, light: 110, life: .07, sparks: 5 },
-  hailstorm: { c: [8, 4.4, 1.4], star: .34, len: .62, w: .13, smoke: .35, light: 42, life: .040 },
-  anvil:     { c: [9, 4.2, 1.2], star: .62, len: .60, w: .26, smoke: 4, light: 120, life: .09, back: 1, sparks: 8 },
+  sidekick:  { c: [7, 3.6, 1.2], star: .26, len: .34, w: .085, smoke: .6, light: 60, life: .050 },
+  kestrel:   { c: [8, 4.0, 1.3], star: .30, len: .56, w: .10, brake: 1, smoke: .6, light: 72, life: .050, sparks: 2 },
+  brute:     { c: [9, 4.0, 1.1], star: .50, len: .62, w: .16, smoke: 2.2, light: 150, life: .070, sparks: 14 },
+  longbow:   { c: [9, 4.8, 1.8], star: .46, len: .80, w: .12, brake: 1, side: 1, smoke: 2.6, light: 180, life: .075, sparks: 8 },
+  hailstorm: { c: [8, 4.4, 1.4], star: .40, len: .74, w: .13, brake: 1, smoke: .6, light: 110, life: .046, sparks: 3 },
+  anvil:     { c: [9, 4.2, 1.2], star: .62, len: .60, w: .26, smoke: 4, light: 220, life: .09, back: 1, sparks: 8 },
   turret:    { c: [9, 3.6, .8], star: .34, len: .85, w: .13, brake: 1, smoke: .5, light: 46, life: .05 },
   mortar:    { c: [9, 4.0, 1.0], star: .60, len: 1.0, w: .30, smoke: 5, light: 160, life: .10, back: 1 },
+  cannon:    { c: [9, 4.4, 1.3], star: 1.25, len: 2.3, w: .55, brake: 1, side: 1, smoke: 9, light: 360, life: .12, sparks: 18 },
   tesla:     { c: [3, 6, 9], star: .5, len: 0, w: 0, smoke: 0, light: 120, life: .08 },
   enemy:        { c: [7.5, 3.5, 1.2], star: .19, len: .40, w: .070, smoke: .12, light: 26, life: .040, lc: 0xffb070 },
   enemy_smg:    { c: [7, 3.4, 1.2], star: .15, len: .24, w: .055, smoke: .08, light: 18, life: .034, lc: 0xffb070 },
@@ -78,7 +81,7 @@ export function createFx(G) {
   const scene = new THREE.Scene(); scene.matrixAutoUpdate = false; scene.matrixWorldAutoUpdate = false;
   const puffs = new Puffs(4096), sparks = new Sparks(3072), lines = new Lines(1536), live = new Lines(128, 27), flash = new Flash(160), decals = new Decals(decalAtlas(G.renderer, noise, soft)), ground = new Ground(64), hand = new Flash(24, true);
   scene.add(decals.mesh, ground.mesh, puffs.mesh, sparks.mesh, lines.mesh, live.mesh, flash.mesh); G.vmScene.add(hand.mesh);
-  const P = G.cfg.PAL, scrap = makeScrap(P), brass = makeBrass(P); G.scene.add(scrap.mesh, brass.mesh);
+  const P = G.cfg.PAL, scrap = makeScrap(P), brass = makeBrass(P), mags = makeMags(P); G.scene.add(scrap.mesh, brass.mesh, mags.mesh);
 
   // ---- pooled lights ----
   const N_LIGHTS = 6, pool = []; for (let i = 0; i < N_LIGHTS; i++) { const l = new THREE.PointLight(0xffffff, 0, 10, 2); l.position.set(0, -200, 0); G.scene.add(l); pool.push({ l, t: 9, life: 1, i0: 0, now: 0 }); }
@@ -163,6 +166,7 @@ export function createFx(G) {
     best.t = 0; best.life = Math.max(life, .02); best.i0 = best.now = intensity; best.l.color.set(color); best.l.distance = range; best.l.position.copy(pos); best.l.position.y += lift; best.l.intensity = intensity;
   }
 
+  const fine = [0, 0, 0], airy = (C, k = 1.45) => { fine[0] = C[0] * k; fine[1] = C[1] * k; fine[2] = C[2] * k; return fine; }; // dust in the air catches more light than the ground it came from
   const IMPACT_SOUND = { armor: 'metal', building: 'metal', shield: 'metal', ground: 'dirt', ice: 'ore', water: 'mud' };
   // Bullets carry only 'enemy'; the crewed Dredge is a vehicle, so hits near it ring like steel
   function onDredge(p) { const L = G.enemies?.list; if (L?.length) for (let i = 0; i < L.length; i++) { const e = L[i]; if (e.def?.boss && Math.abs(e.pos.x - p.x) < 9 && Math.abs(e.pos.z - p.z) < 9) return true; } return false; }
@@ -193,7 +197,7 @@ export function createFx(G) {
       const r = M.c[0] * dim, g = M.c[1] * dim, bl = M.c[2] * dim, s = M.star * sz * scale; sys.add(now, a.x, a.y, a.z, d.x, d.y, d.z, life, r, g, bl, s, 0, (M.brake ? 2 : 1) * s, M.brake ? Math.PI / 4 + rnd(-.14, .14) : R() * TAU);
       if (M.len) for (let i = 0; i < (vm ? 1 : 2); i++) sys.add(now, a.x, a.y, a.z, d.x, d.y, d.z, life * 1.1, r, g, bl, M.w * sz * scale, 1, M.len * rnd(.75, 1.2) * scale);
       if (M.side && dim > .7) for (const k of [1, -1]) { v.crossVectors(d, UP).normalize().multiplyScalar(k).addScaledVector(d, -.35).normalize(); sys.add(now, a.x, a.y, a.z, v.x, v.y, v.z, life, r, g, bl, M.w * .8 * scale, 1, M.len * .55 * scale); }
-      const far = vm ? 0 : eyeDist(pos); if (far < 45) light(c, M.lc ?? 0xffa860, M.light * sz, 9 + M.light * .05, .05 + life * .5);
+      const far = vm ? 0 : eyeDist(pos); if (far < 45) light(c, M.lc ?? 0xffa860, M.light * sz, vm ? 14 + M.light * .03 : 9 + M.light * .05, vm ? .05 + life * .7 : .05 + life * .5, vm ? .12 : 0);
       if (far > 60) return; const sm = n(M.smoke * (vm ? .8 : 1)), so = vm ? .08 : .30;
       for (let i = 0; i < sm; i++) { const k = rnd(.4, 2.4) * (1 + M.smoke * .18); puff(now + R() * .03, c.x + b.x * so, c.y + b.y * so, c.z + b.z * so, b.x * k + rnd(-.2, .2), b.y * k + rnd(-.1, .3), b.z * k + rnd(-.2, .2), (rnd(.5, 1.1) + M.smoke * .12) * (vm ? .7 : 1), .02 + M.w * .25, rnd(.14, .28) * (1 + M.smoke * .28) * (vm ? .55 : 1), STEAM, (.13 + M.smoke * .03) * (vm ? .55 : 1), 3, .5, 0, R() < .5 ? thin() : billow()); }
       if (M.back) for (let i = 0, k = n(6); i < k; i++) { const u = rnd(3, 9); puff(now, c.x - b.x * 1.1, c.y - b.y * 1.1, c.z - b.z * 1.1, -b.x * u + rnd(-1, 1), -b.y * u + rnd(-.6, 1), -b.z * u + rnd(-1, 1), rnd(.6, 1.3), .1, rnd(.4, .8), STEAM, .4, 4, .5, .4, billow()); }
@@ -209,7 +213,7 @@ export function createFx(G) {
     },
 
     impact(p, nrm, surface = 'rock') {
-      const N = nrm ?? UP, x = p.x + N.x * .02, y = p.y + N.y * .02, z = p.z + N.z * .02, far = eyeDist(p); if (far > 150) return; impacts++; const k = (far > 45 ? .4 : 1) * (impacts > 10 ? .4 : 1), sound = surface;
+      const N = nrm ?? UP, x = p.x + N.x * .02, y = p.y + N.y * .02, z = p.z + N.z * .02, far = eyeDist(p); if (far > 150) return; impacts++; const k = (far > 45 ? .4 : 1) * (impacts > 10 ? .4 : 1), sound = surface, Z = (1.55 + Math.min(1.5, Math.max(0, far - 8) / 24)) * F.calibre, lift = Math.sqrt(Z); // a strike 40 m out has to read as clearly as one at your feet
       const jet = (s, w) => { v.set(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).multiplyScalar(w).add(N).normalize().multiplyScalar(s); return v; };
       const mark = (cell, size, life, tint) => decals.add(now, p, N, size * rnd(.85, 1.2), cell, life, .95, .12, tint), ping = (size, col) => flash.add(now, x, y, z, N.x, N.y, N.z, .055, col?.[0] ?? 8, col?.[1] ?? 5, col?.[2] ?? 2.4, size * rnd(.8, 1.2), 0, 1);
       const spray = (m, lo, hi, w, bright) => { for (let i = 0; i < m; i++) { jet(rnd(lo, hi), w); hot(now, x, y, z, v.x, v.y, v.z, rnd(.16, .5), rnd(.004, .009), rnd(.7, 1.5) * bright); } };
@@ -224,8 +228,8 @@ export function createFx(G) {
       } else if (surface === 'shield') {
         ground.add(now, p, N, .75, 4, .34, 9, 1.8, .9, 1, .5); ping(.16, [9, 3, 1.6]); spray(n(4 * k), 4, 11, 1, 1);
       } else if (surface === 'metal' || surface === 'building') {
-        ping(.10); spray(n(9 * k), 3, 11, .85, 1); if (R() < .3 * k) { jet(rnd(26, 44), .8); sparks.add(now, x, y, z, v.x, v.y, v.z, rnd(.16, .3), 12, 7, 3, .008, 6, -1e3, .04, 0); }
-        puff(now, x, y, z, N.x * .7, N.y * .7, N.z * .7, rnd(.35, .6), .03, .18, DUST, .35, 3, .5, 0, thin()); mark(1, .055, 30);
+        ping(.13 * lift, [10, 6.4, 3.2]); ping(.055, [13, 11, 8]); spray(n(10 * k), 4, 13, .8, 1.25); for (let i = 0, m = n(3 * k); i < m; i++) { jet(rnd(5, 9), .5); sparks.add(now, x, y, z, v.x, v.y, v.z, rnd(.45, .85), 9, 4.6, 1.5, rnd(.006, .011) * lift, 15, floorAt(x, z) + .02, .028, 0); } if (R() < .34 * k) { jet(rnd(26, 44), .8); sparks.add(now, x, y, z, v.x, v.y, v.z, rnd(.16, .3), 12, 7, 3, .008, 6, -1e3, .04, 0); }
+        puff(now, x, y, z, N.x * .7, N.y * .7, N.z * .7, rnd(.35, .6), .03, .20 * Z, DUST, .38, 3, .5, 0, thin()); mark(1, .055 * F.calibre, 30);
       } else if (surface === 'ice' || surface === 'water') { splash(p, .7, n(10 * k)); for (let i = 0, m = n(6 * k); i < m; i++) { jet(rnd(2, 6), .7); clod(now, x, y, z, v.x, v.y, v.z, rnd(.4, .9), rnd(.006, .018), STEAM, .9); } if (surface === 'ice') mark(6, .22, 30); }
       else {
         const s = readSoil(x, z, surface);
@@ -233,24 +237,26 @@ export function createFx(G) {
           splash(p, .62 * (k < 1 ? .7 : 1), n(14 * k)); for (let i = 0, m = n(9 * k); i < m; i++) { jet(rnd(1.4, 4.4), .7); clod(now, x, y, z, v.x, v.y, v.z, rnd(.35, .8), rnd(.008, .026), i & 1 ? s.loose : s.dirt); }
           puff(now, x + N.x * .1, y + N.y * .1, z + N.z * .1, N.x * 1.4, N.y * 1.4, N.z * 1.4, .30, .07, rnd(.28, .42), s.loose, .9, 3, -2, 0, grit(), rnd(-.4, .4), 0); mark(2, .10, 24, s.tint);
         } else if (s.soft) { // loose ground: a jet straight up, a skirt, and grains or clods depending on what it is
-          const g = Math.sqrt(s.hang); for (let i = 0, m = n(3 * k); i < m; i++) { jet(rnd(1, 3.6), .45); puff(now, x, y, z, v.x, v.y, v.z, rnd(.35, .75) * s.hang, .04, rnd(.17, .34) * g, i ? s.dust : s.loose, i ? .5 : .68, 4.5, s === GROUND.snow ? -.5 : .15, 0, i ? thin() : billow()); }
-          puff(now, x + N.x * .1, y + N.y * .1, z + N.z * .1, N.x * 1.7 * g, N.y * 1.7 * g, N.z * 1.7 * g, .32, .08, rnd(.34, .5) * g, s.loose, .95, 3, -1.5, 0, grit(), rnd(-.4, .4), 0);
-          for (let i = 0, m = n(7 * k * s.fling); i < m; i++) { jet(rnd(1.6, 5), .7); clod(now, x, y, z, v.x, v.y, v.z, rnd(.35, .8), rnd(.008, .024), i & 1 ? s.dirt : s.loose, .9); }
+          const g = Math.sqrt(s.hang); for (let i = 0, m = n(3 * k); i < m; i++) { jet(rnd(1, 3.6), .45); puff(now, x, y, z, v.x * lift, v.y * lift, v.z * lift, rnd(.4, .85) * s.hang, .05, rnd(.20, .40) * g * Z, airy(s.dust, i ? 1.3 : 1.6), i ? .7 : .9, 4.5, s === GROUND.snow ? -.5 : .15, 0, i ? thin() : billow()); }
+          puff(now, x + N.x * .1, y + N.y * .1, z + N.z * .1, N.x * 2.3 * g * lift, N.y * 2.3 * g * lift, N.z * 2.3 * g * lift, .36, .09, rnd(.38, .56) * g * Z, airy(s.loose, 1.5), 1, 3, -1.9, 0, grit(), rnd(-.4, .4), 0); puff(now + .015, x + N.x * .16, y + N.y * .16, z + N.z * .16, N.x * 3.4 * lift, N.y * 3.4 * lift, N.z * 3.4 * lift, .30, .05, rnd(.22, .34) * Z, s.dirt, .95, 4, -2.4, 0, grit(), rnd(-.4, .4), 0);
+          for (let i = 0, m = n(8 * k * s.fling); i < m; i++) { jet(rnd(1.8, 5.6) * lift, .6); clod(now, x, y, z, v.x, v.y, v.z, rnd(.35, .8), rnd(.008, .024), i & 1 ? s.dirt : s.loose, .9); }
           if (s.blades) for (let i = 0, m = n(7 * k); i < m; i++) { jet(rnd(1.2, 3.4), .8); const c = rnd(.6, 1.4); sparks.add(now, x, y, z, v.x, v.y, v.z, rnd(.5, 1), s.blades[0] * c, s.blades[1] * c, s.blades[2] * c, rnd(.003, .006), -rnd(4, 7), -1e3, rnd(.012, .03), 3); }
           mark(2, .11, 24, s.tint);
         } else if (s.chips) { // wood: pale splinters along the grain, a breath of sawdust
           for (let i = 0, m = Math.max(2, n(11 * k)); i < m; i++) { jet(rnd(1.5, 6), .8); const c = rnd(.6, 1.3); sparks.add(now, x, y, z, v.x, v.y, v.z, rnd(.35, .8), s.chips[0] * c, s.chips[1] * c, s.chips[2] * c, rnd(.003, .008), -rnd(8, 13), -1e3, rnd(.010, .026), 3); }
           for (let i = 0, m = n(2 * k); i < m; i++) { jet(rnd(.7, 2), .5); puff(now, x, y, z, v.x, v.y, v.z, rnd(.35, .7), .03, rnd(.12, .24), s.dust, .5, 4, .1, 0, thin()); } mark(0, .055, 40, s.tint);
         } else {
-          const ore = surface === 'ore'; for (let i = 0, m = n(3 * k); i < m; i++) { jet(rnd(.8, 3), .5); puff(now, x, y, z, v.x, v.y, v.z, rnd(.45, .95) * s.hang, .04, rnd(.18, .36), s.dust, .6, 4, .1, 0, i ? thin() : billow()); }
-          for (let i = 0, m = n(7 * k); i < m; i++) { jet(rnd(2, 6.5), .75); clod(now, x, y, z, v.x, v.y, v.z, rnd(.4, .9), rnd(.006, .022), i & 1 ? s.loose : s.dirt); }
+          const ore = surface === 'ore'; for (let i = 0, m = n(3 * k); i < m; i++) { jet(rnd(.8, 3), .5); puff(now, x, y, z, v.x * lift, v.y * lift, v.z * lift, rnd(.5, 1.05) * s.hang, .05, rnd(.20, .42) * Z, airy(s.dust, i ? 1.3 : 1.6), .85, 4, .1, 0, i ? thin() : billow()); }
+          puff(now, x + N.x * .06, y + N.y * .06, z + N.z * .06, N.x * 3.2 * lift, N.y * 3.2 * lift, N.z * 3.2 * lift, .34, .06, rnd(.28, .42) * Z, airy(s.loose, 1.5), 1, 5, -.8, 0, grit(), rnd(-.4, .4), 0); ping(.05, [5, 3.4, 1.8]);
+          for (let i = 0, m = n(9 * k); i < m; i++) { jet(rnd(2.4, 7.5), .7); clod(now, x, y, z, v.x, v.y, v.z, rnd(.45, 1), rnd(.007, .026) * lift, i & 1 ? s.loose : s.dirt, 1.1); }
           for (let i = 0, m = n((ore ? 4 : 2) * k); i < m; i++) { jet(rnd(3, 8), .8); hot(now, x, y, z, v.x, v.y, v.z, rnd(.1, .28), .005, .7); }
-          if (ore) for (let i = 0, m = n(4 * k); i < m; i++) { jet(rnd(2, 6), .8); hot(now, x, y, z, v.x, v.y, v.z, rnd(.25, .5), .004, .5, 5, 6, 6.5); } mark(0, .085, 30, s.tint);
+          if (ore) for (let i = 0, m = n(4 * k); i < m; i++) { jet(rnd(2, 6), .8); hot(now, x, y, z, v.x, v.y, v.z, rnd(.25, .5), .004, .5, 5, 6, 6.5); } mark(0, .085 * F.calibre, 30, s.tint);
         }
       }
       if (sound !== 'enemy' && far < 40 && now - F._snd > .045) { F._snd = now; G.audio?.play?.('impact_' + (IMPACT_SOUND[sound] ?? sound), { pos: p }); }
     },
     _snd: -9,
+    calibre: 1, // how big the round in the air is: weapons.js sets it around its own shots
 
     explosion(p, radius = 5, kind = 'rocket') {
       for (const r of recent) if (now - r.t < .08 && r.k === kind && (r.x - p.x) ** 2 + (r.y - p.y) ** 2 + (r.z - p.z) ** 2 < 1.5) return; const slot = recent.shift(); slot.x = p.x; slot.y = p.y; slot.z = p.z; slot.t = now; slot.k = kind; recent.push(slot);
@@ -286,6 +292,8 @@ export function createFx(G) {
     },
 
     shell(p, vel, kind = 'kestrel') { const i = kind === 'brute' || kind === 'shells' ? 1 : kind === 'longbow' || kind === 'heavy' ? 2 : 0, s = kind === 'sidekick' || kind === 'pistol' ? .8 : kind === 'turret' ? 1.6 : 1; brass.add(now, p.x, p.y, p.z, vel.x + rnd(-.3, .3), vel.y + rnd(-.3, .3), vel.z + rnd(-.3, .3), rnd(5, 7), i, s, 1, 1, 1, rnd(18, 40), G.world?.groundAt?.(p.x, p.z) ?? floorAt(p.x, p.z), 14, .4); },
+    magazine(p, vel, part = 1) { mags.add(now, p.x, p.y, p.z, vel.x, vel.y, vel.z, 14, part, 1, 1, 1, 1, (R() < .5 ? -1 : 1) * rnd(3, 7), G.world?.groundAt?.(p.x, p.z, p.y) ?? floorAt(p.x, p.z), 14, .24); },
+    wisp(p, dir, k = 1) { if (q < .3 || k < .05) return; const u = rnd(.12, .4); puff(now, p.x + dir.x * .04, p.y + dir.y * .04, p.z + dir.z * .04, dir.x * u + rnd(-.05, .05), dir.y * u + rnd(.05, .2), dir.z * u + rnd(-.05, .05), rnd(.7, 1.25), .014, rnd(.09, .17), STEAM, .46 * k, 2.2, .6, 0, thin(), R() * TAU, rnd(-1.4, 1.4)); },
     light,
     beam(p, e, color = 0xffd9a0, life = .25) { col.set(color); const { r, g, b: bl } = col; lines.add(now, p.x, p.y, p.z, e.x, e.y, e.z, life, 10 * r, 10 * g, 10 * bl, .32, 3); lines.add(now, p.x, p.y, p.z, e.x, e.y, e.z, life * 2.2, 1.1 * r, 1.1 * g, 1.1 * bl, 1.5, 3); },
     incoming(p, r = 4, seconds = 1.6, shadow = 1) {
@@ -327,14 +335,14 @@ export function createFx(G) {
       for (const e of pool) { if (e.t >= e.life) { if (e.l.intensity) e.l.intensity = e.now = 0; continue; } e.t += dt; const u = 1 - Math.min(1, e.t / e.life); e.l.intensity = e.now = e.i0 * u * u; }
       glowUniforms();
       live.begin(); drawProjectiles(dt); drawGlints(dt); drawShip(dt); drawMarks(); live.end(now);
-      puffs.ring.flush(puffs.mesh, now); sparks.ring.flush(sparks.mesh, now); lines.ring.flush(lines.mesh, now); flash.ring.flush(flash.mesh, now); hand.ring.flush(hand.mesh, now); decals.ring.flush(decals.mesh, now); ground.ring.flush(ground.mesh, now); scrap.ring.flush(scrap.mesh, now); brass.ring.flush(brass.mesh, now);
+      puffs.ring.flush(puffs.mesh, now); sparks.ring.flush(sparks.mesh, now); lines.ring.flush(lines.mesh, now); flash.ring.flush(flash.mesh, now); hand.ring.flush(hand.mesh, now); decals.ring.flush(decals.mesh, now); ground.ring.flush(ground.mesh, now); scrap.ring.flush(scrap.mesh, now); brass.ring.flush(brass.mesh, now); mags.ring.flush(mags.mesh, now);
     },
-    reset() { for (const s of [puffs, sparks, lines, live, flash, hand, decals, ground, scrap, brass]) s.ring.clear(); later.length = 0; nMarks = 0; for (const r of rings) r.end = -9; trails.clear(); for (const g of glints) g.on = false; for (const e of pool) { e.t = 9; e.life = 1; e.l.intensity = e.now = 0; } lastPlaced = -1; },
+    reset() { for (const s of [puffs, sparks, lines, live, flash, hand, decals, ground, scrap, brass, mags]) s.ring.clear(); later.length = 0; nMarks = 0; for (const r of rings) r.end = -9; trails.clear(); for (const g of glints) g.on = false; for (const e of pool) { e.t = 9; e.life = 1; e.l.intensity = e.now = 0; } lastPlaced = -1; },
     setQuality(name) { q = G.cfg.QUALITY[name]?.particles ?? 1; },
     bindDepth(tex, w, h) { FX.tDepth.value = tex; FX.uRes.value.set(w, h); FX.uHasDepth.value = tex ? 1 : 0; for (const s of [puffs, sparks, lines, live, flash]) s.mesh.material.depthTest = !tex; },
     // Shows every system for one frame with nothing in it, so all programs exist before the first shot. Returns a function that ends it.
-    warm() { const all = [puffs, sparks, lines, live, flash, hand, decals, ground, scrap, brass]; for (const s of all) { s.mesh.userData.warm = true; s.mesh.visible = true; } for (const k in bodies) { bodies[k].count = 1; bodies[k].setMatrixAt(0, m4.makeScale(0, 0, 0)); bodies[k].visible = true; } ship.root.visible = true; ship.root.position.set(0, -500, 0); return () => { for (const s of all) { s.mesh.userData.warm = false; s.mesh.visible = s.ring.end > now; } for (const k in bodies) { bodies[k].count = 0; bodies[k].visible = false; } ship.root.visible = false; }; },
-    systems: { puffs, sparks, lines, live, flash, hand, decals, ground, scrap, brass },
+    warm() { const all = [puffs, sparks, lines, live, flash, hand, decals, ground, scrap, brass, mags]; for (const s of all) { s.mesh.userData.warm = true; s.mesh.visible = true; } for (const k in bodies) { bodies[k].count = 1; bodies[k].setMatrixAt(0, m4.makeScale(0, 0, 0)); bodies[k].visible = true; } ship.root.visible = true; ship.root.position.set(0, -500, 0); return () => { for (const s of all) { s.mesh.userData.warm = false; s.mesh.visible = s.ring.end > now; } for (const k in bodies) { bodies[k].count = 0; bodies[k].visible = false; } ship.root.visible = false; }; },
+    systems: { puffs, sparks, lines, live, flash, hand, decals, ground, scrap, brass, mags },
   };
 
   // A laser in clean air is invisible from the side. You see it when it points nearly at you, or a little of it in haze.
@@ -446,6 +454,16 @@ function makeScrap(P) {
 function makeBrass(P) {
   const part = f => { const k = new Kit(); f(k); return k.geometry(); }, b = { c: P.brass, m: 1, r: .28, w: .3, seg: 7, b: 0 };
   return new Chunks([part(k => k.cyl(.0055, .0065, .046, b)), part(k => k.cyl(.011, .011, .05, { c: 0xa8301f, r: .5, seg: 8, b: 0 }).cyl(.0125, .0125, .016, { ...b, seg: 8, at: [0, -.026, 0] })), part(k => k.cyl(.009, .012, .10, { ...b, seg: 8 }))], hullMaterial({ unique: true, scale: 3, grime: .2 }), 128, { shrink: .1, lift: .008 });
+}
+function makeMags(P) { // what falls out of the player's guns, plain enough to be read at your feet
+  const part = f => { const k = new Kit(); f(k); return k.geometry(); }, M = { c: 0x1d1f21, m: .2, r: .62, w: .5, b: .002 }, S = { c: 0x3a3c3f, m: .8, r: .42, w: .7, b: .0015 }, B = { c: P.brass, m: 1, r: .3, w: .2, b: 0 };
+  const curve = (h, d, bend, n = 6) => { const a = [], b = []; for (let i = 0; i <= n; i++) { const t = i / n, x = bend * t * t; a.push([x - d / 2, -h * t]); b.unshift([x + d / 2 * (1 + t * .06), -h * t]); } return [...a, ...b]; };
+  return new Chunks([
+    part(k => k.box(.020, .098, .030, S).box(.026, .010, .040, { ...M, at: [0, -.052, .002] }).box(.010, .006, .020, { ...B, at: [0, .051, 0] })),
+    part(k => k.extrude(curve(.168, .058, .034), .023, { ...M, b: .003 }).extrude(curve(.13, .034, .02), .027, { ...M, c: 0x26282b, at: [.004, -.014, 0], b: .002 }).box(.066, .013, .030, { ...M, at: [.034, -.172, 0], rot: [0, 0, .28] }).box(.040, .006, .010, { ...B, at: [0, .004, 0] })),
+    part(k => k.box(.062, .102, .026, { ...S, c: 0x2c2e30 }).box(.068, .012, .031, { ...M, at: [0, -.055, 0] }).box(.05, .008, .012, { ...B, at: [0, .054, 0] })),
+    part(k => k.box(.112, .096, .094, { c: 0x6b5a40, m: .05, r: .75, w: .5, b: .008 }).box(.118, .014, .098, { ...M, at: [0, .045, 0] }).box(.115, .008, .096, { ...M, at: [0, -.044, 0] })),
+  ], hullMaterial({ unique: true, scale: 3, grime: .5 }), 10, { shrink: .07, lift: .014 });
 }
 // Projectile bodies point down +Z
 function makeBodies(P) {

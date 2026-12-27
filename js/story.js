@@ -73,6 +73,13 @@ const LINES = {
   c_back: 'They have moved back into a camp you cleared. A tower or a gun standing there would discourage them.',
   c_grow: 'Their camps are getting bigger. Every truck that gets through brings more tents, more men and more signs.',
   c_hunt: 'They have sent specialists, for you personally. Do try to be flattered.',
+  v_technical: 'They have bolted a machine gun to a pickup. It is made of tin. Shoot the tin.',
+  v_armcar: 'Armoured car. Your rifle will only annoy it. The .50, grenades and mines will do more than that.',
+  v_apc: 'That is a troop carrier, with five more of them in the back. It would be tidier if they never got out.',
+  v_tank: 'He has sent a tank. Explosives for the front, anything you like for the engine at the back, and do not stand still.',
+  v_tankdown: 'One tank fewer. The ministry of defence has asked whether we kept the receipt.',
+  v_mine: 'The armoured car is ready. For customs purposes it is a delivery van.',
+  v_minetank: 'It is a tank. We have listed it as a tractor with opinions. Do enjoy yourself.',
   s_crackdown: 'He has called out the regular army. All of it, by the sound of things. Expect them on every road.',
   c_crackdown: 'The army has gone back to barracks to think about it. They left some paperwork behind.',
   s_night: 'They are coming after dark, with explosives. Apparently it is less embarrassing if nobody can see.',
@@ -127,7 +134,7 @@ export function createStory(G) {
   let heir = null; // whoever took over, announced once you decide to stay
   function fall() { const old = name(); st = { n: st.n + 1, stability: 100 }; announce(old, name()); }
   function announce(old, next) {
-    queue = []; t = 0; gap = 0; for (const id of ['g1', 'g2', 'g3', 'g4', 's_crackdown', 'c_crackdown', 's_night', 'c_night', 's_guard', 'c_guard', 'low50', 'floor', 'air', 'air50', 'air15', 'weak', 'offair']) delete said[id]; S.say('won', .4); heir = next;
+    queue = []; t = 0; gap = 0; for (const id of ['v_technical', 'v_armcar', 'v_apc', 'v_tank', 'v_tankdown', 'v_mine', 'v_minetank', 'g1', 'g2', 'g3', 'g4', 's_crackdown', 'c_crackdown', 's_night', 'c_night', 's_guard', 'c_guard', 'low50', 'floor', 'air', 'air50', 'air15', 'weak', 'offair']) delete said[id]; S.say('won', .4); heir = next;
     G.bus.emit('story:fall', { regime: old, next }); G.bus.emit('medal', { name: 'Regime change' });
   }
 
@@ -139,6 +146,7 @@ export function createStory(G) {
   on('biome', () => S.say('climate', 3));
   on('wave:warn', ({ wave, set }) => { if (set) { S.say(`s_${set}`); return; } if (wave === 1) S.say('warn1'); if (wave === 4) S.say('army'); if (wave % G.cfg.WAVES.bossEvery === 0) S.say('dredge'); });
   on('command:level', ({ level }) => S.say(`g${level}`, 3)); on('enemy:backup', () => S.say('c_help', .5)); on('convoy:go', ({ seen }) => { if (seen) S.say('c_convoy', 1); });
+  on('enemy:spawn', ({ enemy: e }) => { if (e?.vehicle && G.state.mode === 'play') S.say(`v_${e.type}`, 2.5); }); on('enemy:kill', ({ enemy: e }) => { if (e?.type === 'tank') S.say('v_tankdown', 2); }); on('veh:ready', ({ kind }) => S.say(kind === 'tank' ? 'v_minetank' : 'v_mine', 1));
   on('set:clear', ({ id, grip }) => { S.say(`c_${id}`, 4); S.shake(grip ?? 5); });
   on('wave:clear', ({ wave, set }) => { if (!set) S.say({ 1: 'clear1', 2: 'clear2', 5: 'clear5' }[wave], 4); S.shake(1.2 + Math.min(1.8, wave * .12)); });
   on('camp:clear', ({ level = 1 }) => { S.say((G.state.camps | 0) >= 3 ? 'camp3' : 'camp', 3); S.shake(1.6 + level * 1.2); });

@@ -5,6 +5,7 @@ const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2, clam
 export function createDirector(G) {
   const cam = G.camera, focus = new THREE.Vector3(), want = new THREE.Vector3(), pA = new THREE.Vector3(), pB = new THREE.Vector3(), qA = new THREE.Quaternion(), qB = new THREE.Quaternion(), look = new THREE.Vector3(), m = new THREE.Matrix4(), v = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
   let ring = null, zoom = 30, zoomTo = 30, yaw = 0, yawTo = 0, trauma = 0, slow = 0, slowTo = 1, inf = null, clock = 0, deathT = 0;
+  const pf = { x: 0, v: 0 }, pr = { x: 0, v: 0 }, settle = (s, k, c, dt) => { const n = Math.max(1, Math.ceil(dt / .008)), h = Math.min(dt, .1) / n; for (let i = 0; i < n; i++) { s.v += (-k * s.x - c * s.v) * h; s.x += s.v * h; } if (Math.abs(s.x) + Math.abs(s.v) * .02 < .002) s.x = s.v = 0; return s.x; };
   // Menu shots: position A→B, look-at A→B, seconds
   const shots = [
     [[-16, 2.2, 17], [-7, 2.6, 19], [2, 2.6, 2], [3, 3, 0], 11], [[26, 9, -20], [16, 7, -26], [4, 1, 0], [0, 2, 2], 11],
@@ -14,12 +15,14 @@ export function createDirector(G) {
   const D = {
     get view() { return G.view; }, t: 0, focus, shot: () => ({ i: shot, t: shotT, len: (G.attract?.shots?.[shot] ?? shots[shot % shots.length])[4] }),
     setView(view) {
-      if (view === G.view || !G.player.alive) return; G.view = view;
+      if (view === G.view || !G.player.alive || G.player.ride) return; G.view = view;
       if (view === 'tactical') { focus.copy(G.player.pos); focus.y = 0; want.copy(focus); zoomTo = 30; zoom = 24; yaw = yawTo = Math.round(G.player.yaw / (Math.PI / 2)) * Math.PI / 2; G.input.unlock(); } else if (!G.ui.blocking) G.input.lock();
       G.bus.emit('view', { view });
     },
     panTo(x, z) { want.set(x, 0, z); },
     shake(amount, pos) { if (pos) amount *= Math.max(0, 1 - cam.position.distanceTo(pos) / 60) ** 1.4; trauma = Math.min(1, trauma + amount * .8); },
+    // One shot or one jolt of the gun: the lens jumps open by `deg` and the horizon tips by `roll` degrees, both back within a few frames. The point of aim never moves.
+    punch(deg, roll = 0) { const k = G.settings.shake ?? 1; pf.x = Math.min(2.2, pf.x + deg * .62 * k); pf.v += deg * 13 * k; pr.x += roll * .3 * k; pr.v += roll * 22 * k; },
     // After a win: circle whatever is at pos, h metres tall. null lets go.
     orbit(pos, h = 30) { ring = pos ? { p: pos.clone(), h, t: 0, a: G.player.yaw + 2.6 } : null; },
     slowmo(scale, sec) { slow = sec; slowTo = scale; },
@@ -29,7 +32,7 @@ export function createDirector(G) {
     },
     // Dive from orbit into the player's eyes, then call done.
     infil(done) { inf = { t: 0, len: 4.2, done }; },
-    reset() { ring = null; D.t = 0; G.view = 'fps'; trauma = slow = 0; G.time.scale = 1; inf = null; deathT = 0; },
+    reset() { ring = null; D.t = 0; G.view = 'fps'; trauma = slow = pf.x = pf.v = pr.x = pr.v = 0; G.time.scale = 1; inf = null; deathT = 0; },
     update(dt, real) {
       clock += real; if (slow > 0) { slow -= real; G.time.scale += (slowTo - G.time.scale) * Math.min(1, real * 14); } else G.time.scale += (1 - G.time.scale) * Math.min(1, real * 5);
       const mode = G.state.mode, fov0 = cam.fov; let fov = G.settings.fov;
@@ -45,7 +48,7 @@ export function createDirector(G) {
         cam.position.copy(v); cam.quaternion.copy(qA).slerp(qB, THREE.MathUtils.smoothstep(k, .72, 1)); fov = THREE.MathUtils.lerp(28, fov, e); if (k >= 1) { const f = inf.done; inf = null; f?.(); }
       } else {
         D.t = clamp(D.t + (G.view === 'tactical' ? real : -real) / .5, 0, 1);
-        if (D.t < 1) { G.player.applyCamera(cam); fov = cam.fov; }
+        if (D.t < 1) { G.player.applyCamera(cam); fov = cam.fov; const f = settle(pf, 420, 30, real), r = settle(pr, 380, 24, real); if (f) fov += Math.max(-.8, f) * Math.min(1, fov / 50); if (r) cam.rotateZ(r * Math.PI / 180); }
         if (D.t > 0) {
           const I = G.input, busy = mode === 'paused' || G.ui.blocking, sp = zoom * 1.1 * real;
           if (!busy && G.view === 'tactical') {

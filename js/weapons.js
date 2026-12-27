@@ -12,6 +12,7 @@ const RUNUP = .62;           // share of full rate a run-up gun starts at
 const MELEE_HIT = .29;       // fraction of the swing where it connects
 // Horizontal recoil walks through this table (per shot, −1..1), so sprays can be learned.
 const DRIFT = [0, .15, -.1, .3, .55, .7, .35, -.2, -.6, -.85, -.7, -.3, .2, .65, .9, .75, .4, -.1, -.55, -.9, -.8, -.45, 0, .5, .85, .7, .25, -.3, -.7, -.6, -.2, .3];
+const CLACK = { pump: .24, bolt: .4 }; // fraction of the work cycle where its sound starts, so that the stops in the sample fall on the stops of the hand
 const FLASH = { sidekick: 'pistol', kestrel: 'rifle', brute: 'shotgun', longbow: 'heavy', hailstorm: 'rotary', anvil: 'rocket' };
 
 export function createWeapons(G) {
@@ -20,12 +21,12 @@ export function createWeapons(G) {
   const A = { visible: false, lower: 0, raising: true, reload: null, shell: null, since: 9, work: null, locked: false, trigger: false, heat: 0, mag: 0, melee: null, nade: null, tool: 0, placed: 0, scoped: 0 };
   const rl = { k: 0, empty: false }, sh = { phase: 'in', k: 0 };
 
-  let swap = null, swapT = 0, raise = 0, cool = 0, queued = 0, burst = 0, rest = 9, bloom = 0, reload = null, meleeT = -1, meleeDone = false, nadeT = -1, nadeOut = false, nadeRegen = 0, autoT = 0, workT = -1, ejected = true, last = null, toolOn = false, scoped = 0, seated = false, beat = 0, dryLock = false, run = 0, hot = false;
+  let swap = null, swapT = 0, raise = 0, cool = 0, queued = 0, burst = 0, rest = 9, bloom = 0, reload = null, meleeT = -1, meleeDone = false, nadeT = -1, nadeOut = false, nadeRegen = 0, autoT = 0, workT = -1, ejected = true, clacked = true, wisp = 0, wispT = 0, shots = 0, last = null, toolOn = false, scoped = 0, seated = false, beat = 0, dryLock = false, run = 0, hot = false;
 
   // What a magazine holds and how long things take, with research counted in.
   const magOf = w => w.mag > 1 ? Math.round(w.mag * (G.mods?.mag ?? 1)) : w.mag, quick = () => G.mods?.reload ?? 1;
   const cfg = () => CFG[W.cur], has = id => W.owned.includes(id), cost = w => w.cost ?? 1, unlimited = w => !w.ammo;
-  const live = () => G.state.mode === 'play' && G.view === 'fps' && !G.ui?.blocking && G.player.alive;
+  const live = () => G.state.mode === 'play' && G.view === 'fps' && !G.ui?.blocking && G.player.alive && !(G.player.ride && G.player.seat === 0);
   const reserveShots = w => unlimited(w) ? Infinity : Math.floor((W.reserve[w.ammo] ?? 0) / cost(w));
   const canReload = () => { const w = cfg(); return W.mag[W.cur] < magOf(w) && reserveShots(w) > 0; };
 
@@ -39,7 +40,7 @@ export function createWeapons(G) {
     // Swaps with animation in play, instantly otherwise (loading a save, tests).
     equip(id, instant = G.state.mode !== 'play') {
       if (!has(id) || (id === W.cur && !swap)) return false; if (instant) { take(id); swap = null; A.lower = 0; return true; }
-      if (swap === id) return true; cancelReload(); swap = id === W.cur ? null : id; return true;
+      if (swap === id) return true; cancelReload(); if (!swap) G.bus.emit('weapon:lower', { id: W.cur }); swap = id === W.cur ? null : id; return true;
     },
     canAds: () => !swap && !reload && A.lower < .5 && meleeT < 0 && nadeT < 0 && !toolOn && raise <= .05,
     reset() {
@@ -64,15 +65,24 @@ export function createWeapons(G) {
     const w = cfg(), r = reload, T = VIEW[W.cur]; r.t += dt;
     if (r.shell) {
       const len = r.phase === 'load' ? w.reload * quick() : r.phase === 'in' ? .26 : .28, k = Math.min(1, r.t / len); sh.phase = r.phase; sh.k = k; A.shell = sh; W.reloading = clamp((W.mag[W.cur] + (r.phase === 'load' && !seated ? k * .9 : 0)) / magOf(w), 0, .999);
-      if (r.phase === 'load' && !seated && k >= T.shell.seat) { seated = true; fill(1); view.bump(-2, .35); G.bus.emit('reload:shell', { weapon: W.cur, mag: W.mag[W.cur] }); }
-      if (k < 1) return; r.t -= len; seated = false;
-      if (r.phase === 'in') r.phase = 'load'; else if (r.phase === 'load') { if (r.stop || !canReload()) r.phase = 'out'; } else { const e = r.empty; endReload(); if (e) { workT = 0; ejected = true; cool = Math.max(cool, .5); G.bus.emit('reload:beat', { weapon: W.cur, name: 'pump' }); } }
+      if (r.phase === 'load' && !seated && k >= T.shell.seat) { seated = true; fill(1); view.beat('shell'); G.bus.emit('reload:shell', { weapon: W.cur, mag: W.mag[W.cur] }); }
+      if (r.phase === 'load' && !r.reach && k > .1) { r.reach = true; G.bus.emit('reload:beat', { weapon: W.cur, name: 'shellgrab' }); }
+      if (k < 1) return; r.t -= len; seated = r.reach = false;
+      if (r.phase === 'in') r.phase = 'load'; else if (r.phase === 'load') { if (r.stop || !canReload()) r.phase = 'out'; } else { const e = r.empty; endReload(); if (e) { workT = 0; ejected = true; clacked = false; cool = Math.max(cool, .5); } }
       return;
     }
     const k = Math.min(1, r.t / r.len), tr = r.empty && T.empty ? T.empty : T.tac; rl.k = k; rl.empty = r.empty; A.reload = rl; W.reloading = Math.min(.999, k);
-    while (beat < tr.s.length && k >= tr.s[beat][0]) { const name = tr.s[beat++][1]; view.bump(name === 'magin' ? -3 : name === 'boltfwd' || name === 'slide' ? 2.6 : 1.2, name === 'magin' ? 1 : -.5); G.bus.emit('reload:beat', { weapon: W.cur, name }); }
+    while (beat < tr.s.length && k >= tr.s[beat][0]) { const name = tr.s[beat++][1]; if (name === 'drop') { dropMag(tr.free); continue; } view.beat(name); G.bus.emit('reload:beat', { weapon: W.cur, name }); }
     if (!seated && k >= tr.seat) { seated = true; fill(magOf(w)); }
     if (k >= 1) endReload();
+  }
+  // The empty magazine leaves as a thing of its own. Thumbed free it falls out of the gun; pulled out by hand it is let go low on the left, just out of view.
+  const LOOSE = { sidekick: 0, kestrel: 1, longbow: 2, hailstorm: 3 }, ev = { pos: V(), time: 0, kind: '', weapon: '', surface: '' };
+  const landing = (p, vy, g) => { const y = G.world?.groundAt?.(p.x, p.z, p.y) ?? 0, h = Math.max(0, p.y - y); ev.pos.set(p.x, y, p.z); ev.surface = G.world?.surfaceAt?.(p.x, p.z) ?? 'dirt'; return ev.time = (vy + Math.sqrt(vy * vy + 2 * g * h)) / g; };
+  function dropMag(free) {
+    const part = LOOSE[W.cur]; if (part === undefined || !A.visible) return; basis(); view.magAt(port, ref); if (free) port.multiplyScalar(1.15); else port.set(-.2, -.46, -.42); port.applyQuaternion(ref.quaternion).add(ref.position); const s = G.rng;
+    if (free) vel.copy(right).multiplyScalar(-.5 - s() * .5).addScaledVector(up, -.35).addScaledVector(dir, .2); else vel.copy(right).multiplyScalar(-.3 - s() * .4).addScaledVector(up, -.4).addScaledVector(dir, .3 + s() * .3); if (G.player.vel) vel.addScaledVector(G.player.vel, .8);
+    ev.weapon = W.cur; const t = landing(port, vel.y, 14); ev.pos.x += vel.x * t; ev.pos.z += vel.z * t; G.fx.magazine?.(port, vel, part, G.player.yaw); G.bus.emit('mag:drop', ev);
   }
   function endReload() { reload = null; A.reload = A.shell = null; W.reloading = null; seated = false; burst = 0; bloom = 0; G.bus.emit('reload:end', { weapon: W.cur }); }
 
@@ -85,29 +95,32 @@ export function createWeapons(G) {
     const hip = w.hip * (st.crouch ? .72 : 1) * (1 + mv * .35 + air * .9 + (st.slide ? .1 : 0)) + bloom, ads = w.ads * (1 + mv * .5 + air * 2) + (air ? .6 : 0) + bloom * (w.pellets ? .3 : .09); W.spread = lerp(hip, ads, a) + (P.sprintT ?? 0) * 1.6;
   }
   function shoot() {
-    const w = cfg(), id = W.cur, P = G.player, a = P.adsT ?? 0, st = P.st ?? {}; W.mag[id]--; A.since = 0; rest = 0; basis(); P.unprotect?.();
+    const w = cfg(), id = W.cur, P = G.player, a = P.adsT ?? 0, st = P.st ?? {}; W.mag[id]--; A.since = 0; const rest0 = rest; rest = 0; basis(); P.unprotect?.();
     place(muzzle, view.muzzle); if (scoped > .9) muzzle.copy(eye).addScaledVector(dir, .7).addScaledVector(up, -.09).addScaledVector(right, .02); const first = burst === 0;
+    G.fx.calibre = w.pellets ? .8 : id === 'longbow' ? 1.9 : id === 'hailstorm' ? 1.15 : id === 'sidekick' ? .9 : 1;
     if (w.projectile) { const d = scatter(W.spread * .5); tmp.copy(eye).addScaledVector(d, 160); const hit = G.combat.ray(eye, d, 160); if (hit) tmp.copy(hit.point); vel.copy(tmp).sub(muzzle).normalize(); if (vel.dot(d) < .9) vel.copy(d); G.combat.rocket({ pos: muzzle, vel: vel.multiplyScalar(w.speed), dmg: w.dmg, splash: w.splash, src: 'player', kind: w.projectile }); }
     else if (w.pellets) for (let i = 0; i < w.pellets; i++) { // even pattern: one in the middle, the rest in two rings, jittered
       const ring = i === 0 ? .12 : i < 4 ? .5 : .92, t = i * 2.399 + burst, r = Math.tan(W.spread * RAD) * ring * (.85 + G.rng() * .25), o = dirs[di = (di + 1) % dirs.length]; o.copy(dir).addScaledVector(right, Math.cos(t) * r).addScaledVector(up, Math.sin(t) * r).normalize(); G.combat.bullet({ o: eye, d: o, dmg: w.dmg, range: w.range, falloff: w.falloff, crit: w.crit * (G.mods?.crit ?? 1), pierce: 1, src: 'player', weapon: id, from: muzzle }); }
     else G.combat.bullet({ o: eye, d: scatter(W.spread), dmg: w.dmg, range: w.range, falloff: w.falloff, crit: w.crit * (G.mods?.crit ?? 1), pierce: (w.pierce ?? 1) + (G.mods?.pierce ?? 0), src: 'player', weapon: id, from: muzzle });
+    G.fx.calibre = 1;
     // recoil: the first shots of a burst climb hardest, long bursts wander sideways
     const i = burst++, climb = w.auto ? (i < 3 ? 1.25 : i < 10 ? 1 : i < 18 ? .72 : .5) : 1, k = (a > .5 ? .88 : 1) * (st.crouch ? .82 : 1) * (G.mods?.recoil ?? 1); P.kick((w.recoil[0] * climb * (.9 + G.rng() * .2)) * k, (DRIFT[i % DRIFT.length] * 1.15 + (G.rng() - .5) * .7) * w.recoil[1] * k); P.punch?.(clamp(w.recoil[0] * .32, .1, 1.3), (G.rng() - .5) * w.recoil[0] * .035);
     bloom = Math.min(w.hip * 1.1, bloom + w.hip * (w.auto ? .13 : .4)); A.heat = Math.min(1, A.heat + (w.spin ? .009 : w.auto ? .012 : w.pellets ? .14 : .06));
-    G.fx.muzzle?.(muzzle, dir, FLASH[id] ?? 'rifle', { vm: true }); view.fire(first); if (w.recoil[0] > 2) G.director?.shake?.(Math.min(.34, w.recoil[0] * .06));
-    if (w.pump || w.bolt) { workT = 0; ejected = false; } else if (!w.projectile) eject();
-    G.bus.emit('shot', { weapon: id, pos: muzzle.clone(), dir: dir.clone() });
+    G.fx.muzzle?.(muzzle, dir, FLASH[id] ?? 'rifle', { vm: true }); view.fire(first); if (w.recoil[0] > 2) G.director?.shake?.(Math.min(.34, w.recoil[0] * .06)); { const K = VIEW[id].punch, q = (1 - .4 * a) * (scoped > .5 ? .35 : 1); if (K) G.director?.punch?.(K[0] * q, K[1] * q * (G.rng() * 2 - 1)); }
+    shots = rest0 < .35 ? shots + 1 : 1; wisp = w.recoil[0] > 2 ? .9 : shots >= 4 ? Math.min(1, .3 + shots * .04) : 0; wispT = .06;
+    if (w.pump || w.bolt) { workT = 0; ejected = clacked = false; } else if (!w.projectile) eject();
+    G.bus.emit('shot', { weapon: id, pos: muzzle.clone(), dir: dir.clone(), left: W.mag[id], size: magOf(w) });
     if (W.mag[id] <= 0) autoT = w.pump || w.bolt ? 60 / w.rof * .25 : .22;
   }
   function eject() {
     const w = cfg(); if (scoped > .9) return; basis(); view.port(port, ref); port.multiplyScalar(1.9).applyQuaternion(ref.quaternion).add(ref.position); const s = G.rng; if (W.cur === 'hailstorm') vel.copy(right).multiplyScalar(1.9 + s() * .8).addScaledVector(up, -.5).addScaledVector(dir, .3); else vel.copy(right).multiplyScalar(2.2 + s() * 1.1).addScaledVector(up, 1.5 + s() * .9).addScaledVector(dir, -.5 - s() * .6);
-    if (G.player.vel) vel.add(G.player.vel); G.fx.shell?.(port, vel, w.ammo === 'shells' ? 'shells' : W.cur === 'longbow' ? 'heavy' : W.cur === 'sidekick' ? 'pistol' : 'rounds');
+    if (G.player.vel) vel.add(G.player.vel); const kind = w.ammo === 'shells' ? 'shells' : W.cur === 'longbow' ? 'heavy' : W.cur === 'sidekick' ? 'pistol' : 'rounds'; G.fx.shell?.(port, vel, kind); ev.kind = kind; const t = landing(port, vel.y, 14); ev.pos.x += vel.x * t; ev.pos.z += vel.z * t; G.bus.emit('brass', ev);
   }
-  function dry() { if (dryLock) return; dryLock = true; A.trigger = true; G.bus.emit('dryfire', { weapon: W.cur }); view.bump(.8, -.4); }
+  function dry() { if (dryLock) return; dryLock = true; A.trigger = true; G.bus.emit('dryfire', { weapon: W.cur }); view.beat('dry'); }
 
   // ---- melee, grenades ---------------------------------------------------------------------
   function startMelee() {
-    if (meleeT >= 0 || nadeT >= 0 || G.player.st?.mantle) return; cancelReload(); swap = null; meleeT = 0; meleeDone = false; basis(); // a target just out of reach pulls you in
+    if (meleeT >= 0 || nadeT >= 0 || G.player.st?.mantle) return; cancelReload(); swap = null; meleeT = 0; meleeDone = false; G.bus.emit('melee:swing', { weapon: W.cur }); basis(); // a target just out of reach pulls you in
     const e = target(4.2, .82); if (e) { const p = G.player; tmp.copy(e.pos).sub(p.pos).setY(0); const d = tmp.length() - e.radius; if (d > 1.2) { tmp.normalize().multiplyScalar(Math.min(8.5, d * 3.4)); p.vel.x = tmp.x; p.vel.z = tmp.z; } }
   }
   function target(range, cone) { let best = null, bs = -1; for (const e of G.enemies.list ?? []) { if (e.dead) continue; tmp.copy(e.pos); tmp.y += e.height * .5; tmp.sub(eye); const d = tmp.length() - e.radius; if (d > range) continue; const k = tmp.normalize().dot(dir); if (k > (d < 1 ? .3 : cone) && k > bs) { bs = k; best = e; } } return best; }
@@ -165,11 +178,12 @@ export function createWeapons(G) {
       if (cool < 0) cool = 0; if (rest > step * 1.6 + .05) burst = Math.max(0, burst - dt * 26); if (rest > .4) burst = 0; else burst = Math.ceil(burst);
       if (autoT > 0 && (autoT -= dt) <= 0 && W.mag[id] <= 0) startReload(); else if (on && !build && W.mag[id] <= 0 && !reload && autoT <= 0 && rest > .5 && !swap && A.lower <= 0 && meleeT < 0 && nadeT < 0 && canReload()) startReload();
       // pump and bolt run on the clock of the shot
-      if (workT >= 0) { const len = Math.min(1.1, step * .98); const a = workT; workT += dt / len; const at = w.pump ? .34 : VIEW.longbow.work.eject; if (!ejected && a < at && workT >= at) { ejected = true; eject(); G.bus.emit('reload:beat', { weapon: id, name: w.pump ? 'pump' : 'bolt' }); if (w.bolt && scoped > .5) P.punch?.(.35, -.02); } if (workT >= 1) workT = -1; }
+      if (workT >= 0) { const len = Math.min(1.1, step * .98); const a = workT; workT += dt / len; const at = w.pump ? .34 : VIEW.longbow.work.eject, snd = w.pump ? CLACK.pump : CLACK.bolt, B1 = w.pump ? .36 : .54, B2 = w.pump ? .62 : .68; if (!clacked && workT >= snd) { clacked = true; G.bus.emit('reload:beat', { weapon: id, name: w.pump ? 'pump' : 'bolt' }); } if (!ejected && a < at && workT >= at) { ejected = true; eject(); if (w.bolt && scoped > .5) P.punch?.(.35, -.02); } if (a < B1 && workT >= B1) view.beat('pumpback', scoped > .5 ? .5 : 1); if (a < B2 && workT >= B2) view.beat('pumpfwd', scoped > .5 ? .5 : 1); if (workT >= 1) workT = -1; }
       bloom = Math.max(0, bloom - dt * (w.hip * (rest < step * 1.2 ? .55 : 3.4) + bloom * 2.2)); A.heat = Math.max(0, A.heat - dt * (rest > .3 ? .2 : .05));
       A.trigger = hold && ready && (w.auto ? W.mag[id] > 0 : A.since < .12);
     }
     A.reload = reload && !reload.shell ? rl : null; A.shell = reload?.shell ? sh : null; if (!reload) W.reloading = null; A.work = workT >= 0 ? workT : null; A.locked = W.mag[W.cur] <= 0; A.mag = W.mag[W.cur] ?? 0; A.melee = meleeT >= 0 ? meleeT : null; A.nade = nadeT >= 0 ? nadeT : null;
+    if (wisp > 0 && dt > 0) { if (swap || reload || toolOn || !A.visible) wisp = 0; else if (rest > .07 && (wispT -= dt) <= 0) { wispT = .05; wisp -= .055; basis(); place(muzzle, view.muzzle); G.fx.wisp?.(muzzle, dir, Math.min(1, wisp) * (1 - .7 * smoothstep(P.adsT ?? 0, 0, 1))); } } // the barrel breathes out after a burst
     W.heat = A.heat; W.busy = meleeT >= 0 || nadeT >= 0 || rest < .12; computeSpread();
     // glass: past ~85% aim the eye is behind the scope and the overlay takes over
     const w = cfg(); scoped = w.scope && A.visible && !toolOn ? smoothstep(P.adsT ?? 0, .8, .97) : 0; A.scoped = scoped; G.post.set?.('scope', scoped);

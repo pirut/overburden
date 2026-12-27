@@ -150,8 +150,8 @@ export function createFactory(G) {
   F.repair = (e, amount) => { if (!e || !entities.has(e.id) || e.hp <= 0 || e.hp >= e.maxHp) return 0; const n = Math.min(amount, e.maxHp - e.hp); e.hp += n; emit('ent:repair', { ent: e, amount: n }); return n; };
 
   // ---- by hand -------------------------------------------------------------------------------------------
-  F.insertByHand = (e, id, n = 1) => { if (!e || !entities.has(e.id) || !S.auth()) return 0; let k = 0; while (k < n && stock[id] >= 1 && accepts(S, e, id, true)) { stock[id]--; if (e.type === 'core') { stock[id]++; break; } give(S, e, id); k++; } return k; };
-  F.accepts = (e, id) => accepts(S, e, id, true); F.suits = (e, id) => suits(S, e, id);
+  F.insertByHand = (e, id, n = 1) => { if (!e || !entities.has(e.id) || !S.auth()) return 0; let k = 0; while (k < n && stock[id] >= 1 && accepts(S, e, id, true, true)) { stock[id]--; if (e.type === 'core') { stock[id]++; break; } give(S, e, id); k++; } return k; };
+  F.accepts = (e, id) => accepts(S, e, id, true, true); F.suits = (e, id) => suits(S, e, id);
   F.handCraft = (id, n = 1) => {
     const r = RECIPES[id]; if (!r || id === 'recycle' || !(n >= 1) || !S.auth()) return 0; n = Math.floor(n);
     if (!craftQueue.length && !M.affordable(id)) return 0;

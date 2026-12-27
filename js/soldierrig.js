@@ -3,6 +3,7 @@
 //
 //  - Feet are locked to the world: a planted foot does not move until its next step, at any speed or direction.
 //  - Both hands hold the gun by IK and the spine twists between hips and aim.
+//  - A hit lands where the round did: head snaps, shoulder swings round, leg buckles. The fall starts from the same spot.
 //  - Ragdoll: 13 points on sticks. It starts from the exact pose with its velocity, falls, settles and is then frozen,
 //    so bodies never jitter. A knockdown uses the same ragdoll and blends back to standing.
 //
@@ -40,7 +41,7 @@ export function createRig(G, { height = () => 0, step } = {}) {
   // ---- a soldier's private animation state (hinge: last hinge axis of arm L R, leg L R) ---------------------------------------------------------------------------
   function newRig(e, k) {
     const h = (e.look * 97) % 1; e.k = k; e.P = new Float32Array(k.stride); e.size = SCALE[e.type] * (.965 + h * .07) * (e.elite ? 1.03 : 1) * (e.tall ?? 1); e.feet = new Float64Array(16); e.HP = new Float32Array(24); e.held = [0, 0]; e.hinge = new Float32Array(12); e.mz = new Float32Array(3);
-    e.a = { hip: e.yaw, turning: 0, phase: h, mv: 0, cr: 0, sl: 0, spr: 0, am: 0, rx: 0, act: 0, air: 0, lean: 0, fwd: 0, roll: 0, kick: 0, kneel: 0, seed: h * 10, flP: 0, vP: 0, flR: 0, vR: 0, flY: 0, vY: 0, last: 0, from: null, g: null, h: new Float64Array(6), hOn: [0, 0], lw: 0, rw: 0 };
+    e.a = { hip: e.yaw, turning: 0, phase: h, mv: 0, cr: 0, sl: 0, spr: 0, am: 0, rx: 0, act: 0, air: 0, lean: 0, fwd: 0, roll: 0, kick: 0, kneel: 0, seed: h * 10, flP: 0, vP: 0, flR: 0, vR: 0, flY: 0, vY: 0, nod: 0, vN: 0, dip: 0, hit: { x: 0, y: 0, z: 0, at: -9, near: 9, gun: '' }, last: 0, from: null, g: null, h: new Float64Array(6), hOn: [0, 0], lw: 0, rw: 0 };
     for (let i = 0; i < N; i++) e.P[i * 16 + 13] = 1; plant(e);
   }
   function plant(e) { const f = e.feet, c = cos(e.yaw), s = sin(e.yaw); for (let i = 0; i < 2; i++) { const o = i * 8, hx = (i ? .13 : -.13) * e.size, hz = (i ? .13 : -.12) * e.size; f[o] = e.pos.x + c * hx + s * hz; f[o + 2] = e.pos.z - s * hx + c * hz; f[o + 1] = height(f[o], f[o + 2]); f[o + 6] = 0; f[o + 7] = 0; } }
@@ -63,6 +64,16 @@ export function createRig(G, { height = () => 0, step } = {}) {
   // Tools ride flat against whatever he has on his back: the saw blade down and slanted, the mortar tube across.
   const strap = (e, m, o, chest) => { const z = e.back ?? .16; e.type === 'sapper' ? child(m, o, chest, -.1, .2, z + .09, -PI / 2, -1.15, 0) : child(m, o, chest, .02, .06, z + .07, 0, 0, .62); };
 
+  // ---- being hit ------------------------------------------------------------------------------------------------------
+  // enemies.js gives every hit a push along the bullet; this adds what depends on where it landed. x y z are kept relative to his feet.
+  const CALIBRE = { sidekick: .85, kestrel: .95, hailstorm: 1.15, longbow: 1.3, brute: 1, melee: 1.05 };
+  G.bus?.on?.('enemy:hit', ({ enemy: e, point: p, by, weapon, amount = 10, weak, killed, explosive }) => {
+    const a = e?.a; if (!a?.hit || !e.soldier || !p || explosive) return; const H = a.hit, sz = e.size || 1, from = by !== undefined ? G.players?.byId?.(by)?.pos : null; H.x = p.x - e.pos.x; H.y = p.y - e.pos.y; H.z = p.z - e.pos.z; H.at = G.time.now; H.gun = weapon; H.near = from ? hypot(p.x - from.x, p.z - from.z) : 9; if (killed || !from) return;
+    let dx = e.pos.x - from.x, dz = e.pos.z - from.z; const l = hypot(dx, dz) || 1, h = H.y / sz, k = clamp(amount / 45, .3, 1.5) / (e.type === 'heavy' ? 1.5 : 1); dx /= l; dz /= l; const c = cos(e.yaw), s = sin(e.yaw), side = H.x * c - H.z * s, back = -(dx * s + dz * c);
+    a.vY += clamp(H.z * dx - H.x * dz, -.25, .25) * k * 38; // the side that was hit goes with the round
+    if (weak || h > 1.5) { a.vN -= back * k * 9; a.vR += clamp(side * 10, -1, 1) * k * 1.5; } else if (h < .85) { a.dip = min(1, a.dip + k * .85); a.vP += back * k * 5; a.vR += (side > 0 ? 1 : -1) * k * 2.6; } else a.vN += back * k * 4;
+  });
+
   // ---- the animator ---------------------------------------------------------------------------------------------------
   function pose(e, dt) {
     D = e.dim ?? DIM; held = e.held; hinge = e.hinge; const a = e.a, P = e.P, t = G.time.now, sz = e.size, st = e.st, u = e.stK, vx = e.vel.x / sz, vz = e.vel.z / sz, sp = hypot(vx, vz), d = q => 1 - exp(-q * dt), f = e.feet, H = HOLD[e.type], heavy = e.type === 'heavy';
@@ -72,6 +83,7 @@ export function createRig(G, { height = () => 0, step } = {}) {
     a.am += ((e.aim > .5 || mount ? 1 : 0) - a.am) * d(9); a.rx += ((e.calm ? 1 : 0) - a.rx) * d(4); a.act += ((busy ? 1 : 0) - a.act) * d(9); a.kneel += ((free && st !== A.TALK ? 1 : 0) - a.kneel) * d(7);
     a.cr += (max(e.crouch, a.kneel, st === A.STAGGER ? .3 : 0) - a.cr) * d(9); a.lean += ((busy ? 0 : e.lean) - a.lean) * d(7); a.kick = e.rec; e.rec *= exp(-dt * 17); e.flash *= exp(-dt * 14); if (e.flash < .01) e.flash = 0;
     if (a.vP || a.vR || a.vY || a.flP || a.flR || a.flY) { const s1 = min(dt, .04); a.vP += (-a.flP * 210 - a.vP * 17) * s1; a.flP = clamp(a.flP + a.vP * s1, -.75, .75); a.vR += (-a.flR * 210 - a.vR * 17) * s1; a.flR = clamp(a.flR + a.vR * s1, -.75, .75); a.vY += (-a.flY * 210 - a.vY * 17) * s1; a.flY = clamp(a.flY + a.vY * s1, -.75, .75); if (abs(a.flP) + abs(a.flR) + abs(a.flY) + (abs(a.vP) + abs(a.vR) + abs(a.vY)) * .02 < .002) a.vP = a.vR = a.vY = a.flP = a.flR = a.flY = 0; }
+    if (a.vN || a.nod) { const s1 = min(dt, .04); a.vN += (-a.nod * 260 - a.vN * 19) * s1; a.nod = clamp(a.nod + a.vN * s1, -.6, .6); if (abs(a.nod) + abs(a.vN) * .02 < .002) a.nod = a.vN = 0; } if (a.dip) { a.dip *= exp(-dt * 5.5); if (a.dip < .01) a.dip = 0; }
     const look = e.yaw + clamp(wrap(e.aimY - e.yaw), -1.25, 1.25) * a.am, fx = -sin(look), fz = -cos(look), rx = cos(look), rz = -sin(look), vf = vx * fx + vz * fz, vr = vx * rx + vz * rz, pitch = clamp(e.aimP, -1.1, 1.1) * a.am;
 
     // hips turn part way toward the run direction and trail behind the aim when standing
@@ -99,7 +111,7 @@ export function createRig(G, { height = () => 0, step } = {}) {
 
     // pelvis
     const grd = 1 - max(a.air, a.sl), bob = -cos((a.phase - duty / 2) * TAU * 2) * lerp(lerp(.022, .045, a.spr), .012, a.cr) * a.mv * grd, br = sin(t * (1.5 + a.am * .5) + a.seed), idle = 1 - a.mv;
-    let h = lerp(.955 - a.mv * .05 - a.spr * .02, heavy ? .62 : .50, a.cr); h = lerp(h, .27, a.sl); h = lerp(h, .86, a.air * (1 - a.sl)); h += bob + br * .003 + clamp(low, -.4, 0) * .8 * grd; if (st === A.SQUAT) h -= .08 * a.act;
+    let h = lerp(.955 - a.mv * .05 - a.spr * .02, heavy ? .62 : .50, a.cr); h = lerp(h, .27, a.sl); h = lerp(h, .86, a.air * (1 - a.sl)); h += bob + br * .003 + clamp(low, -.4, 0) * .8 * grd; if (st === A.SQUAT) h -= .08 * a.act; if (a.dip) h -= a.dip * .15 * (1 - a.cr * .6) * grd;
     const lt = clamp(vf * .024, -.09, .13) + a.spr * .2 + a.cr * (.22 + a.kneel * .16) - a.sl * .62 + a.air * .5; a.fwd += (lt - a.fwd) * d(9); a.roll += (clamp(vr * .018, -.1, .1) - a.roll) * d(8);
     const tw = sin(ph) * lerp(.1, .22, a.spr) * a.mv * grd, sway = idle * grd, wx = sin(t * .47 + a.seed * 3) * .018 * sway, ls = a.lean * .17 + wx, hipY = a.hip + tw, stg = st === A.STAGGER ? sin(min(1, u * 1.6) * PI) : 0;
     F(W, PEL, Rx * (sin(ph + .6) * .02 * a.mv + ls) - Fx * (a.cr * .09 + stg * .06), h - abs(a.lean) * .04, Rz * (sin(ph + .6) * .02 * a.mv + ls) - Fz * (a.cr * .09 + stg * .06), hipY, -a.fwd * .72 + a.flP * .35 + stg * .1, -a.roll - a.lean * .1 + sin(ph) * .04 * a.mv + a.flR * .35 - wx * 1.6);
@@ -110,7 +122,7 @@ export function createRig(G, { height = () => 0, step } = {}) {
     child(W, SPI, PEL, 0, D.spine, 0, wrap(cy - hipY) * .45, (cp - (-a.fwd * .72)) * .45, (cr + a.roll) * .45); F(W, CHE, px(W, SPI, 0, D.chest - D.spine, 0), py(W, SPI, 0, D.chest - D.spine, 0), pz(W, SPI, 0, D.chest - D.spine, 0), cy, cp, cr);
     // head: looks where he aims, scans when calm, drops when hit
     const scan = a.rx * (1 - a.am) * (sin(t * .31 + a.seed) * .55 + sin(t * .83 + a.seed * 2) * .2), nx = px(W, CHE, 0, D.neck, 0), ny = py(W, CHE, 0, D.neck, 0), nz = pz(W, CHE, 0, D.neck, 0);
-    F(W, HED, nx + fx * (.012 + a.am * .03), ny - a.am * .022, nz + fz * (.012 + a.am * .03), look + scan - a.am * .05 + a.flY * .5, pitch * .85 - .03 - a.spr * .05 + a.flP * .8 - stg * .25 - reach * .45 - (st === A.SQUAT ? .3 : 0), -a.am * .16 * (heavy || mount ? 0 : 1) - a.lean * .12 + a.flR * .7);
+    F(W, HED, nx + fx * (.012 + a.am * .03), ny - a.am * .022, nz + fz * (.012 + a.am * .03), look + scan - a.am * .05 + a.flY * .5, pitch * .85 - .03 - a.spr * .05 + a.flP * .8 + a.nod - stg * .25 - reach * .45 - (st === A.SQUAT ? .3 : 0), -a.am * .16 * (heavy || mount ? 0 : 1) - a.lean * .12 + a.flR * .7);
     put(P, O.pelvis, W, PEL); put(P, O.spine, W, SPI); put(P, O.chest, W, CHE); put(P, O.head, W, HED);
 
     // legs
@@ -183,8 +195,11 @@ export function createRig(G, { height = () => 0, step } = {}) {
   function limp(e, kx = 0, ky = 0, kz = 0, twist = 0) { // start from the drawn pose; k = push in m/s at chest height
     D = e.dim ?? DIM; const P = e.P, sz = e.size, p = new Float64Array(39), q = new Float64Array(39), at = (i, o, x, y, z) => { p[i * 3] = px(P, o, x, y, z); p[i * 3 + 1] = py(P, o, x, y, z); p[i * 3 + 2] = pz(P, o, x, y, z); }, org = (i, o) => { p[i * 3] = P[o + 3]; p[i * 3 + 1] = P[o + 7]; p[i * 3 + 2] = P[o + 11]; };
     org(0, O.thighL); org(1, O.thighR); org(2, O.armL); org(3, O.armR); at(4, O.head, 0, .13, 0); org(5, O.foreL); at(6, O.foreL, 0, -D.fore, 0); org(7, O.foreR); at(8, O.foreR, 0, -D.fore, 0); org(9, O.shinL); org(10, O.footL); org(11, O.shinR); org(12, O.footR);
-    const base = e.pos.y, len = STICK.map(([i, j]) => hypot(p[i * 3] - p[j * 3], p[i * 3 + 1] - p[j * 3 + 1], p[i * 3 + 2] - p[j * 3 + 2])), dt = 1 / 60;
-    for (let i = 0; i < 13; i++) { const hgt = clamp((p[i * 3 + 1] - base) / (1.5 * sz), 0, 1.15), s = (i === 0 || i === 2 || i === 5 || i === 6 || i === 9 || i === 10) ? -1 : 1, rx = cos(e.yaw), rz = -sin(e.yaw), fw = s * twist * hgt; q[i * 3] = p[i * 3] - (e.vel.x * .85 + kx * hgt - sin(e.yaw) * fw) * dt; q[i * 3 + 1] = p[i * 3 + 1] - (e.vel.y * .5 + ky * hgt) * dt; q[i * 3 + 2] = p[i * 3 + 2] - (e.vel.z * .85 + kz * hgt - cos(e.yaw) * fw) * dt; void rx; void rz; }
+    const base = e.pos.y, len = STICK.map(([i, j]) => hypot(p[i * 3] - p[j * 3], p[i * 3 + 1] - p[j * 3 + 1], p[i * 3 + 2] - p[j * 3 + 2])), dt = 1 / 60, H = e.a?.hit, shot = H && G.time.now - H.at < .2 && hypot(kx, kz) > .3;
+    // A shot shares its push between the whole man and the few joints around the hole. A shotgun at arm's length throws; across a yard it only drops him.
+    let all = 1, part = 0, sum = 1, wt = null, evx = e.vel.x, evz = e.vel.z; if (shot) { const l0 = hypot(kx, kz), along = (evx * kx + evz * kz) / l0, over = max(0, along - 1); evx -= kx / l0 * over; evz -= kz / l0 * over; // every pellet has already shoved him once: do not count that twice
+      let c = CALIBRE[H.gun] ?? .9; if (H.gun === 'brute') c = lerp(1.15, .6, clamp((H.near - 3) / 12)); kx *= c; ky = ky * c + (H.gun === 'brute' ? c - .6 : 0); kz *= c; all = .62; part = 2.5; sum = 0; wt = new Float64Array(13); for (let i = 0; i < 13; i++) { const x = p[i * 3] - e.pos.x - H.x, y = p[i * 3 + 1] - base - H.y, z = p[i * 3 + 2] - e.pos.z - H.z; sum += wt[i] = exp(-(x * x + y * y + z * z) / (.075 * sz * sz)); } sum = max(1, sum); const l = hypot(kx, kz) || 1; twist += clamp((H.z * kx - H.x * kz) / l, -.25, .25) * 11; }
+    for (let i = 0; i < 13; i++) { const hgt = clamp((p[i * 3 + 1] - base) / (1.5 * sz), 0, 1.15), s = (i === 0 || i === 2 || i === 5 || i === 6 || i === 9 || i === 10) ? -1 : 1, fw = s * twist * hgt, m = min(1.6, hgt * all + (wt ? part * wt[i] / sum : 0)); q[i * 3] = p[i * 3] - (evx * .85 + kx * m - sin(e.yaw) * fw) * dt; q[i * 3 + 1] = p[i * 3 + 1] - (e.vel.y * .5 + ky * min(1.15, m)) * dt; q[i * 3 + 2] = p[i * 3 + 2] - (evz * .85 + kz * m - cos(e.yaw) * fw) * dt; }
     const g = O.gun, r = { p, q, len, t: 0, acc: 0, sz, still: false, yaw: e.yaw, gun: { v: [e.vel.x + kx * .5 + (G.rng() - .5), 1.4 + ky * .4, e.vel.z + kz * .5 + (G.rng() - .5)], w: (G.rng() - .5) * 5, on: false }, kick: ky };
     r.gunHad = P[g] !== 0 || P[g + 1] !== 0; e.rag = r; return r;
   }

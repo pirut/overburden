@@ -90,6 +90,7 @@ function createPainter(G, V) {
     // what they know about, and what of theirs is on the road
     for (const q of G.command?.known ?? []) { at(q.x, q.z); if (rimmed(9 * u) && !big && !tac) continue; mark('eye', (big ? 9 : 7) * u, '#ff7a2e'); }
     for (const q of G.command?.movers ?? []) { if (!at(q.x, q.z)) continue; if (q.kind === 'convoy') mark('truck', (big ? 9 : 6.5) * u, '#ffb347'); else { c.save(); c.translate(X, Y); c.rotate(rot + q.a + Math.PI / 2); tri((big ? 6.5 : 5) * u, q.kind === 'raid' ? RED : '#ff9a8a'); c.restore(); } }
+    for (const v of G.vehicles?.mine ?? []) if (v !== p.ride && at(v.x, v.z)) { rimmed(8 * u); mark(v.kind, (big ? 11 : 7) * u, '#fff'); }
     // roads into home: outlines, and solid and pulsing where the next assault comes from
     const gate = (g, r, fill) => { c.save(); c.translate(X, Y); c.rotate(rot + Math.atan2(g.z - home.z, g.x - home.x) - Math.PI / 2); c.beginPath(); c.moveTo(0, -r); c.lineTo(r, r * .7); c.lineTo(-r, r * .7); c.closePath(); if (fill) { c.fillStyle = fill; c.fill(); c.strokeStyle = DARK; } else c.strokeStyle = BONE; c.stroke(); c.restore(); };
     if (tac || big) for (const g of V.gates()) if (!coming.includes(g) && at(g.x, g.z)) { gate(g, 5 * u); if (big && k > .7) label(S(g.name), 14 * u, 'rgba(228,223,210,.75)'); }

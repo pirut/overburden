@@ -105,7 +105,7 @@ export function createAvatars(G) {
     if (st.slide && a.slide < .02 && speedy(a)) G.audio.play?.('slide', { pos: p.pos, vol: .8 }); if (a.slide > .5 && !p.actor && (a.puff = (a.puff ?? 0) - dt) <= 0) { a.puff = .07; G.fx.dust?.(p.pos, .5); }
     if (a.dead) a.dead += dt; a.spawn = min(1, a.spawn + dt * 1.9);
     if (a.dead > 3.6 || (!p.alive && !a.dead)) { if (a.root.visible && a.dead) { G.fx.ring?.(p.pos, 1, 0xbfe6ff); G.fx.smoke?.(t1.copy(p.pos).setY(p.pos.y + .3), .8, .8, 0xcfd8de); } a.root.visible = false; return false; }
-    a.root.visible = true;
+    a.root.visible = !p.ride; // whoever drives is inside
     if (p.hp < a.hp - .5) a.hurt = 1; a.hp = p.hp; a.hurt = max(0, a.hurt - dt * 5);
 
     const speed = hypot(a.v.x, a.v.z), yaw = p.yaw, pitch = clamp(p.pitch ?? 0, -1.35, 1.35), airborne = st.grounded === false && !st.mantle;

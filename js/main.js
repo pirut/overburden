@@ -13,7 +13,7 @@ import { createSupply } from './supply.js';
 import { createNet } from './net.js';
 
 const Q = new URLSearchParams(location.search), only = Q.get('only')?.split(','), stubbed = Q.get('stub')?.split(',') ?? [], testing = Q.has('test');
-const MODULES = ['audio', 'world', 'fx', 'post', 'player', 'weapons', 'factory', 'build', 'factoryview', 'turrets', 'enemies', 'avatars', 'waves', 'objectives', 'attract', 'finale', 'rebuild', 'plans', 'defences', 'radio', 'voice', 'convoys', 'command', 'ui', 'story'];
+const MODULES = ['audio', 'world', 'fx', 'post', 'player', 'weapons', 'factory', 'build', 'factoryview', 'turrets', 'enemies', 'avatars', 'waves', 'objectives', 'attract', 'finale', 'rebuild', 'plans', 'defences', 'radio', 'voice', 'convoys', 'vehicles', 'command', 'ui', 'story'];
 const progress = (f, text) => dispatchEvent(new CustomEvent('boot', { detail: { f, text } }));
 
 async function boot() {
@@ -42,7 +42,7 @@ async function boot() {
   G.players.init();
   const setMode = mode => { const prev = G.state.mode; if (prev === mode) return; G.state.mode = mode; G.bus.emit('mode', { mode, prev }); };
   G.setMode = setMode;
-  const resetAll = () => { for (const k of ['combat', 'research', 'streaks', 'director', 'world', 'fx', 'factory', 'build', 'turrets', 'enemies', 'waves', 'weapons', 'player', 'objectives', 'story', 'finale', 'rebuild', 'plans', 'radio', 'command']) G[k].reset?.(); Object.assign(G.state, { phase: 'build', wave: 0, timer: cfg.WAVES.first, kills: 0, myKills: 0, weakKills: 0, score: 0, streakScore: 0, rank: 1, time: 0, pressure: 1, camps: 0, result: null, diff: G.settings.diff in cfg.DIFFS ? G.settings.diff : 'regular' }); G.state.timer = Math.round(cfg.WAVES.first * cfg.DIFFS[G.state.diff].gap); };
+  const resetAll = () => { for (const k of ['combat', 'research', 'streaks', 'director', 'world', 'fx', 'factory', 'build', 'turrets', 'enemies', 'waves', 'weapons', 'player', 'objectives', 'story', 'finale', 'rebuild', 'plans', 'radio', 'vehicles', 'command']) G[k].reset?.(); Object.assign(G.state, { phase: 'build', wave: 0, timer: cfg.WAVES.first, kills: 0, myKills: 0, weakKills: 0, score: 0, streakScore: 0, rank: 1, time: 0, pressure: 1, camps: 0, result: null, diff: G.settings.diff in cfg.DIFFS ? G.settings.diff : 'regular' }); G.state.timer = Math.round(cfg.WAVES.first * cfg.DIFFS[G.state.diff].gap); };
   G.resetAll = resetAll;
   // Start a run. data = a save from G.save.read(), or nothing for a new game.
   // prepare = extra setup for a joined co-op match.
@@ -52,7 +52,7 @@ async function boot() {
     if (G.deploying) return; G.deploying = true; G.audio.unlock?.(); G.attract.stop?.(); G.enemies.reset?.(); G.factory.reset?.();
     const want = G.makeSeed(data?.seed ?? seed); if (want !== G.seed || gen !== (G.world.gen ?? 2)) { G.seed = want; G.bus.emit('world:loading', { f: 0 }); await new Promise(r => setTimeout(r, 40)); try { await G.world.generate?.(want, f => G.bus.emit('world:loading', { f }), gen); } catch (e) { console.error('[world]', e); } }
     G.bus.emit('world:ready', { seed: G.seed }); G.deploying = false; resetAll(); prepare?.();
-    if (data) try { G.world.load?.(data.world); G.enemies.loadCamps?.(data.camps); G.factory.load(data.factory); G.research.load(data.research); G.streaks.load(data.streaks); G.waves.load?.(data.waves); Object.assign(G.state, { diff: 'regular' }, data.state); for (const w of data.weapons.owned) G.weapons.give(w); Object.assign(G.weapons.mag, data.weapons.mag); Object.assign(G.weapons.reserve, data.weapons.reserve); G.weapons.equip(data.weapons.cur); G.objectives.load?.(data.objectives); G.story.load?.(data.story); G.finale.load?.(data.finale); G.rebuild.load?.(data.lost); G.plans.load(data.plans); G.command.load(data.command); } catch (e) { console.error('[load]', e); resetAll(); }
+    if (data) try { G.world.load?.(data.world); G.enemies.loadCamps?.(data.camps); G.factory.load(data.factory); G.research.load(data.research); G.streaks.load(data.streaks); G.waves.load?.(data.waves); Object.assign(G.state, { diff: 'regular' }, data.state); for (const w of data.weapons.owned) G.weapons.give(w); Object.assign(G.weapons.mag, data.weapons.mag); Object.assign(G.weapons.reserve, data.weapons.reserve); G.weapons.equip(data.weapons.cur); G.objectives.load?.(data.objectives); G.story.load?.(data.story); G.finale.load?.(data.finale); G.rebuild.load?.(data.lost); G.plans.load(data.plans); G.vehicles.load(data.vehicles); G.command.load(data.command); } catch (e) { console.error('[load]', e); resetAll(); }
     setMode('infil'); G.input.lock();
     G.director.infil(() => { setMode('play'); if (!data) G.save.write(); G.bus.emit('phase', { phase: G.state.phase }); if (!G.input.locked) G.input.lock(); });
   };
@@ -79,7 +79,7 @@ async function boot() {
     const t = G.time, play = G.state.mode === 'play', live = play || G.state.mode === 'menu' || G.state.mode === 'infil' || G.state.mode === 'over'; t.dt = dt; if (live) t.now += dt; if (play) G.state.time += dt;
     if (play && !G.ui.blocking) { if (I.pressed('Tab')) G.director.setView(G.view === 'fps' ? 'tactical' : 'fps'); if (I.pressed('KeyN')) G.waves.callEarly(); }
     if (live) {
-      G.player.update(dt); G.weapons.update(dt); G.build.update(dt); G.factory.update(dt); G.turrets.update(dt); if (play && G.auth) G.waves.update(dt); G.enemies.update(dt); G.combat.update(dt); G.supply.update(dt); G.streaks.update(dt); G.research.update(dt); G.objectives.update?.(dt); G.story.update?.(dt); G.finale.update?.(dt); G.rebuild.update?.(dt); G.plans.update(dt); G.defences.update?.(dt); G.radio.update(dt); G.command.update(dt); G.convoys.update(dt); G.attract.update?.(dt);
+      G.player.update(dt); G.weapons.update(dt); G.build.update(dt); G.factory.update(dt); G.turrets.update(dt); if (play && G.auth) G.waves.update(dt); G.enemies.update(dt); G.combat.update(dt); G.supply.update(dt); G.streaks.update(dt); G.research.update(dt); G.objectives.update?.(dt); G.story.update?.(dt); G.finale.update?.(dt); G.rebuild.update?.(dt); G.plans.update(dt); G.defences.update?.(dt); G.radio.update(dt); G.command.update(dt); G.convoys.update(dt); G.vehicles.update(dt); G.attract.update?.(dt);
       G.world.update(dt); G.factoryview.update(dt); G.avatars.update(dt); G.fx.update(dt);
     }
   };

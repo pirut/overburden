@@ -9,20 +9,21 @@
 // call is a harmless no-op, until unlock() has been called from a user gesture. Other modules may also call:
 //   play(name, {pos, vol, pitch})        one-shot. Names are in SOUNDS; ALIAS maps the obvious guesses. Unknown names do nothing (see stats().missing).
 //   loop(key, name, {pos, vol, pitch})   call every frame; it fades out by itself 0.15 s after the last call.
+//   Vehicles: tank_cannon autocannon mounted_mg veh_ricochet veh_explode, and the loops eng_truck eng_apc eng_tank tracks turret_turn (pitch = revs or speed)
 //   music(state) · setVolumes() · unlock() · stats() · duck(0..1)
 import { SOUNDS, render, space, hash } from './synth.js';
 import { createMusic } from './music.js';
 
 const VOICES = 48, SPARES = 12, LOOP_HOLD = .15, NONE = {};
-const { min, max, abs, hypot, sqrt, exp, pow, floor, sin, log10 } = Math;
+const { min, max, abs, hypot, sqrt, exp, pow, floor, sin, cos, log10, PI } = Math;
 const clamp = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x, mix = (a, b, t) => a + (b - a) * t;
 
 // Names other modules might reasonably try
 const ALIAS = {
-  shot: 'kestrel', gun: 'kestrel', rifle: 'kestrel', pistol: 'sidekick', shotgun: 'brute', sniper: 'longbow', minigun: 'hail_fire', hailstorm: 'hail_fire', rocket: 'anvil', autogun: 'turret', arc: 'tesla', zap: 'tesla',
+  shot: 'kestrel', gun: 'kestrel', rifle: 'kestrel', pistol: 'sidekick', shotgun: 'brute', sniper: 'longbow', minigun: 'hail_fire', rocket: 'anvil', autogun: 'turret', arc: 'tesla', zap: 'tesla',
   explosion: 'exp_rocket', explode: 'exp_rocket', grenade: 'exp_grenade', hitmarker: 'hit', headshot: 'hit_weak', weak: 'hit_weak', click: 'ui_click', hover: 'ui_hover', open: 'ui_open', close: 'ui_close', error: 'deny', build: 'place', unplace: 'remove',
   footstep: 'step_snow', step: 'step_snow', step_ore: 'step_rock', step_ground: 'step_snow', step_dust: 'step_sand', step_gravel: 'step_rock', step_ice: 'step_snow', step_wet: 'step_mud', step_concrete: 'step_rock', step_moss: 'step_grass', step_leaves: 'step_grass',
-  impact: 'impact_rock', impact_ground: 'impact_snow', impact_dust: 'impact_sand', impact_ice: 'impact_rock', impact_gravel: 'impact_rock', impact_concrete: 'impact_rock', impact_wet: 'impact_mud', impact_moss: 'impact_grass', impact_shield: 'clank', shield: 'clank', impact_cloth: 'impact_enemy',
+  impact: 'impact_rock', impact_ground: 'impact_snow', impact_dust: 'impact_sand', impact_ice: 'impact_rock', impact_gravel: 'impact_rock', impact_concrete: 'impact_rock', impact_wet: 'impact_mud', impact_moss: 'impact_grass', impact_shield: 'clank', shield: 'clank', impact_cloth: 'impact_enemy', casing_hard: 'casing', cannon: 'tank_cannon', engine: 'eng_truck', tank: 'eng_tank', track: 'tracks',
   whoosh: 'swing', melee: 'swing', heartbeat: 'heart', shell: 'casing', brass: 'casing', bounce: 'tink', wind: 'wind_loop', rain: 'rain_loop', horn: 'dredge_horn', whistle_in: 'whistle', bolt_fly: 'bullet_whip', bolt_by: 'bullet_whip', reload: 'mag_in', bark: 'bark_spotted', beep: 'beep_charge', charge: 'plant',
   belt: 'belt_loop', drill: 'drill_loop', furnace: 'furnace_loop', assembler: 'assembler_loop', generator: 'generator_loop', saw: 'saw_loop', weld: 'repair_loop', repairing: 'repair_loop',
   // the first cast of enemies were machines; their sound names still answer
@@ -46,7 +47,8 @@ const STRAY = [
   ['creak', ['forest'], 7, 24, 8, 45], ['dune_song', ['dunes'], 45, 130, 60, 160], ['drip', ['slate', 'forest'], 2, 8, 6, 30], ['thunder', ['slate'], 26, 80, 120, 420], ['vent', ['ash'], 7, 22, 14, 70], ['rumble', ['ash', 'frost', 'canyon'], 25, 70, 60, 160],
 ];
 const ROLE = { skitter: 'runner', shrike: 'rifleman', cutter: 'sapper', wasp: 'marksman', lobber: 'grenadier', bulwark: 'heavy' };
-const BEAT = { magout: ['mag_out', 1], magin: ['mag_in', 1], slide: ['slide_rack', 1.05], boltback: ['tele_rack', 1.35, .55], boltfwd: ['bolt', 1], coveropen: ['lid', 1.05], coverclose: ['lid', .86], pump: ['pump', 1], bolt: ['longbolt', 1], shell: ['shell_in', 1], tube: ['rocket_in', 1] }; // weapons.js calls these out as the hands do them
+const BEAT = { release: ['mag_rel', 1], magout: ['mag_out', 1], grab: ['mag_grab', 1], guide: ['mag_guide', 1], magin: ['mag_in', 1], slap: ['mag_tap', 1], slide: ['slide_rack', 1.05], boltback: ['rack_back', 1], boltfwd: ['bolt', 1], coveropen: ['lid', 1.05], coverclose: ['lid', .86], pump: ['pump', 1.08], bolt: ['longbolt', 1.12], shellgrab: ['shell_grab', 1], shell: ['shell_in', 1], tube: ['rocket_in', 1] }; // weapons.js calls these out as the hands do them, on the frame they touch
+const TAIL = { sidekick: ['sidekick_tail', 1], kestrel: ['kestrel_tail', 1], brute: ['brute_tail', 1], longbow: ['longbow_tail', 1], hailstorm: ['kestrel_tail', .82] };
 const HEFT = { sidekick: 1.18, kestrel: 1, brute: .9, longbow: .84, hailstorm: .74, anvil: .78 };
 const MACHINES = [['belt', 'belt_loop', 3, .3], ['drill', 'drill_loop', 6, .62], ['furnace', 'furnace_loop', 5, .55], ['assembler', 'assembler_loop', 6, .6], ['generator', 'generator_loop', 6, .7], ['inserter', 'arm_loop', 3, .4], ['lab', 'lab_loop', 5, .6], ['tesla', 'tesla_loop', 5, .6], ['core', 'core_loop', 9, 1]]; // type, loop, reference metres, level of one unit beside you
 const STRIDE = { runner: 1.5, rifleman: 1.35, sapper: 1.3, marksman: 1.35, grenadier: 1.25, heavy: 1.15, dredge: 3.4 };
@@ -136,13 +138,13 @@ export function createAudio(G, { ctx: given = null, test = /[?&]test\b/.test(glo
     for (const [p, x] of [[v.lp.frequency, sp.lp], [v.g.gain, looped ? 0 : v.lv], [v.send.gain, looped ? 0 : sp.wet * v.lv / max(sp.g, .001)]]) { p.cancelScheduledValues(0); p.setValueAtTime(x, t); } if (v.pan.pan) { v.pan.pan.cancelScheduledValues(0); v.pan.pan.setValueAtTime(sp.pan, t); }
     src.start(at); return v;
   }
-  const centre = d => { sp.g = 1; sp.pan = 0; sp.lp = 20000; sp.wet = d.rev; sp.d = 0; sp.own = !!d.own; };
+  const centre = d => { sp.g = 1; sp.pan = 0; sp.lp = 20000; sp.wet = d.gun ? d.rev * (.8 + 1.1 * walls.near) : d.rev; sp.d = 0; sp.own = !!d.own; };
   const loose = n => land.ground !== 'snow' && n && n.endsWith('_snow') ? n.slice(0, -4) + land.ground : n; // 'snow' from other modules means whatever is underfoot here
   const entry = name => bank[loose(name)] ?? bank[loose(ALIAS[name])] ?? (missing.add(name), null);
 
   function play(name, o = NONE) {
     if (!ctx) return null; const e = entry(name); if (!e) return null; const d = e.def; if (d.loop) return loop(name, name, o); if (!e.ready) { hurry(d.name); return null; }
-    const t = ctx.currentTime; if (t - e.t < d.gap) return null; const p = o.pos; if (p) place(p.x, p.y ?? 0, p.z, d); else centre(d);
+    const t = ctx.currentTime; if (t - e.t < d.gap) return null; const p = o.pos; if (p) { place(p.x, p.y ?? 0, p.z, d); if (o.own) sp.own = true; } else centre(d);
     const lv = (o.vol ?? 1) * sp.g; if (lv < .004 || (p && d.db + 20 * log10(lv) < -62)) return null;
     let k = floor(rnd() * e.bufs.length); if (k === e.last && e.bufs.length > 1) k = (k + 1) % e.bufs.length; if (!e.bufs[k]) k = e.bufs.findIndex(Boolean);
     const lag = sp.d > 22 && d.pri >= 6 ? min(.4, sp.d / 343) : 0, v = start(e, k, lv, (o.pitch ?? 1) * (1 + (rnd() * 2 - 1) * d.vary), t + lag, false); if (!v) return null; // far-off bangs arrive late
@@ -164,7 +166,7 @@ export function createAudio(G, { ctx: given = null, test = /[?&]test\b/.test(glo
 
   /* ------------------------------------------------ side-chain, timers ------------------------------------------------ */
   let ducked = 0, duckSent = 0, press = 0, pressSent = 0, daze = 0; const duck = x => { if (x > ducked) ducked = min(1, x); };
-  const queue = [], later = (sec, name, { vol = 1, pitch = 1, pos = null, tag = '' } = NONE) => { if (queue.length < 64) queue.push({ at: sim + sec, name, tag, o: { vol, pitch, pos: pos && { x: pos.x, y: pos.y ?? 0, z: pos.z } } }); };
+  const queue = [], later = (sec, name, { vol = 1, pitch = 1, pos = null, tag = '', own = false } = NONE) => { if (queue.length < 64) queue.push({ at: sim + sec, name, tag, o: { vol, pitch, own, pos: pos && { x: pos.x, y: pos.y ?? 0, z: pos.z } } }); };
   const cancel = tag => { for (let i = queue.length - 1; i >= 0; i--) if (queue[i].tag === tag) queue.splice(i, 1); };
   const last = {}, every = (key, sec) => { if (clock - (last[key] ?? -99) < sec) return false; last[key] = clock; return true; };
 
@@ -173,27 +175,43 @@ export function createAudio(G, { ctx: given = null, test = /[?&]test\b/.test(glo
   const on = (name, fn) => G.bus?.on(name, d => { if (ctx) fn(d ?? NONE); }), local = by => by === undefined || by === null || by === (G.players?.localId ?? by), playing = () => G.state?.mode === 'play';
   let hail = -9, hailOn = false, hailAt = null, boss = false, coreDead = false, wasDead = false, brown = false, lastDeath = -9, medals = 0, uiWas = false, trigger = 0;
 
-  on('shot', ({ weapon, pos, by }) => { lastBang = clock;
+  // What stands around the listener, one direction every few frames: how closed in it is (0 open field .. 1 a slot between walls) and where the nearest face is.
+  const walls = { d: new Float32Array(8).fill(40), i: 0, t: 0, near: 0, best: 40, pos: { x: 0, y: 0, z: 0 } }; let wo = null, wd = null;
+  function feelWalls(dt) {
+    if ((walls.t -= dt) > 0) return; walls.t = .09; if (!wo) { wo = G.camera?.position?.clone?.(); wd = wo?.clone(); if (!wo) return; } const i = walls.i = (walls.i + 1) & 7, a = i * PI / 4; wo.set(ear.x, ear.y, ear.z); wd.set(sin(a), .04, cos(a)); const h = G.world?.raycast?.(wo, wd, 40), f = G.factory?.raycast?.(wo, wd, min(40, h?.dist ?? 40)); walls.d[i] = min(h?.dist ?? 40, f?.dist ?? 40);
+    let sum = 0, k = 0; for (let j = 0; j < 8; j++) { const q = 1 - walls.d[j] / 40; sum += q * q; if (walls.d[j] < walls.d[k]) k = j; } walls.near += (min(1, sum / 5) - walls.near) * .3; walls.best = walls.d[k]; walls.pos.x = ear.x + sin(k * PI / 4) * walls.best; walls.pos.y = ear.y; walls.pos.z = ear.z + cos(k * PI / 4) * walls.best;
+  }
+  const near1 = { x: 0, y: 0, z: 0 }, echo = { pos: near1, vol: 1, pitch: 1, own: true };
+  // One of your own shots: the dry gun, then what the place does with it. Open ground rolls it away; rock throws it straight back from the side it stands on.
+  function report(weapon, left, size) {
+    play(weapon in bank ? weapon : 'kestrel'); const T = TAIL[weapon], c = walls.near, heavy = weapon === 'brute' || weapon === 'longbow'; if (T) play(T[0], { vol: land.echo * (1.1 - .35 * c), pitch: T[1] * (1 + .08 * c) });
+    if (c > .1 && walls.best < 30) { Object.assign(near1, walls.pos); echo.vol = min(1.25, .3 + c * 1.5) * (heavy ? 1.25 : weapon === 'sidekick' ? .7 : 1); echo.pitch = heavy ? .82 : 1; const lag = 2 * walls.best / 343; if (lag < .016) play('gun_slap', echo); else later(lag, 'gun_slap', echo); }
+    if (size > 1 && left >= 0) { const n = min(12, max(2, Math.ceil(size * .28))); if (left === 0) play('last_ping', { pitch: HEFT[weapon] ?? 1, vol: weapon === 'brute' ? .5 : 1 }); else if (left <= n) { const k = 1 - left / (n + 1); play('last_click', { vol: .35 + .85 * k, pitch: (.92 + .42 * k) * sqrt(HEFT[weapon] ?? 1) }); } }
+  }
+  on('shot', ({ weapon, pos, by, left = -1, size = 0 }) => { lastBang = clock;
     const p = G.player?.pos, remote = !local(by) || (pos && p && hypot(pos.x - p.x, pos.z - p.z) > 3.5), o = remote ? { pos } : NONE;
-    if (weapon === 'hailstorm') { hail = clock; hailAt = remote ? { x: pos.x, y: pos.y, z: pos.z } : null; duck(.35); if (!remote) press = .8; }
-    else { play(weapon in bank ? weapon : 'kestrel', o); if (weapon === 'kestrel') play('kestrel_tail', { pos: o.pos, vol: land.echo }); }
-    if (remote) return; if (weapon === 'brute') later(.7, 'hull', { vol: .9 }); else if (weapon === 'longbow') later(1, 'casing', { pitch: .62, vol: 1.3 }); else if (weapon !== 'anvil') later(.42 + rnd() * .22, 'casing', { pitch: weapon === 'sidekick' ? 1.15 : 1, vol: .6 + rnd() * .4 });
+    if (weapon === 'hailstorm') { hail = clock; hailAt = remote ? { x: pos.x, y: pos.y, z: pos.z } : null; }
+    if (!remote) return report(weapon, left, size); play(weapon in bank ? weapon : 'kestrel', o); const T = TAIL[weapon]; if (T) play(T[0], { pos: o.pos, vol: land.echo, pitch: T[1] });
   });
+  // weapons.js works out where and when a case or an empty magazine comes down.
+  const HARD = { metal: 1, rock: 1, wood: 1, ore: 1, building: 1, concrete: 1, ice: 1 };
+  on('brass', ({ pos, time, kind, surface }) => { const hard = HARD[surface]; if (kind === 'shells') later(time, 'hull', { pos, vol: hard ? 1.2 : .7 }); else later(time, hard ? 'casing' : 'casing_soft', { pos, vol: (.7 + rnd() * .5) * (kind === 'heavy' ? 1.5 : 1), pitch: kind === 'heavy' ? .6 : kind === 'pistol' ? 1.16 : 1 }); });
+  on('mag:drop', ({ pos, time, weapon, surface }) => later(time, HARD[surface] ? 'mag_drop' : 'mag_drop_soft', { pos, pitch: weapon === 'sidekick' ? 1.2 : weapon === 'hailstorm' ? .72 : weapon === 'longbow' ? .88 : 1, vol: weapon === 'hailstorm' ? 1.4 : 1 }));
   on('dryfire', () => play('dry')); on('reload:shell', () => play('shell_in')); on('reload:cancel', () => cancel('reload'));
-  on('reload:beat', ({ weapon, name }) => { const b = BEAT[name]; if (!b) return; if (weapon === 'hailstorm' && name === 'magin') play('belt_in'); else if (weapon === 'anvil') play(name === 'magin' ? 'rocket_in' : 'lid'); else { play(b[0], { pitch: b[1] * (HEFT[weapon] ?? 1), vol: b[2] ?? 1 }); if (name === 'magin') later(.09, 'mag_tap', { pitch: HEFT[weapon] ?? 1, tag: 'reload' }); } });
-  on('weapon:switch', ({ id }) => { cancel('reload'); play('switch', { pitch: HEFT[id] ?? 1 }); }); on('ads', ({ on: aim }) => play(aim ? 'ads_in' : 'ads_out'));
-  on('melee', ({ hit }) => { play('swing'); if (hit) play('melee_hit'); }); on('grenade:throw', () => { play('pin'); later(.09, 'throw'); }); on('grenade:bounce', ({ pos }) => play('tink', { pos }));
+  on('reload:beat', ({ weapon, name }) => { const b = BEAT[name]; if (!b) return; if (weapon === 'hailstorm' && name === 'magin') play('belt_in'); else if (weapon === 'anvil') { if (name === 'magout' || name === 'magin') play(name === 'magin' ? 'rocket_in' : 'lid'); } else play(b[0], { pitch: b[1] * (HEFT[weapon] ?? 1), vol: b[2] ?? 1 }); });
+  on('weapon:lower', () => play('holster')); on('weapon:switch', ({ id }) => { cancel('reload'); play('switch', { pitch: HEFT[id] ?? 1 }); }); on('ads', ({ on: aim }) => play(aim ? 'ads_in' : 'ads_out', { pitch: HEFT[G.weapons?.cur] ?? 1 }));
+  on('melee:swing', () => play('swing')); on('melee', ({ hit, enemy }) => { if (hit) play(enemy ? 'melee_hit' : 'melee_wall'); }); on('grenade:throw', () => { play('pin'); later(.09, 'throw'); }); on('grenade:bounce', ({ pos }) => play('tink', { pos }));
 
   // Raiders come in two kinds; irregulars have no radios. Reads whatever the model says, else decides by role and id so a man never changes voice.
   const irregular = e => { if (!e) return false; const k = e.irregular ?? e.kind ?? e.look?.kind ?? e.outfit ?? e.faction ?? e.side; return typeof k === 'boolean' ? k : typeof k === 'string' ? /irreg|civ|raider/.test(k) : e.type === 'runner' || e.type === 'sapper' || ((e.type === 'rifleman' || e.type === 'marksman') && e.id % 2 === 0); };
-  const roleOf = e => ROLE[e?.type] ?? e?.type, posOf = (e, pos) => pos ?? (e?.pos ? bodyPos(e) : null), saws = new Map(), charges = [];
+  const roleOf = e => ROLE[e?.type] ?? e?.type, posOf = (e, pos) => pos ?? (e?.pos ? bodyPos(e) : null), saws = new Map(), charges = []; let hits = 0, hitAt = -9, run = 0, killAt = -9; // quick kills climb the scale
   on('enemy:spawn', ({ enemy }) => { if (enemy?.type === 'dredge') play('dredge_horn', { pos: bodyPos(enemy) }); });
   on('enemy:hit', ({ enemy, weak, src, point, killed, by, armored }) => {
     const p = posOf(enemy, point), role = roleOf(enemy); if (p) play(role === 'dredge' ? 'impact_metal' : armored && !weak ? 'clank' : 'impact_enemy', { pos: p, vol: role === 'dredge' ? 1.5 : 1 });
-    if (src === 'player' && local(by)) { if (!killed) play(weak ? 'hit_weak' : 'hit', { vol: armored && !weak ? .6 : 1 }); engaged(enemy); }
+    if (src === 'player' && local(by)) { if (!killed) { const plate = !weak && (armored || (enemy?.def?.armor ?? 0) >= .3); hits = clock - hitAt < .3 ? min(7, hits + 1) : 0; hitAt = clock; play(weak ? 'hit_weak' : plate ? 'hit_armor' : 'hit', { pitch: 1 + hits * .018 }); } engaged(enemy); }
   });
   on('enemy:kill', ({ enemy, src, weak, pos, by }) => {
-    if (src === 'player' && local(by)) play(weak && roleOf(enemy) !== 'dredge' ? 'kill_head' : 'kill'); else if (src === 'streak') play('kill_far');
+    if (src === 'player' && local(by)) { run = clock - killAt < 2.6 ? min(PENTA.length - 1, run + 1) : 0; killAt = clock; play(weak && roleOf(enemy) !== 'dredge' ? 'kill_head' : 'kill'); later(weak ? .07 : .03, 'kill_ping', { pitch: PENTA[run], vol: 1 + run * .07 }); } else if (src === 'streak') play('kill_far');
     const role = roleOf(enemy), p = posOf(enemy, pos), pitch = enemy?.elite ? .9 : 1; lastDeath = clock; if (enemy) { saws.delete(enemy.id); for (let i = charges.length - 1; i >= 0; i--) if (charges[i].by === enemy.id) charges.splice(i, 1); } if (!p) return; // drop the sapper and his charge goes dead
     if (role === 'dredge') play('die_boss', { pos: p }); else { later(.1, role === 'heavy' ? 'fall_heavy' : 'fall_body', { pos: p, pitch }); later(.26 + rnd() * .14, 'gun_drop', { pos: p, pitch: role === 'heavy' || role === 'marksman' ? .8 : 1 }); }
   });
@@ -342,10 +360,9 @@ export function createAudio(G, { ctx: given = null, test = /[?&]test\b/.test(glo
       if (!ctx) return; dt = clamp(dt || 0, 0, .1); clock += dt; const mode = G.state?.mode, scale = G.time?.scale ?? 1; if (mode !== 'paused') sim += dt * scale; frame++;
       tf = scale < .985 ? .42 + .58 * scale : 1; if (S.master !== vols.m || S.music !== vols.u || S.sfx !== vols.s) A.setVolumes(); listen(); const t = ctx.currentTime, active = mode === 'play' || mode === 'infil' || mode === 'menu' || mode === 'over';
       for (let i = queue.length - 1; i >= 0; i--) if (queue[i].at <= sim) { const q = queue[i]; queue[i] = queue[queue.length - 1]; queue.pop(); play(q.name, q.o); }
-      // the Hailstorm is a loop while rounds are leaving it, with a tail when they stop
-      const firing = clock - hail < .12, spin = G.weapons?.cur === 'hailstorm' ? clamp(+(G.weapons.spin ?? 0) || (firing ? 1 : 0)) : 0; if (firing) { const l = lineFor('hail', 'hail_fire'); l.snap = true; l.raw = false; l.at3 = !!hailAt; if (hailAt) { l.x = hailAt.x; l.y = hailAt.y; l.z = hailAt.z; } steer(l); hailOn = true; } else if (hailOn) { hailOn = false; const l = loops.get('hail'); if (l) drop(l, .008); play('hail_tail', hailAt ? { pos: hailAt } : NONE); }
-      if (spin > .02 && mode === 'play') loop('spin', 'hail_spin', { vol: .25 + .75 * spin, pitch: .35 + .75 * spin });
-      if (active) { factory(true); enemies(dt); projectiles(dt * scale); beeps(); if (clock - mendAt < .3) loop('mend', 'repair_loop', { pos: mend, vol: .8 }); const g = G.streaks?.gunship; if (g?.pos) loop('gunship', 'gunship_loop', { pos: g.pos }); } if (mode !== 'paused') weather(dt); body(dt);
+      // a long burst from the Hailstorm keeps rolling after the last round
+      if (clock - hail < .15) hailOn = true; else if (hailOn) { hailOn = false; play('hail_tail', hailAt ? { pos: hailAt, vol: land.echo } : { vol: land.echo }); }
+      if (active) { factory(true); enemies(dt); projectiles(dt * scale); beeps(); feelWalls(dt); if (clock - mendAt < .3) loop('mend', 'repair_loop', { pos: mend, vol: .8 }); const g = G.streaks?.gunship; if (g?.pos) loop('gunship', 'gunship_loop', { pos: g.pos }); } if (mode !== 'paused') weather(dt); body(dt);
       const u = !!G.ui?.blocking; if (uiWas && !u && mode === 'play') play('ui_close'); uiWas = u; if (brown && (G.factory?.power?.sat ?? 1) > .97) { brown = false; if (playing()) play('power_up'); }
       for (let i = lines.length - 1; i >= 0; i--) { const l = lines[i]; if (clock - l.seen > LOOP_HOLD) drop(l); else if ((frame + i) & 1) steer(l); }
       const turn = frame % 4; for (let i = 0; i < pool.length; i++) { const v = pool[i]; if (!v.state) continue; v.left -= (t - v.tick) * v.rate; v.tick = t; if (v.left < -.03) { free(v); continue; } if (v.state !== 1 || v.line) continue; v.score -= dt * 9; if (v.e.def.bus !== 'ui') { const r = v.base * tf; if (abs(r / v.rate - 1) > .02) { v.rate = r; glide(v.src.playbackRate, r, .04); } } if (v.at3 && i % 4 === turn && v.left > .2) { place(v.x, v.y, v.z, v.e.def); if (v.pan.pan) glide(v.pan.pan, sp.pan, .04); } }

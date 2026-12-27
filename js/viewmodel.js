@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { gunRig, GUNS, GUN_IDS } from './gunmodels.js';
 import { gunMaterial, lensMaterial, occupancy, rrect } from './gunkit.js';
 import { buildArm, applyPose, solveArm, POSES } from './gunarms.js';
-import { VIEW, NADE, MELEE_SWING, track, between } from './gunposes.js';
+import { VIEW, NADE, MELEE_SWING, NUDGE, track, between } from './gunposes.js';
 import { GRIPS } from './gungrips.js';
 const { clamp, lerp, smoothstep, degToRad: rad } = THREE.MathUtils, MM = .001, PI = Math.PI;
 const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
@@ -43,9 +43,9 @@ export function createViewmodel(G) {
   const ray = V(), sunDir = new THREE.Vector3(-.5, .7, .4), camQ = Q(), e0 = V(); let sunVis = 1, sunSeen = 1, probe = 0, foreign = null;
 
   // ---- animation state ---------------------------------------------------------------------
-  const spring = (k, c) => ({ x: 0, v: 0, k, c }), S = { sx: spring(120, 13), sy: spring(120, 13), rz: spring(330, 25), rp: spring(300, 21), rw: spring(260, 18), rr: spring(230, 17), ry: spring(330, 25), land: spring(150, 14) };
+  const spring = (k, c) => ({ x: 0, v: 0, k, c }), S = { sx: spring(120, 13), sy: spring(120, 13), rz: spring(380, 23), rp: spring(330, 20), rw: spring(260, 18), rr: spring(240, 15), ry: spring(340, 22), land: spring(150, 14), aim: spring(230, 15), ix: spring(130, 13), iz: spring(130, 13) };
   const tick = (s, dt) => { const n = Math.max(1, Math.ceil(dt / .007)), h = dt / n; for (let i = 0; i < n; i++) { s.v += (-s.k * s.x - s.c * s.v) * h; s.x += s.v * h; } return s.x; };
-  let cur = null, wall = 0, wallTo = 0, wallT = 0, trig = 0, blend = 0, shellW = 0, light = 0, clock = 0, fovNow = 54, side = 1;
+  let cur = null, aWas = 0, vxWas = 0, vzWas = 0, wall = 0, wallTo = 0, wallT = 0, trig = 0, blend = 0, shellW = 0, light = 0, clock = 0, fovNow = 54, side = 1;
   const pos = V(), rot = V(), g6 = new Float32Array(6), m6 = new Float32Array(6), one = new Float32Array(1), seg = { a: '', b: '', k: 0 }, tm = new THREE.Matrix4(), tb = new THREE.Matrix4(), ta = new THREE.Matrix4(), eul = new THREE.Euler(0, 0, 0, 'YXZ'), pivot = V(), at = V(), sc = V(1, 1, 1), wp = V(), wq = Q(), wp2 = V(), wq2 = Q(), rp = V(), rq = Q(), v = V(), q0 = Q();
   const shoulderR = new THREE.Vector3(.2, -.25, .1), shoulderL = new THREE.Vector3(-.12, -.35, .03), poleR = new THREE.Vector3(.62, -.72, .3), poleL = new THREE.Vector3(-.34, -.94, .12), unit = new THREE.Vector3(1, 1, 1);
   const acc = (o, k = 1) => { pos.x += o[0] * k; pos.y += o[1] * k; pos.z += o[2] * k; rot.x += o[3] * k; rot.y += o[4] * k; rot.z += o[5] * k; };
@@ -65,10 +65,15 @@ export function createViewmodel(G) {
     // One shot left the barrel. k scales the kick (1 at the hip).
     fire(first) {
       if (!cur) return; const K = cur.V.kick, a = G.player.adsT ?? 0, k = lerp(1, cur.V.adsKick, a), r = () => G.rng() * 2 - 1; side = -side;
-      S.rz.v += K.z * 19 * k; S.rp.v += K.pitch * 17 * lerp(1, .32, a) * (.85 + G.rng() * .3); S.ry.v += K.up * 8 * lerp(1, .1, a); S.rw.v += r() * K.pitch * 6 * lerp(1, .25, a); S.rr.v += (side * .6 + r() * .6) * K.roll * 15 * lerp(1, .6, a); light = 1; if (first) S.rz.v += K.z * 5 * k;
+      const p = K.pitch * lerp(1, .32, a) * (.85 + G.rng() * .3), roll = (side * .55 + r() * .75) * K.roll * lerp(1, .6, a); // part of the kick is there on the very next frame, the springs do the rest
+      S.rz.x += K.z * .36 * k; S.rz.v += K.z * (first ? 19 : 14) * k; S.rp.x += p * .3; S.rp.v += p * 13; S.ry.v += K.up * 8 * lerp(1, .1, a); S.rw.v += r() * K.pitch * 6 * lerp(1, .25, a); S.rr.x += roll * .3; S.rr.v += roll * 12; light = .85 + G.rng() * .3;
     },
     bump(z, p = 0) { S.rz.v += z * 12; S.rp.v += p * 12; },
-    reset() { for (const k in S) S[k].x = S[k].v = 0; wall = trig = light = 0; },
+    // A contact made by the hands (names in gunposes NUDGE): the gun takes the shove, the camera a hint of it.
+    beat(name, k = 1) { const n = NUDGE[name]; if (!n || !cur) return; const m = k / Math.sqrt(cur.V.weight); S.rz.v += n[0] * 34 * m; S.ry.v += n[1] * 46 * m; S.rp.v += n[2] * 17 * m; S.rw.v += n[3] * 15 * m; S.rr.v += n[4] * 15 * m; if (n[5] || n[6]) G.director?.punch?.(n[6] * k, n[5] * k); },
+    // Where the magazine is right now, in main-camera space like muzzle().
+    magAt(o, ref) { const b = cur?.B.mag; if (b) o.copy(b.position).applyMatrix4(cur.holder.matrix); else o.set(0, -.2, -.3); return warp(o, ref); },
+    reset() { for (const k in S) S[k].x = S[k].v = 0; wall = trig = light = aWas = vxWas = vzWas = 0; },
 
     // Muzzle in main-camera space, corrected for the different lens the gun is drawn with.
     muzzle(o, ref) { const m = cur?.D.muzzle ?? [0, 0, 300]; o.set(m[0] * MM, m[1] * MM, -m[2] * MM); if (cur) o.applyMatrix4(cur.holder.matrix); return warp(o, ref); },
@@ -83,6 +88,7 @@ export function createViewmodel(G) {
       // -- base: hip to sights. The pivot slides from the grip to the sight so aim stays on the axis whatever the gun does.
       const sg = g.D.sight; pivot.set(sg[0] * MM * a, sg[1] * MM * a, -sg[2] * MM * a);
       pos.set(W.hip[0] * hip, W.hip[1] * hip, lerp(W.hip[2], g.D.eye, a)); rot.set(W.rot[0] * hip, W.rot[1] * hip, W.rot[2] * hip); { const arc = Math.sin(a * PI); pos.y -= arc * 9 * w; rot.z += arc * 5; }
+      { const da = a - aWas; aWas = a; if (dt > 0 && Math.abs(da) < .7) S.aim.v += da * 250 * w; const x = tick(S.aim, dt); pos.z -= x; rot.z += x * .2; } // the gun arrives at the eye with some weight; along the sight line and about it only, so the dot stays true
       if (st.crouch || st.slide) { const k = hip * (1 - sprint); pos.x -= 8 * k; pos.y += 6 * k; rot.z += 5 * k; } const sl = (P.slideT ?? 0) * hip; pos.x -= 16 * sl; pos.y += 12 * sl; rot.z += 17 * sl; rot.x += 2 * sl;
 
       // -- stride, breath, sprint carry
@@ -97,6 +103,7 @@ export function createViewmodel(G) {
       const L = P.look ?? v, lag = lerp(1, .13, a) * (dt > 0 ? 1 : 0); S.sx.v += clamp(L.x, -.2, .2) * 620 * lag; S.sy.v += clamp(L.y, -.2, .2) * 520 * lag; const sx = clamp(tick(S.sx, dt), -9, 9), sy = clamp(tick(S.sy, dt), -8, 8);
       rot.y -= sx * w * .8; rot.x -= sy * w * .8; pos.x += sx * 1.9 * w; pos.y -= sy * 1.7 * w; rot.z += sx * .9 * hip;
       const vx = ((P.vel?.x ?? 0) * Math.cos(P.yaw) - (P.vel?.z ?? 0) * Math.sin(P.yaw)) / 4.6; rot.z -= clamp(vx, -1.5, 1.5) * 1.5 * lerp(1, .35, a); pos.x -= clamp(vx, -1.5, 1.5) * 3 * hip;
+      { const vz = ((P.vel?.x ?? 0) * Math.sin(P.yaw) + (P.vel?.z ?? 0) * Math.cos(P.yaw)) / 4.6, q = w * lerp(1, .16, a); S.ix.v -= clamp(vx - vxWas, -.5, .5) * 78 * q; S.iz.v += clamp(vz - vzWas, -.5, .5) * 95 * q; vxWas = vx; vzWas = vz; const ix = tick(S.ix, dt), iz = tick(S.iz, dt); pos.x += ix; rot.z -= ix * .22 * hip; pos.z += iz; pos.y -= Math.abs(iz) * .25 * hip; rot.x -= iz * .16 * hip; } // starts and stops: the body goes, the rifle follows
       if (P.landed) { S.land.v -= Math.min(420, P.landed * 34) * lerp(1, .3, a); P.landed = 0; } const ld = tick(S.land, dt), fall = clamp((P.vel?.y ?? 0) * .9, -9, 7) * (st.grounded === false ? 1 : 0); pos.y += ld * 1.4 - fall * 1.2 * hip; rot.x += -ld * .32 - fall * .5 * hip;
       pos.z -= tick(S.rz, dt); pos.y += tick(S.ry, dt) * .7; rot.x += tick(S.rp, dt); rot.y += tick(S.rw, dt); rot.z += tick(S.rr, dt);
 
@@ -120,7 +127,7 @@ export function createViewmodel(G) {
       }
       if (g.B.pump) setBone(g.B.pump, 0, 0, -W.pumpTravel * pump);
       if (g.B.bolt) setBone(g.B.bolt, 0, 0, -W.bolt * bolt, 0, 0, turn * 58); if (g.B.slide) setBone(g.B.slide, 0, 0, -W.bolt * bolt); if (g.B.hammer) g.B.hammer.rotation.x = rad(-38 * Math.min(1, bolt * 2)); if (g.B.cover) g.B.cover.rotation.x = rad(-56 * cover);
-      if (g.B.mag) setBone(g.B.mag, m6[0] * +magOn, m6[1] * +magOn, m6[2] * +magOn, m6[3] * +magOn, m6[4] * +magOn, m6[5] * +magOn);
+      if (g.B.mag) setBone(g.B.mag, m6[0] * +magOn, m6[1] * +magOn, m6[2] * +magOn, m6[3] * +magOn, m6[4] * +magOn, m6[5] * +magOn); if (g.B.mag) g.B.mag.scale.setScalar(T?.free && R.k > T.drop && R.k < T.back ? 1e-5 : 1); // between falling out and the next one coming up it is a prop on the ground (fx.magazine)
       if (g.B.rocket) { if (magOn) { setBone(g.B.rocket, m6[0], m6[1], m6[2], m6[3], m6[4], m6[5]); g.B.rocket.scale.setScalar(1); } else { setBone(g.B.rocket, 0, 0, 0); g.B.rocket.scale.setScalar(A.mag > 0 ? 1 : 1e-5); } }
       if (g.B.belt) { // the belt feeds one link per shot; an empty gun shows none until the new box is in hand
         const b = g.B.belt, pull = since < W.cycle ? 1 - since / W.cycle : 0; b.position.copy(b.userData.rest).sub(g.B.mag.userData.rest); b.position.y -= .0085 * pull; b.position.x -= .002 * pull; b.scale.setScalar(A.mag > 0 || (R && R.k > .4) ? 1 : 1e-5);
@@ -171,7 +178,7 @@ export function createViewmodel(G) {
     if ((probe -= dt) <= 0) { probe = .15; P.eye?.(e0); e0.y -= .15; sunSeen = G.world.raycast?.(e0, sunDir, 90) || G.factory.raycast?.(e0, sunDir, 60) ? 0 : 1; if (foreign === null) foreign = G.vmScene.children.some(c => c.isDirectionalLight && c.name !== 'gun'); }
     sunVis = damp(sunVis, sunSeen, 7, dt); v.copy(sunDir).applyQuaternion(q0.copy(camQ).invert()); sun.position.copy(sun.target.position).addScaledVector(v, 1.4); sun.intensity = (ws?.isLight ? ws.intensity : 2.6) * lerp(.06, .95, sunVis) * (foreign ? .5 : 1);
     G.vmScene.environmentRotation.set(-(P.pitch ?? 0), -(P.yaw ?? 0), 0, 'YXZ'); if (G.scene.environmentIntensity !== undefined) G.vmScene.environmentIntensity = G.scene.environmentIntensity * 1.15;
-    light = damp(light, 0, 26, dt); if (light < .02) light = 0; flash.intensity = light * (cur.id === 'brute' || cur.id === 'longbow' || cur.id === 'anvil' ? .34 : .2); const m = cur.D.muzzle; flash.position.set(m[0] * MM - .05, m[1] * MM + .09, -m[2] * MM - .07).applyMatrix4(cur.holder.matrix);
+    light = damp(light, 0, 26, dt); if (light < .02) light = 0; flash.intensity = light * (cur.id === 'brute' || cur.id === 'longbow' || cur.id === 'anvil' ? .62 : .36); const m = cur.D.muzzle; flash.position.set(m[0] * MM - .05, m[1] * MM + .09, -m[2] * MM - .07).applyMatrix4(cur.holder.matrix);
   }
   M.show('kestrel'); return M;
 }
