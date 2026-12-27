@@ -21,7 +21,7 @@ export function createWorld(G) {
   const quality = (G.cfg.QUALITY[G.settings.quality] ?? G.cfg.QUALITY.high).props, tex = makeTextures(), root = new THREE.Group(); root.name = 'world'; root.visible = false; G.scene.add(root);
   U.uGravel.value = tex.gravel; U.uRock.value = tex.rock; U.uSnowT.value = tex.snow; U.uMacro.value = tex.macro;
   const FO = 1024, footData = new Uint8Array(FO * FO), footTex = new THREE.DataTexture(footData, FO, FO, THREE.RedFormat); footTex.wrapS = footTex.wrapT = THREE.RepeatWrapping; footTex.magFilter = footTex.minFilter = THREE.LinearFilter; footTex.needsUpdate = true; U.uFoot.value = footTex; // building footprints, 1 m a texel, repeating
-  let st = null, ground = null, sets = null, flora = null, scatter = null, run = 0; const props = makeProps(), yard = makeYard(kit), water = makeWater(), grass = makeGrass(quality), sky = createSky(G, tex), phys = makePhysics(() => st), map = makeMap(G, () => st), boss = w => w % G.cfg.WAVES.bossEvery === 0;
+  let st = null, ground = null, sets = null, flora = null, scatter = null, run = 0; const props = makeProps(), yard = makeYard(kit, quality), water = makeWater(), grass = makeGrass(quality), sky = createSky(G, tex), phys = makePhysics(() => st), map = makeMap(G, () => st), boss = w => w % G.cfg.WAVES.bossEvery === 0;
   root.add(props, yard.group, water, grass.mesh);
   const gates = [], camps = [], patches = [], landmarks = [], here = { id: 'frost', name: BIOME_NAME.frost, weights: {} }, wv = new Float32Array(BIOMES.length), put = (a, b) => { a.length = 0; a.push(...b); };
 

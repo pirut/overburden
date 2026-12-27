@@ -115,7 +115,7 @@ The game saves by itself every couple of minutes while it is quiet, after every 
 
 ## Towns, cities and lake towns
 
-The country has places people live in: towns with a square and a town hall, cities with streets and blocks of flats, and lake towns with piers and houses on stilts. Each has a name, a sign on the way in, shops, parked cars and a garrison in the square under a statue of the president. Some houses stand open and can be fought through, by both sides.
+The country has places people live in: towns with a square and a town hall, cities with streets and blocks of flats, and lake towns with piers and houses on stilts. Each has a name, a sign on the way in, paved streets, shops, cafés, gardens, parked cars and a garrison in the square under a statue of the president. Some houses stand open and can be fought through, by both sides.
 
 Clear the garrison and the town is free. The statue comes down, the president loses more of his grip than for a camp, and every five minutes the town gives you what it makes: one kind of goods from a town, three from a city, fuel or oil from the lakes, and more of it as the campaign goes on. The goods lie in a crate in the square until somebody fetches them. Build a truck depot or a rail station in town, send it somewhere, and the town's own truck loads that instead, so your trucks or your train bring it home. If a convoy brings soldiers back, all of that stops until they are cleared out again, and what is in the crate is theirs. Towns are red on the map until they are free, then green.
 
@@ -226,7 +226,7 @@ Reading the controller directly needs a browser with WebHID: Chrome, Edge or Ope
 - `js/net.js` and `js/transport.js` run co-op for up to four players. One player hosts, and the rest connect directly over WebRTC. The public PeerJS server only introduces them to each other.
 - `js/voice.js` runs voice chat and `js/radio.js` works out where the radio reaches.
 - `js/story.js` holds the briefing, the radio lines and the regimes.
-- `js/townplan.js` lays out a town (streets, square, houses, lake front), `js/biomeprops-town.js` holds the models and `js/towns.js` is what happens when one is freed.
+- `js/townplan.js` lays out a town (streets, square, houses, lake front), `js/biomeprops-town.js` holds the models (each house also has a simple version for further away) and `js/towns.js` is what happens when one is freed. `js/statuedata.js` is the president in bronze.
 - `js/billboards.js` decides what hangs where, `js/adart.js` paints it and `js/adworker.js` keeps the painting out of the way.
 - `data/people.bin` holds the character models.
 
@@ -235,5 +235,5 @@ Reading the controller directly needs a browser with WebHID: Chrome, Edge or Ope
 - [Three.js](https://threejs.org), MIT
 - [PeerJS](https://peerjs.com), MIT
 - Steam Controller report layouts from [SDL](https://github.com/libsdl-org/SDL), zlib
-- Character bodies and the player's hands derived from the [MakeHuman](http://www.makehumancommunity.org) base mesh, CC0
+- Character bodies, the president's statue and the player's hands derived from the [MakeHuman](http://www.makehumancommunity.org) base mesh, CC0
 - Billboard lettering: Anton, Alfa Slab One, Oswald, Playfair Display, Bungee and Lobster, all under the SIL Open Font License 1.1

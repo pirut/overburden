@@ -15,7 +15,7 @@ import * as THREE from 'three';
 import { propMaterial, propUniforms, impostor } from './biomeprops-kit.js';
 import * as F from './biomeprops-flora.js';
 import * as B from './biomeprops-built.js';
-import { TOWN } from './biomeprops-town.js';
+import { TOWN, TWICE, simple } from './biomeprops-town.js';
 import { L, need, warmTables } from './biomeprops-tex.js';
 export { setPropSun, propUniforms } from './biomeprops-kit.js';
 
@@ -78,10 +78,10 @@ const MARKS = {
   steppe: () => [() => E('barn', B.barn(51), { ...BIG, radius: 6.2, h: 5.6 }), () => E('tractor', B.tractor(52), { ...BIG, radius: 1.6, h: 1.7, weight: 2 }), () => E('windpump', B.windpump(53), { ...BIG, align: 'up', radius: 1.2, h: 9.6 })],
 };
 // Sets are lists of recipes. They are cooked on first use, or a few at a time by warmProps so nobody sees a hitch.
-const memo = new Map(), LIST = { p: SETS, l: MARKS, c: { camp: () => B.camp(E), town: () => Object.entries(TOWN).map(([k, f]) => () => E(k, f(), { ...BIG })) } };
+const memo = new Map(), LIST = { p: SETS, l: MARKS, c: { camp: () => B.camp(E), town: () => Object.entries(TOWN).map(([k, f]) => () => E(k, f(), { ...BIG, far: TWICE.includes(k) ? simple(f) : undefined })) } };
 const USES = { // textures each set wants, painted one per step before any model is built
   pforest: ['bark', 'spruce', 'pine', 'twigs', 'ground', 'rock', 'parts'], psteppe: ['birchbark', 'birch', 'ground', 'twigs', 'scrub', 'straw', 'wood', 'metal', 'planks', 'rock'], pfrost: ['bark', 'spruce', 'twigs', 'ground', 'rock', 'metal', 'parts'], pcanyon: ['wood', 'twigs', 'scrub', 'ground', 'strata'], pdunes: ['ground', 'scrub', 'twigs', 'wood', 'concrete', 'metal', 'soil', 'rock'], pslate: ['twigs', 'ground', 'rock', 'bark', 'cloth'], pash: ['bark', 'rock', 'twigs'],
-  lsteppe: ['planks', 'corrugated', 'metal'], lcanyon: ['concrete', 'metal', 'corrugated'], lslate: ['masonry'], lfrost: ['corrugated', 'metal'], lforest: ['planks', 'wood'], ccamp: ['cloth', 'planks', 'wood', 'metal', 'corrugated', 'concrete', 'net', 'straw', 'soil', 'rock', 'bark', 'parts'], ctown: ['plaster', 'rooftile', 'setts', 'concrete', 'planks', 'masonry', 'corrugated', 'metal', 'cloth', 'parts', 'net'],
+  lsteppe: ['planks', 'corrugated', 'metal'], lcanyon: ['concrete', 'metal', 'corrugated'], lslate: ['masonry'], lfrost: ['corrugated', 'metal'], lforest: ['planks', 'wood'], ccamp: ['cloth', 'planks', 'wood', 'metal', 'corrugated', 'concrete', 'net', 'straw', 'soil', 'rock', 'bark', 'parts'], ctown: ['plaster', 'rooftile', 'setts', 'concrete', 'planks', 'masonry', 'corrugated', 'metal', 'cloth', 'parts', 'net', 'birch', 'birchbark', 'twigs'],
 };
 function cook(kind, id, budget = Infinity) { const k = kind + id; let m = memo.get(k); if (!m) memo.set(k, m = { todo: LIST[kind][id]?.() ?? [], out: [], pre: [warmTables, ...(USES[k] ?? []).map(n => () => need(L[n]))] }); const t0 = performance.now(); while (m.pre.length) { if (performance.now() - t0 >= budget) return m; m.pre.shift()(); } while (m.out.length < m.todo.length && performance.now() - t0 < budget) m.out.push(m.todo[m.out.length]()); return m; }
 export const propSet = id => cook('p', id).out;

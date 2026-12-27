@@ -177,18 +177,21 @@ export function terrainMaterial(far = false) {
     float farR = smoothstep(280., 420., gDist) * .8; float gh = mix(ga.b * .62 + gb.b * .38, .42, smoothstep(60., 160., gDist) * .8), steep = smoothstep(mix(.86, .97, farR), mix(.66, .80, farR), up + (m3.r - .5) * .12 + (m2.g - .5) * .5 * farR), flatK = smoothstep(.97, .995, up);
     // --- traffic
     float lat = RD.r + (m2.a - .5) * 1.3, latW = RD.r + (m2.a - .5) * 1.3 + (m3.r - .5) * 1.7, lake = RD.a; float traffic = RD.b * inMap * (.75 + .5 * m3.a), offRoad = smoothstep(9., 13., along0);
-    vec2 tk = tracks(lat, RD.g, .23) * smoothstep(6., 3.4, abs(lat)) * offRoad * vG.w * (.35 + .65 * midK) * (1. - lake * .8);
-    float berm = smoothstep(3.1, 4.4, abs(latW)) * smoothstep(6.4, 4.8, abs(latW)) * smoothstep(12., 18., along0) * inMap * smoothstep(.22, .62, m3.a * .6 + mw.r * .5) * 1.15 * (1. - lake) * vG.w;
+    // --- towns: trodden earth round the houses, and between the kerbs asphalt that was new under the last president but one
+    float town = vOre.a, yard = smoothstep(.22, .62, town + (m3.r - .5) * .34 + (m2.g - .5) * .3) * flatK, tar0 = smoothstep(.485, .515, RD.b) * smoothstep(.40, .52, town + (m3.g - .5) * .22) * flatK;
+    vec2 tk = (1. - tar0) * tracks(lat, RD.g, .23) * smoothstep(6., 3.4, abs(lat)) * offRoad * vG.w * (.35 + .65 * midK) * (1. - lake * .8) * (1. - yard * .6);
+    float berm = smoothstep(3.1, 4.4, abs(latW)) * smoothstep(6.4, 4.8, abs(latW)) * smoothstep(12., 18., along0) * inMap * smoothstep(.22, .62, m3.a * .6 + mw.r * .5) * 1.15 * (1. - lake) * vG.w * (1. - yard);
     // --- snow cover: macro patches, wind streaks, drifts under walls, worn away by wheels, ore and buildings
     float oreK = max(ore.r, max(ore.g, ore.b)), cov = .47 + uCvP.x + (m1.r - .5) * 1.25 + (m2.g - .5) * .85 + (mw.b - .5) * .55 + (sa.b - .5) * .3 + uCover;
-    cov += vG.z + berm * .55 * uExt.w + smoothstep(3., 9., vWP.y) * .22 * uKind.w - traffic * .42 - tk.x * .42 - oreK * 1.1 - ore.a * .45;
+    cov -= yard * .34 + tar0 * .3; cov += vG.z + berm * .55 * uExt.w + smoothstep(3., 9., vWP.y) * .22 * uKind.w - traffic * .42 - tk.x * .42 - oreK * 1.1 - ore.a * .45;
     cov = mix(cov, max(cov, .95 - traffic * .55 - oreK * 1.2), uExt.x); float snow = smoothstep(-.09, .13, cov - gh * .72 - .13), frost = smoothstep(-.55, .12, cov - gh * .5 - .1);
     // --- frozen melt water
-    float ice = max(smoothstep(uPool.x, uPool.x + .055, m2.r * .55 + m1.g * .5 + (m3.a - .5) * .06), lake * smoothstep(.30, .40, m1.r * .4 + m2.g * .35 + mw.b * .25 + lake * .12)) * flatK * inMap * (1. - oreK) * (1. - ore.a) * offRoad * (1. - smoothstep(.2, .8, berm)); ice = mix(ice, lake, uExt.y);
+    float ice = max(smoothstep(uPool.x, uPool.x + .055, m2.r * .55 + m1.g * .5 + (m3.a - .5) * .06) * (1. - yard), lake * smoothstep(.30, .40, m1.r * .4 + m2.g * .35 + mw.b * .25 + lake * .12)) * flatK * inMap * (1. - oreK) * (1. - ore.a) * offRoad * (1. - smoothstep(.2, .8, berm)); ice = mix(ice, lake, uExt.y);
     snow *= 1. - ice * smoothstep(.95, .4, cov) * .96;
     // --- colour
     float tone = ga.a * .62 + gb.a * .38; vec3 gravel = mix(uGrA, uGrB, tone * tone * 1.35) * (.72 + .56 * m3.r); gravel = mix(gravel, uEarth * (.5 + tone), smoothstep(.6, .95, m2.b) * .22);
     gravel *= mix(.55, 1., smoothstep(.06, .36, gh)); gravel = mix(gravel, uDust, frost * mix(.42, .02, smoothstep(.08, .36, gh)) * (1. - traffic * .55)); // snow dust packed between the stones
+    if (yard > .003) { vec3 e = mix(uEarth, vec3(.17, .145, .115), .55) * (.55 + .8 * gb.a) * (.75 + .5 * m3.r); e = mix(e, vec3(.235, .225, .205) * (.5 + .9 * ga.a), smoothstep(.45, .7, m2.r * .6 + m3.b * .4) * .7); gravel = mix(gravel, e, yard * .88); }
     vec3 snowC = mix(uCvA, uCvB, smoothstep(.25, .7, sa.b * .5 + sb.b * .5)); snowC = mix(snowC, snowC * mix(.45, 1.5, ga.b) * (.7 + .6 * m3.r), uCvP.y); { vec4 gv = texture2D(uMacro, p * .041 + .17); snowC *= mix(1., .62 + .75 * gv.g, uExt.z); snowC = mix(snowC, uEarth * (.7 + tone), uExt.z * smoothstep(.52, .78, gv.r) * .7); } snowC = mix(snowC, uCvD, clamp(traffic * .75 + berm * .3 - .1, 0., 1.) * (.35 + .5 * m3.g));
     vec3 col = mix(gravel, snowC, snow);
     tk *= 1. - ice * .85; col = mix(col, col * vec3(.40, .41, .43) + .004, tk.x * .78); col *= 1. - tk.y * .16 * nearK;
@@ -197,12 +200,21 @@ export function terrainMaterial(far = false) {
     // --- ore staining the ground
     float on = smoothstep(.16, .52, oreK + (gb.b - .45) * .5 + (m3.r - .5) * .5); vec3 o3 = ore.rgb; float oSt = min(o3.r, o3.g), oBx = min(o3.g, o3.b), oCr = min(o3.r, o3.b); o3 = max(o3 - vec3(oSt + oCr, oSt + oBx, oBx + oCr), 0.); vec3 oreC = (oSt * mix(vec3(.40, .37, .31), vec3(.26, .245, .22), smoothstep(.4, .7, m3.g)) + oBx * mix(vec3(.36, .085, .035), vec3(.50, .20, .09), smoothstep(.5, .75, m3.g)) + oCr * vec3(.0045, .0042, .0055) + o3.r * mix(vec3(.115, .155, .205), vec3(.27, .105, .045), smoothstep(.52, .72, m3.g + ga.a * .25 - .1)) + o3.g * mix(vec3(.46, .170, .062), vec3(.075, .27, .215), smoothstep(.55, .72, m3.g + gb.a * .2 - .08)) + o3.b * vec3(.0075, .008, .010)) / max(.001, oSt + oBx + oCr + o3.r + o3.g + o3.b); float tar = smoothstep(.30, .62, oCr + (gb.b - .5) * .35);
     col = mix(col, oreC * (.45 + tone * 1.1), on * .93); snow *= 1. - on * .85; col *= 1. - ore.a * .42;
+    // --- asphalt: patched, cracked, polished where the wheels go, with what is left of a line down the middle
+    float tarRough = .86;
+    if (tar0 > .003) {
+      vec4 fa = texture2D(uGravel, p * 1.7), pt = texture2D(uMacro, p * .057 + .37); vec2 cell = floor(vec2(RD.g * .19 + pt.r * .6, RD.r * .36 + .5)), fr = abs(fract(vec2(RD.g * .19 + pt.r * .6, RD.r * .36 + .5)) - .5); float hs = fract(sin(dot(cell, vec2(41.3, 17.9))) * 4375.85), sureK = smoothstep(.7, .98, vG.w), pat = step(.80, hs) * sureK, seam = pat * smoothstep(.455, .485, max(fr.x, fr.y));
+      vec3 a = vec3(.060, .060, .062) * (.62 + .85 * fa.a) * (.8 + .45 * m3.r); a = mix(a, vec3(.115, .110, .100) * (.6 + .8 * fa.a), smoothstep(.42, .75, pt.g) * .55); a = mix(a, vec3(.030, .030, .032) * (.7 + .6 * fa.a), pat * .8); a = mix(a, vec3(.018), seam * .8 * nearK);
+      float cs = max(smoothstep(.10, .0, texture2D(uRock, p * .21).a), smoothstep(.07, .0, texture2D(uRock, p.yx * .55 + .3).a) * .6) * smoothstep(.45, .7, pt.b); a *= 1. - .62 * cs; float wh = smoothstep(.55, .15, abs(abs(RD.r) - 1.0)) * sureK; a *= 1. - .16 * wh;
+      float ln = smoothstep(.075, .05, abs(RD.r)) * step(fract(RD.g * .16), .52) * sureK * smoothstep(.30, .55, fa.b * .5 + pt.a * .7) * (1. - pat); a = mix(a, vec3(.46, .45, .41), ln * .8); a = mix(a, uEarth * (.45 + tone * .8), smoothstep(.60, .85, m2.a * .55 + m3.g * .5) * .55 * smoothstep(1.4, 3.4, abs(RD.r))); // dirt washed to the sides
+      col = mix(col, a, tar0 * (1. - snow * .85)); tarRough = mix(.88, .72, wh);
+    }
     // --- relief
     vec2 gn = (ga.rg - .5) * 1.1 * midK + (gb.rg - .5) * .42, sn = (sa.rg - .5) * .75 * midK + (sb.rg - .5) * .8 + (sc.rg - .5) * .35 * nearK; sn = mix(sn, gn * 1.3 + (sc.rg - .5) * .8 * nearK, uCvP.y); vec4 rp = texture2D(uSnowT, wp * vec2(.62, .30) + (m3.rg - .5) * .06), rq = texture2D(uSnowT, wp * vec2(.17, .06) + .3); sn = sn * (1. - .7 * uExt.x) + ((rp.rg - .5) * 1.25 * nearK + (rq.rg - .5) * 1.5 * midK) * uExt.x; snowC = mix(snowC, mix(uCvA, uCvB, .55 + (rq.b - .5) * .9 + (m1.g - .5) * .5), uExt.x); sn = vec2(sn.x * WIND.x - sn.y * WIND.y, sn.x * WIND.y + sn.y * WIND.x);
-    vec2 tn = mix(mix(gn, sn, snow), vec2(sb.rg - .5) * .05 + (texture2D(uSnowT, p * .7 + uT * .11).rg + texture2D(uSnowT, p.yx * .9 - uT * .13).rg - 1.) * uRain * .16 * nearK, ice * (1. - snow)); tn *= 1. - tk.x * .4;
+    vec2 tn = mix(mix(gn, sn, snow), vec2(sb.rg - .5) * .05 + (texture2D(uSnowT, p * .7 + uT * .11).rg + texture2D(uSnowT, p.yx * .9 - uT * .13).rg - 1.) * uRain * .16 * nearK, ice * (1. - snow)); tn *= (1. - tk.x * .4) * (1. - yard * .45 * (1. - snow)) * (1. - tar0 * .72);
     vec3 base = gN; gN = normalize(vec3(base.x + tn.x, base.y, base.z + tn.y));
     gBump = (tk.y * .008 - tk.x * .032 + berm * .10) * nearK; gBumpK = 1.;
-    gRough = mix(mix(mix(.93, .78, frost), .34 + .3 * m3.a, uKind.z), mix(uCvP.z, uCvP.w, sa.b), snow); col *= 1. - uKind.z * .28 * (1. - snow); gRough = mix(gRough, .5, tk.x * .6); gRough = mix(gRough, mix(uPool.w, uPool.w + .25, clamp(bub * uPool.y + crack * .6 + frost * .3, 0., 1.)), ice * (1. - snow)); gRough = mix(gRough, .38, o3.b * on); gRough = mix(gRough, .55, (o3.r + o3.g) * on * .7); gRough = mix(gRough, .06, tar);
+    gRough = mix(mix(mix(.93, .78, frost), .34 + .3 * m3.a, uKind.z), mix(uCvP.z, uCvP.w, sa.b), snow); col *= 1. - uKind.z * .28 * (1. - snow); gRough = mix(gRough, .5, tk.x * .6); gRough = mix(gRough, mix(uPool.w, uPool.w + .25, clamp(bub * uPool.y + crack * .6 + frost * .3, 0., 1.)), ice * (1. - snow)); gRough = mix(gRough, .38, o3.b * on); gRough = mix(gRough, .55, (o3.r + o3.g) * on * .7); gRough = mix(gRough, .06, tar); gRough = mix(gRough, tarRough, tar0 * (1. - snow));
     // --- bare rock on the steep parts and far ridges
     if (steep > .003) {
       vec3 w = pow(abs(base), vec3(5.)); w /= w.x + w.y + w.z; float fs = gDist > 260. ? .03 : .16; vec4 rx = texture2D(uRock, vWP.zy * fs), rz = texture2D(uRock, vWP.xy * fs), ry = texture2D(uRock, p * fs), rr = rx * w.x + rz * w.z + ry * w.y;
@@ -342,7 +354,7 @@ export class Ground {
     g.boundingBox.min.set(x0 - 2, lo - 4, z0 - 2); g.boundingBox.max.set(x0 + TILE + 2, hi, z0 + TILE + 2); g.boundingBox.getBoundingSphere(g.boundingSphere); touch(g); yield;
     const e = { mesh, T, tx: T.tx, tz: T.tz, key: tkey(T.tx, T.tz), lod: -1, cols: null, all: 0, main: 0 }; if (T.colN) this.fillColumns(e); yield; yield* this.onReady(T); return e;
   }
-  paintOre(T, g) { const A = g.attributes.aOre.array; A.fill(0); if (T.ore.size) for (const c of T.ore.values()) { const [ch, ch2] = STAIN[c.item] ?? STAIN.coal, v = c.left <= 0 ? 0 : (.45 + .55 * c.left / c.full) * smooth(1.25, .55, c.d) * (c.cover ? .5 : 1), px = (c.gx + .5 - T.x0) / CELL, pz = (c.gz + .5 - T.z0) / CELL; for (let j = max(0, floor(pz)); j <= min(TN, floor(pz) + 1); j++) for (let i = max(0, floor(px)); i <= min(TN, floor(px) + 1); i++) { const k = (j * V1 + i) * 4, w = v * 255 * (1 - .35 * max(abs(px - i), abs(pz - j))); A[k + ch] = max(A[k + ch], w); if (ch2 !== undefined) A[k + ch2] = max(A[k + ch2], w); } } g.attributes.aOre.needsUpdate = true; }
+  paintOre(T, g) { const A = g.attributes.aOre.array; A.fill(0); if (T.ore.size) for (const c of T.ore.values()) { const [ch, ch2] = STAIN[c.item] ?? STAIN.coal, v = c.left <= 0 ? 0 : (.45 + .55 * c.left / c.full) * smooth(1.25, .55, c.d) * (c.cover ? .5 : 1), px = (c.gx + .5 - T.x0) / CELL, pz = (c.gz + .5 - T.z0) / CELL; for (let j = max(0, floor(pz)); j <= min(TN, floor(pz) + 1); j++) for (let i = max(0, floor(px)); i <= min(TN, floor(px) + 1); i++) { const k = (j * V1 + i) * 4, w = v * 255 * (1 - .35 * max(abs(px - i), abs(pz - j))); A[k + ch] = max(A[k + ch], w); if (ch2 !== undefined) A[k + ch2] = max(A[k + ch2], w); } } if (T.town) for (let j = 0; j < V1; j++) for (let i = 0; i < V1; i++) A[(j * V1 + i) * 4 + 3] = T.town[(j + AP) * GN + i + AP]; g.attributes.aOre.needsUpdate = true; }
   repaintKey(k) { const e = this.fine.get(k); if (e) this.paintOre(e.T, e.mesh.geometry); }
   *onReady(T) {}
   // The same squares over again after the land has changed: built out of sight, then swapped in one go.
