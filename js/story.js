@@ -16,7 +16,8 @@ export const BRIEF = {
     'You are Asset 11, the one success of a military program that was officially a study of back pain. You are stronger, faster and harder to discourage than a person ought to be. Assets 1 to 10 went into consulting.',
     'You will land alone and hold your ground until President for Life Orlo Vant is no longer either of those things.',
     'The budget committee approved the invasion but not the ammunition, so you have been issued a factory.',
-    'To win, wear down his grip on the country, then research and build a transmitter and announce that he has resigned. He will find out when everybody else does.',
+    'On paper you are in exports. Fill six orders, each bigger than the last, and the country will quietly stop being his. That takes thousands of crates, so it takes a very large factory, and more than one hole in the ground.',
+    'Then build a transmitter the size of the problem and announce that he has resigned. He will find out when everybody else does.',
   ],
   small: 'Your landing core is legally an embassy. If it falls, we have never heard of you.',
 };
@@ -84,6 +85,34 @@ const LINES = {
   c_crackdown: 'The army has gone back to barracks to think about it. They left some paperwork behind.',
   s_night: 'They are coming after dark, with explosives. Apparently it is less embarrassing if nobody can see.',
   c_night: 'State television says it was a quiet night. Our microphones disagree.',
+  s_blockade: 'He is blocking the roads, with every car the police own. Somebody has welded things to them.',
+  c_blockade: 'The blockade has been towed. The invoice went to the palace.',
+  s_broom: 'Operation Clean Broom. It has its own logo. There is an excavator on the logo, so do look out for that.',
+  c_broom: 'The broom is in several pieces. They have cancelled the commemorative stamp.',
+  s_armour: 'He is sending the armoured division. Three tanks. It was four, but one is a monument and would not start.',
+  c_armour: 'He has no tanks now. The monument is being asked to volunteer.',
+  o_open: 'Now, the business. We have put you down as an exporter. The first order is rifles, for some hunting clubs. Build an export terminal and fill it.',
+  o_arms: 'The hunting clubs are delighted. Hunting season has been brought forward and the quarry has been narrowed down.',
+  o_radio: 'They can hear us in every kitchen. We opened with the weather. It is the first forecast they have had that mentions rain.',
+  o_power: 'The provinces have their lights back. From space it looks like a country. He is said to be furious about the bill.',
+  o_press: 'There are four hundred newspapers this morning. All of them are rude. Two are rude in verse.',
+  o_vote: 'Ballot machines in every village hall. People keep pressing the second button just to see it light up.',
+  o_state: 'The new ministries are up. There were some screws left over, which is normal. That was the last order. Now build the transmitter.',
+  half: 'Half the order is out of the door. The customs officer has stopped counting and started waving.',
+  freight: 'Your trucks are on the road. They are exactly like his trucks, except that the drivers are being paid.',
+  track: 'The first new railway in this country since 1988. We have told the press it is a heritage project.',
+  tunnel: 'You have put a hole through a mountain. The geologist asked whether there was a permit. There is now.',
+  train: 'The train has left on time. People have come out to look. Several of them are crying.',
+  trainin: 'It has arrived, and nobody stole it. Statistically, that makes you the best minister of transport they have had.',
+  traingone: 'We have lost the train. The official line is that it is running late.',
+  trainkill: 'He was standing on the line. There was a sign. The sign was also hit by the train.',
+  blast: 'We have informed the ministry of the environment that the mountain left by itself.',
+  board: 'You are riding your own railway. No ticket will be requested.',
+  sunny: 'Solar panels. The ministry of coal has asked us to tell you that the sun is foreign.',
+  turbine: 'That turbine is louder than the war. The neighbours have written a very polite letter.',
+  bauxite: 'Bauxite. Red, heavy, and his cousin used to own all of it. Used to.',
+  truckgone: 'We have lost a truck. The driver is walking home and has some remarks about the escort.',
+  oil: 'Oil. We are of course shocked to find any here. Do carry on.',
   s_guard: 'That is the Presidential Guard. Matching boots, matching watches, and nowhere else to be.',
   c_guard: 'The Guard has stood down. There is nobody left between you and the microphone.',
   up: 'It is up. Give it power and start whenever you like. Everyone he has left will come to object.',
@@ -116,8 +145,8 @@ export function createStory(G) {
     say(id, delay = 0) { const L = LINES[id]; if (!L || (said[id] && !Array.isArray(L))) return; said[id] = 1; const l = pick(L); queue.push({ text: l.text ?? l, who: l.who, at: G.time.now + delay }); if (queue.length > 3) queue.splice(1, queue.length - 3); },
     // Every assault you hold and camp you clear costs the government some of its nerve.
     shake(amount) {
-      if (!G.auth || !(amount > 0) || G.finale?.on) return; const floor = G.cfg.FINALE.floor, before = st.stability; st.stability = Math.min(before, Math.max(floor, before - amount * (G.mods.grip ?? 1)));
-      if (before > 50 && st.stability <= 50) S.say('low50', 6); if (before > floor && st.stability <= floor) S.say('floor', 7);
+      if (!G.auth || !(amount > 0) || G.finale?.on) return; const floor = Math.max(G.cfg.FINALE.floor, G.orders?.floor ?? 0), before = st.stability; st.stability = Math.min(before, Math.max(floor, before - amount * (G.mods.grip ?? 1)));
+      if (before > 50 && st.stability <= 50) S.say('low50', 6); if (before > floor && st.stability <= floor && floor <= G.cfg.FINALE.floor) S.say('floor', 7);
     },
     // On the air: straight down, no floor. True when there is nothing left.
     drain(amount) { const before = st.stability; st.stability = Math.max(0, before - amount); if (before > 50 && st.stability <= 50) S.say('air50'); if (before > 15 && st.stability <= 15) S.say('air15'); return st.stability <= 0; },
@@ -133,16 +162,18 @@ export function createStory(G) {
   };
   let heir = null; // whoever took over, announced once you decide to stay
   function fall() { const old = name(); st = { n: st.n + 1, stability: 100 }; announce(old, name()); }
-  function announce(old, next) {
-    queue = []; t = 0; gap = 0; for (const id of ['v_technical', 'v_armcar', 'v_apc', 'v_tank', 'v_tankdown', 'v_mine', 'v_minetank', 'g1', 'g2', 'g3', 'g4', 's_crackdown', 'c_crackdown', 's_night', 'c_night', 's_guard', 'c_guard', 'low50', 'floor', 'air', 'air50', 'air15', 'weak', 'offair']) delete said[id]; S.say('won', .4); heir = next;
+  function announce(old, next) { G.orders?.again();
+    queue = []; t = 0; gap = 0; for (const id of ['v_technical', 'v_armcar', 'v_apc', 'v_tank', 'v_tankdown', 'v_mine', 'v_minetank', 'g1', 'g2', 'g3', 'g4', 's_crackdown', 'c_crackdown', 's_night', 'c_night', 's_guard', 'c_guard', 's_blockade', 'c_blockade', 's_broom', 'c_broom', 's_armour', 'c_armour', 'low50', 'floor', 'air', 'air50', 'air15', 'weak', 'offair']) delete said[id]; S.say('won', .4); heir = next;
     G.bus.emit('story:fall', { regime: old, next }); G.bus.emit('medal', { name: 'Regime change' });
   }
 
   G.bus.on('mode', ({ mode, prev }) => { if (mode === 'play' && prev === 'over' && heir) { queue = [{ text: `There is a new one: ${heir.name}. We like this one even less.`, at: G.time.now + 1.5 }]; t = 0; heir = null; } });
   const on = (e, f) => G.bus.on(e, d => { if (G.state.mode === 'play') f(d ?? {}); });
   G.bus.on('mode', ({ mode, prev }) => { if (mode === 'play' && prev === 'infil' && (G.state.wave | 0) === 0) S.say('land', 1.5); });
-  on('place', ({ ent, silent }) => { if (silent) return; if (ent?.type === 'drill') S.say('drill', 2); if (ent?.type === 'turret') S.say('turret', 2); if (ent?.type === 'radio' && G.net?.online) S.say('relay', 2); });
-  on('craft', ({ item }) => { if (item === 'rounds') S.say('rounds', 1); });
+  on('place', ({ ent, silent }) => { if (silent) return; if (ent?.type === 'drill') S.say('drill', 2); if (ent?.type === 'turret') S.say('turret', 2); if (ent?.type === 'solar') S.say('sunny', 2); if (ent?.type === 'turbine') S.say('turbine', 3); if (ent?.type === 'radio' && G.net?.online) S.say('relay', 2); });
+  on('craft', ({ item }) => { if (item === 'rounds') S.say('rounds', 1); if (item === 'crude') S.say('oil', 1.5); if (item === 'bauxite') S.say('bauxite', 1.5); });
+  on('order:done', ({ id }) => S.say(`o_${id}`, 2)); on('order:put', () => { if ((G.orders?.frac ?? 0) >= .5) S.say('half', 1); }); on('freight:go', () => S.say('freight', 1)); on('freight:lost', () => S.say('truckgone', 2));
+  on('rail:lay', () => { S.say('track', 1.5); if ([...G.rails.segs.values()].some(s => s.k.includes(2))) S.say('tunnel', 5); }); on('land:done', () => S.say('blast', 1)); on('rail:go', () => S.say('train', 2)); on('rail:in', () => S.say('trainin', 2)); on('rail:lost', () => S.say('traingone', 2)); on('rail:board', () => S.say('board', 3)); on('enemy:kill', ({ src }) => { if (src === 'train') S.say('trainkill', 2); });
   on('biome', () => S.say('climate', 3));
   on('wave:warn', ({ wave, set }) => { if (set) { S.say(`s_${set}`); return; } if (wave === 1) S.say('warn1'); if (wave === 4) S.say('army'); if (wave % G.cfg.WAVES.bossEvery === 0) S.say('dredge'); });
   on('command:level', ({ level }) => S.say(`g${level}`, 3)); on('enemy:backup', () => S.say('c_help', .5)); on('convoy:go', ({ seen }) => { if (seen) S.say('c_convoy', 1); });

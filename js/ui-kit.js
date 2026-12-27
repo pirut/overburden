@@ -16,6 +16,7 @@ export const show = (n, on) => { on = !!on; if (n._v !== on) { n._v = on; n.hidd
 export const html = (n, v) => { if (n._h !== v) { n._h = v; n.innerHTML = v; } }; // trusted markup only
 export const pool = (n, make) => Array.from({ length: n }, (_, i) => make(i));
 export const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+export const short = n => (n = Math.round(n || 0), n < 1e4 ? num(n) : n < 1e6 ? `${(n / 1e3).toFixed(n < 1e5 ? 1 : 0)}k` : `${(n / 1e6).toFixed(n < 1e8 ? 1 : 0)}M`); // 48.2k
 export const num = n => Math.round(n || 0).toLocaleString('en-US');
 export const clock = s => { s = Math.max(0, Math.ceil(s || 0)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 export const metres = d => d < 1000 ? `${Math.round(d / (d < 200 ? 1 : 10)) * (d < 200 ? 1 : 10)} m` : `${(d / 1000).toFixed(1)} km`;
@@ -103,6 +104,27 @@ const GLYPH = {
   grenade: f('M9 2h6v3l4 1.500-1 2.500-3-.8v1A7 7 0 1 1 9 9.100z'),
   heart: f('M9 3h6v6h6v6h-6v6H9v-6H3V9h6z'),
   info: f('M10.500 3h3v3.500h-3zM10.500 9h3v12h-3z'),
+  // the long campaign: raw materials, parts and exports. Items look under i_ first, so a branch may share their name
+  stone: f('M2 18l2-6 5-2 4 4-1 5H4zM12 11l2-6 5-1 3 6-3 4-5-1zM13 20v-4l4-1 4 2-1 3z', 'M2 18l2-6 3 3-1 4H4zM12 11l2-6 2 4-2 4z'),
+  bauxite: f('M12 2l5 3 1 5-4 3-5-2-1-6zM2 20l1-6 5-2 4 3v5l-4 2zM14 21v-5l4-3 4 3v4l-4 2z', 'M8 5l4-3 1 5-4 4zM2 20l1-6 4 3-1 4z'),
+  crude: f('M12 1.500q7 8.500 7 13a7 7 0 0 1-14 0q0-4.500 7-13zM8 14a4 4 0 0 0 4 4.500V16.500A2 2 0 0 1 10 14z'),
+  fuel: f('M4 3h11v18H4zM6.500 5.500V10h6V5.500zM16.500 7l3-1.500L22 9v9a2.500 2.500 0 0 1-5 0v-3h-1v-2h3v5h1V10l-2-1z'),
+  concrete: f('M2 13h9.500v7H2zM12.500 13H22v7h-9.500zM7 4.500h10V12H7z', 'M2 17.500h9.500V20H2zM12.500 17.500H22V20h-9.500zM7 9.500h10V12H7z'),
+  aluminium: f('M5 9h14l3.500 9h-21zM8 3h8l2 5H6z', 'M5 9h14l1 2.500H4z'),
+  plastic: f('M9 1.500h6V5H9zM7 6.500h10l1.500 4v12h-13v-12zM8 13v5h8v-5z'),
+  i_motor: f('M2 7h13v11H2zM16 9.500h3V11h3.500v3H19v1.500h-3zM3 19h11v2.500H3zM5 4h6v2.500H5z', 'M4 9h9v1.500H4zM4 12h9v1.500H4zM4 15h9v1.500H4z'),
+  board: f('M2 4h20v16H2zM5 7v5h6V7zM14 7v3h5V7zM14 12.500V17h5v-4.500zM5 14.500V17h6v-2.500z'),
+  cpu: f('M5 5h14v14H5zM8.500 8.500v7h7v-7z') + l('M8 1.500V5M12 1.500V5M16 1.500V5M8 19v3.500M12 19v3.500M16 19v3.500M1.500 8H5M1.500 12H5M1.500 16H5M19 8h3.500M19 12h3.500M19 16h3.500', 1.700),
+  frame: f('M2 6 8 2h14v14l-6 6H2zM4.500 8.500v11h9v-11zM9 4.500 6.500 6.200h8.300l2.300-1.700zM16 8.200v10.300l3.500-3.500V5.700z'),
+  i_rail: f('M7 2h10v3.500h-3.500v11H18V21H6v-4.500h4.500v-11H7z'), cshell: f('M9 9q0-5 3-8 3 3 3 8zM8.500 10.200h7V20h-7zM7.500 20.800h9V23h-9z'),
+  x_rifle: f('M1 9h13V7.500h9V10h-7l-1 2h-3l1 4H9.500L8 12.500 4 17H1z') + f('M2 19h20v2.500H2z'), x_radio: f('M3 9h18v12H3zM6 12v2h5v-2zM6 16v2h5v-2zM16 12.500a2.800 2.800 0 1 0 0 5.600 2.800 2.800 0 0 0 0-5.600z') + l('M6 9 15 1.500', 1.800),
+  x_gen: f('M2 6h20v13H2zM12.500 8 8 13.500h3L10 17l5-5.500h-3.200z') + f('M4 20h4v2H4zM16 20h4v2h-4zM4 3h7v2H4z'), x_press: f(hole(3.700, 7, 8) + hole(3.700, 17, 8)) + f('M3 13.500h18V16H3zM5 17h14v5H5zM8 18.500v1.200h8v-1.200z'),
+  x_ballot: f('M2 10h6V2h8v8h6v12H2zM10 4v7h4V4zM6 13.500V15h12v-1.500z'), x_house: f('M12 2 22 9v2H2V9zM4 12.500h3V19H4zM10.500 12.500h3V19h-3zM17 12.500h3V19h-3zM2 20h20v2.500H2z'),
+  sci_green: f('M10 2h4v2.500h-1V10l6 9v3H5v-3l6-9V4.500h-1z', 'M8 15.500h8l3 4.500v2H5v-2z'), sci_purple: f('M8 2h8v2.500h-1.500V9H20v13H4V9h5.500V4.500H8z', 'M4 14h16v8H4z'), sci_yellow: f('M9 2h6v2.500h-1V8l7 7-9 7.500L3 15l7-7V4.500H9z', 'M5 15h14l-7 6z'), sci_white: f('M9.500 1.500h5V4h-1v2.500a8 8 0 1 1-3 0V4h-1zM12 9.500l1.400 3 3.300.4-2.400 2.200.6 3.200-2.900-1.600-2.900 1.600.6-3.200-2.400-2.200 3.300-.4z'),
+  // research branches
+  industry: f('M2 22V12l5-4v4l5-4v4l5-4V2h3.500l1.500 20zM5 15v3h3v-3zM10.500 15v3h3v-3zM16 15v3h3v-3z'), mining: l('M4 7q8-6 16 0', 2.600) + l('M12 4 7.500 21.500', 3) + f('M14 15l4-1 4 4-1 4h-7z'), science: f('M10 2h4v2.500h-1V9l7 11v2H4v-2l7-11V4.500h-1z', 'M8 15h8l4 6H4z'),
+  rail: f('M6 2h12q2 0 2 2v11q0 3-3 3l2.500 4h-3L15 19H9l-1.500 3h-3L7 18q-3 0-3-3V4q0-2 2-2zM6.500 5v5h11V5z') + f(hole(1.400, 8, 14) + hole(1.400, 16, 14)), sky: f('M12 1l1.800 5.500L23 12v2.200l-9-1.700-.4 6 3.400 2.200V22.500l-5-1.200-5 1.200v-1.800l3.400-2.200-.4-6-9 1.700V12l9.200-5.500z'),
+  terminal: f('M2 3h20v3H2zM4 7h2.500v15H4zM17.500 7H20v15h-2.500zM8 13h8v6H8z') + l('M12 6v7', 1.800),
   logistics: f('M2 14h20v4H2zM5 6h6v6H5zM14 8h5v4h-5z'), production: f(teeth(8, 7.200, 10.500, .62) + hole(3.200)), power: f('M14 1 4 14h6.500L9 23l11-13.500h-6.500z'), defence: f('M12 1.500 21 5v8q-2 6.500-9 9.500-7-3-9-9.500V5z'),
 };
 const GUNS = {
@@ -122,7 +144,7 @@ export const gun = (id, c = '') => GUNS[id] ? `<svg class="gun ${c}" viewBox="0 
 export const hasGlyph = name => name in GLYPH;
 
 // Item glyph in the item's own colour.
-export const item = (G, id, c = '') => `<span class="it ${c}" style="color:${G.cfg.ITEMS[id]?.hud ?? '#ccc'}">${glyph(hasGlyph(id) ? id : 'scrap')}</span>`;
+export const item = (G, id, c = '') => `<span class="it ${c}" style="color:${G.cfg.ITEMS[id]?.hud ?? '#ccc'}">${glyph(hasGlyph('i_' + id) ? 'i_' + id : hasGlyph(id) ? id : 'scrap')}</span>`;
 // Rendered icon of a building or item from factoryview; the flat glyph stands in until it is ready.
 const cache = new Map();
 export function icon(G, type) {

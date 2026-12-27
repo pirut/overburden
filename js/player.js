@@ -157,7 +157,7 @@ export function createPlayer(G) {
   function endSlide(keep) { P.st.slide = false; sl.t = 9; sl.cd = SLIDE_CD; if (!keep) return; crouched = true; if (G.input.down('ShiftLeft') && wish.f > .35) crouched = false; }
 
   // Height you can stand on at x,z for feet at y. Tops higher than a step are walls, not floors.
-  function ground(x, z, y = P.pos.y) { return G.world?.groundAt?.(x, z, y) ?? G.world?.heightAt?.(x, z) ?? 0; }
+  function ground(x, z, y = P.pos.y) { const q = G.rails?.floor?.(x, z, y); if (q !== null && q !== undefined) return q; return G.world?.groundAt?.(x, z, y) ?? G.world?.heightAt?.(x, z) ?? 0; }
   const tall = (x, z) => G.world?.groundAt?.(x, z) ?? 0; // including standable things far above the feet
   function topAt(x, z) { const e = G.factory?.at?.(Math.floor(x), Math.floor(z)); return e && !e.ajar && (e.def.solid || WALKON[e.type]) ? e.def.height : 0; }
   function floorAt(x, z, y) {
@@ -198,7 +198,7 @@ export function createPlayer(G) {
     } else if (live && !st.grounded && I.down('Space') && wish.lengthSq() > .1 && P.vel.y < 3 && findLedge()) return;
 
     // horizontal
-    const back = wish.f < -.1 ? .86 : 1, base = (st.sprint ? (st.tac ? C.tac : C.sprint) : crouched ? lerp(C.crouch, C.crouch * .85, P.adsT) : lerp(C.walk, C.ads, P.adsT)) * (w.move ?? 1) * back;
+    const back = wish.f < -.1 ? .86 : 1, base = (st.sprint ? (st.tac ? C.tac : C.sprint) : crouched ? lerp(C.crouch, C.crouch * .85, P.adsT) : lerp(C.walk, C.ads, P.adsT)) * (w.move ?? 1) * back * (G.mods.moveSpeed ?? 1);
     if (st.slide) {
       sl.t += h; const k = sl.t / C.slideTime; sl.v = k < .1 ? Math.max(sl.v, lerp(sl.v, C.slide, k * 10)) : Math.max(C.crouch, C.slide - (C.slide - C.walk * .95) * Math.pow(k, 1.5));
       if (wish.lengthSq() > .1) sl.dir.addScaledVector(wish, h * 1.1).normalize(); P.vel.x = sl.dir.x * sl.v; P.vel.z = sl.dir.z * sl.v; if (k >= 1 || !live) endSlide(true); else if (!st.grounded && sl.t > .2) endSlide(true);
@@ -214,7 +214,7 @@ export function createPlayer(G) {
     let bx = 0, bz = 0; if (st.grounded && P.pos.y > .2 && P.pos.y < 1) { G.factory?.beltPush?.(P.pos.x, P.pos.z, push.set(0, 0, 0)); bx = push.x || 0; bz = push.z || 0; }
     const ox = P.pos.x, oz = P.pos.z, oy = P.pos.y; P.pos.x += (P.vel.x + bx) * h; P.pos.z += (P.vel.z + bz) * h;
     // walls
-    const mx = P.pos.x, mz = P.pos.z, h1 = G.factory?.collide?.(P.pos, C.radius, height()), h2 = G.world?.collide?.(P.pos, C.radius, height()), h3 = G.vehicles?.block(P.pos, C.radius), hit = h1 || h2 || h3;
+    const mx = P.pos.x, mz = P.pos.z, line = G.rails?.inside?.(P.pos), h1 = !G.rails?.riding && G.factory?.collide?.(P.pos, C.radius, height()), h2 = !line && G.world?.collide?.(P.pos, C.radius, height()), h4 = G.rails?.block?.(P.pos, C.radius), h3 = G.vehicles?.block(P.pos, C.radius), hit = h1 || h2 || h3 || h4;
     if (hit || P.pos.x !== mx || P.pos.z !== mz) unstick(P.pos.x - mx, P.pos.z - mz);
     const lim = (G.world?.half ?? 130) - 1.5; P.pos.x = clamp(P.pos.x, -lim, lim); P.pos.z = clamp(P.pos.z, -lim, lim);
     let f = floorAt(P.pos.x, P.pos.z, P.pos.y); if (f > P.pos.y + STEP + .25) { P.pos.x = ox; P.pos.z = oz; P.vel.x = P.vel.z = 0; f = floorAt(ox, oz, oy); if (f > P.pos.y + STEP + .25) P.pos.y = f; } // inside terrain: come up for air

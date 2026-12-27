@@ -69,6 +69,7 @@ function createPainter(G, V) {
     if (big || tac) { // how far the factory can be heard
       const r = N(G.command?.hear); if (r > 0) { c.lineWidth = 1.8 * u / k; c.setLineDash([3 / k * u, 5 / k * u]); c.strokeStyle = 'rgba(255,160,60,.75)'; c.fillStyle = 'rgba(255,140,40,.05)'; c.beginPath(); c.arc(home.x, home.z, r, 0, TAU); c.fill(); c.stroke(); c.setLineDash([]); }
     }
+    const R_ = G.rails?.segs; if (R_?.size) for (const [lw, col] of [[3.4, 'rgba(10,12,14,.8)'], [1.7, '#e4dfd2']]) { c.lineWidth = lw * u / k; c.strokeStyle = col; c.lineJoin = 'round'; c.beginPath(); for (const s of R_.values()) { const q = s.p, m = q[q.length >> 1]; if (Math.abs(m[0] - cx) > reach + 70 || Math.abs(m[2] - cz) > reach + 70) continue; c.moveTo(q[0][0], q[0][2]); const st = k < .6 ? 4 : 1; for (let i = st; i < q.length; i += st) c.lineTo(q[i][0], q[i][2]); c.lineTo(q[q.length - 1][0], q[q.length - 1][2]); } c.stroke(); }
     const inset = Math.min(.12, .5 / k); // buildings, one colour at a time
     for (const cat in rects) { const l = rects[cat]; c.fillStyle = CAT[cat] ?? BONE; for (let i = 0; i < l.length; i += 5) if (Math.abs(l[i] - cx) < reach && Math.abs(l[i + 1] - cz) < reach) c.fillRect(l[i] + inset, l[i + 1] + inset, l[i + 2] - inset * 2, l[i + 3] - inset * 2); if (cat === 'defence' && k > .7) { c.fillStyle = '#101214'; for (let i = 0; i < l.length; i += 5) if (l[i + 4]) c.fillRect(l[i] + l[i + 2] * .34, l[i + 1] + l[i + 3] * .34, l[i + 2] * .32, l[i + 3] * .32); } }
     c.restore();
@@ -90,6 +91,7 @@ function createPainter(G, V) {
     // what they know about, and what of theirs is on the road
     for (const q of G.command?.known ?? []) { at(q.x, q.z); if (rimmed(9 * u) && !big && !tac) continue; mark('eye', (big ? 9 : 7) * u, '#ff7a2e'); }
     for (const q of G.command?.movers ?? []) { if (!at(q.x, q.z)) continue; if (q.kind === 'convoy') mark('truck', (big ? 9 : 6.5) * u, '#ffb347'); else { c.save(); c.translate(X, Y); c.rotate(rot + q.a + Math.PI / 2); tri((big ? 6.5 : 5) * u, q.kind === 'raid' ? RED : '#ff9a8a'); c.restore(); } }
+    for (const t of G.rails?.trains ?? []) if (t.shown) { const q = t.list[t.list.length >> 1]; if (at(q.x, q.z)) mark('rail', (big ? 10 : 6.5) * u, '#8fcf4f'); } for (const t of G.freight?.trucks ?? []) if (t.st !== 'dead' && (big || tac) && at(t.x, t.z)) mark('truck', 7 * u, '#8fcf4f');
     for (const v of G.vehicles?.mine ?? []) if (v !== p.ride && at(v.x, v.z)) { rimmed(8 * u); mark(v.kind, (big ? 11 : 7) * u, '#fff'); }
     // roads into home: outlines, and solid and pulsing where the next assault comes from
     const gate = (g, r, fill) => { c.save(); c.translate(X, Y); c.rotate(rot + Math.atan2(g.z - home.z, g.x - home.x) - Math.PI / 2); c.beginPath(); c.moveTo(0, -r); c.lineTo(r, r * .7); c.lineTo(-r, r * .7); c.closePath(); if (fill) { c.fillStyle = fill; c.fill(); c.strokeStyle = DARK; } else c.strokeStyle = BONE; c.stroke(); c.restore(); };

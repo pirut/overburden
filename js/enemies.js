@@ -37,7 +37,7 @@ export function createEnemies(G) {
 
   // ---- birth and death ------------------------------------------------------------------------
   function make(type, id, elite, hpMul = 1) {
-    const def = C.ENEMIES[type], w = Math.max(0, G.state.wave | 0), grade = C.DIFFS[G.state.diff] ?? C.DIFFS.regular, vehicle = !!def.vehicle, hp = def.hp * (vehicle ? 1 + (C.WAVES.hp(w) - 1) * .5 : C.WAVES.hp(w)) * grade.hp * (elite ? 1.6 : 1) * hpMul, soldier = !vehicle && !def.boss;
+    const def = C.ENEMIES[type], w = Math.max(0, G.orders?.threat ?? G.state.wave | 0), grade = C.DIFFS[G.state.diff] ?? C.DIFFS.regular, vehicle = !!def.vehicle, hp = def.hp * (vehicle ? 1 + (C.WAVES.hp(w) - 1) * .5 : C.WAVES.hp(w)) * grade.hp * (elite ? 1.6 : 1) * hpMul, soldier = !vehicle && !def.boss;
     return {
       id, type, ti: TYPES.indexOf(type), def, soldier, vehicle, pos: V(), vel: V(), yaw: 0, hp, maxHp: hp, radius: def.radius, height: def.height, flying: false, dead: false, elite: !!elite, look: (id * .6180339887) % 1, irregular: false,
       dmg: def.dmg * C.WAVES.dmg(w) * grade.dmg * (elite ? 1.15 : 1), shotDmg: (def.shot ?? 5) * C.WAVES.dmg(w) * grade.dmg, born: now(), seed: rnd(), speed: def.speed * (.94 + rnd() * .12), body: soldier ? def.radius - .04 : vehicle ? def.radius * .8 : 2.4,
@@ -63,7 +63,7 @@ export function createEnemies(G) {
   function spawn(type, x, z, { elite = false, hpMul = 1, rise = true, yaw, id, squad, mind, mount, irregular } = {}) {
     if (!C.ENEMIES[type] || (!auth() && id === undefined) || !ready || list.length >= 90) return null;
     const e = make(type, id ?? ++uid, elite, hpMul), w = G.world.corePos ?? v1.set(0, 0, 0); e.pos.set(x, nav.height(x, z), z); e.yaw = e.aimY = yaw ?? Math.atan2(-(w.x - x), -(w.z - z)); if (mount) e.mount = mount;
-    e.sq = squad ?? Q.makeSquad('solo', e.mind); e.sq.members.push(e); e.irregular = irregular ?? (squad?.kind === 'crew' ? false : rnd() >= (hunting() ? C.WAVES.trained?.(G.state.wave | 0) ?? 0 : .4)); if (mind) e.mind = mind; else if (squad?.mind && squad.mind !== 'guard' && e.def.targets === 'player') e.mind = squad.mind; if (!hunting()) e.mind = 'raid'; if (rushing && !squad?.home) e.mind = 'core';
+    e.sq = squad ?? Q.makeSquad('solo', e.mind); e.sq.members.push(e); e.irregular = irregular ?? (squad?.kind === 'crew' ? false : rnd() >= (hunting() ? C.WAVES.trained?.(G.orders?.threat ?? G.state.wave | 0) ?? 0 : .4)); if (mind) e.mind = mind; else if (squad?.mind && squad.mind !== 'guard' && e.def.targets === 'player') e.mind = squad.mind; if (!hunting()) e.mind = 'raid'; if (rushing && !squad?.home) e.mind = 'core';
     join(e); if (e.def.boss) { if (rise) { state(e, B.RISE, 3); shake(.7, e.pos); } for (let i = 0; i < 3; i++) { const g = spawn('rifleman', x, z, { rise: false, squad: e.crew ??= Q.makeSquad('crew', 'hunt'), mount: { host: e, i } }); if (g) { g.mag = 40; g.def = { ...g.def, burst: 9, burstGap: 1.8 }; } } }
     return e;
   }

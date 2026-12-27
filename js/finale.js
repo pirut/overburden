@@ -1,8 +1,8 @@
-// The way out: a transmitter that goes up in three stages out of your stock, then tells the country the government has
+// The way out: a transmitter that goes up in five stages out of your stock, then tells the country the government has
 // resigned while everyone it has left comes to object. When the regime's grip reaches zero, you have won.
 //
 //   G.finale.ent           the transmitter, or null          G.finale.on     true while on the air
-//   G.finale.stage 0..3    3 = finished                      G.finale.parts  [{item, have, n}] of the current stage
+//   G.finale.stage 0..5    5 = finished                      G.finale.parts  [{item, have, n}] of the current stage
 //   G.finale.why()         why it cannot go on the air yet, '' when it can      G.finale.start()
 //   G.finale.left          seconds of broadcast still needed at full power      G.finale.plan   the six steps to a win
 //   state()/apply()        co-op: the host decides            serialize()/load()  saves
@@ -34,7 +34,7 @@ function crown() { // dishes, drums and the whip, on top of everything
 const lampsOf = () => { const k = new Kit(); for (const [y, w] of [[Y[1], W(Y[1])], [Y[2], W(Y[2])]]) for (const s of [-1, 1]) k.sphere(.13, { c: 0xff2a1a, e: 6, w: 0, at: [s * w, y + .1, s * w], seg: 8 }); k.sphere(.17, { c: 0xff2a1a, e: 8, w: 0, at: [0, Y[3] + 5.5, 0], seg: 10 }); return k; };
 
 export function createFinale(G) {
-  const C = G.cfg.FINALE, ITEMS = G.cfg.ITEMS, NONE = {}, root = new THREE.Group(); root.name = 'transmitter'; root.visible = false; G.scene.add(root);
+  const C = G.cfg.FINALE, END = C.stages.length, ITEMS = G.cfg.ITEMS, NONE = {}, root = new THREE.Group(); root.name = 'transmitter'; root.visible = false; G.scene.add(root);
   let stage = 0, parts = {}, on = false, acc = 0, lacks = '', won = 0, aired = 0, deaths = 0, weak = 0, order = 0, shown = -1, frac = 0, t = 0, dim = 0, truce = 0, lost = 0, seenPct = 101;
 
   // ---- how it looks ------------------------------------------------------------------------------------------------------
@@ -43,10 +43,10 @@ export function createFinale(G) {
   const wave = new THREE.TorusGeometry(1, .012, 5, 64); wave.rotateX(PI / 2); const waves = Array.from({ length: 5 }, () => { const m = new THREE.Mesh(wave, new THREE.MeshBasicMaterial({ color: 0xffc38a, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); m.visible = false; m.renderOrder = 5; root.add(m); return m; });
   const ent = () => { const l = G.factory.byType?.('transmitter'); return l?.length ? l[0] : null; };
   function look(dt) {
-    const e = ent(); root.visible = !!e; if (!e) return; t += dt; root.position.set(e.cx, G.world.heightAt?.(e.cx, e.cz) ?? 0, e.cz); const f = stage >= 3 ? 1 : done(); frac += (f - frac) * min(1, dt * 3); if (shown !== stage) { shown = stage; frac = f; }
-    // stage 1 raises the first section, stage 2 the next two, stage 3 fits the crown
-    const h = [stage > 0 ? 1 : frac, stage > 1 ? 1 : stage === 1 ? clamp(frac * 2) : 0, stage > 1 ? 1 : stage === 1 ? clamp(frac * 2 - 1) : 0]; secs.forEach((m, i) => { m.visible = h[i] > .02; m.scale.y = max(.02, h[i]); });
-    top.visible = stage > 1; top.scale.setScalar(stage >= 3 ? 1 : .35 + .65 * frac); lamps.visible = stage >= 3; glow.userData.uGlow.value = on ? .6 + .6 * (sin(t * 9) > 0) : .15 + max(0, sin(t * 2.2)) ** 6;
+    const e = ent(); root.visible = !!e; if (!e) return; t += dt; root.position.set(e.cx, G.world.heightAt?.(e.cx, e.cz) ?? 0, e.cz); const f = stage >= END ? 1 : done(); frac += (f - frac) * min(1, dt * 3); if (shown !== stage) { shown = stage; frac = f; }
+    // the foundations leave no mark above ground; then the first section, the next two together, the crown, and last the lamps
+    const h = [stage > 1 ? 1 : stage === 1 ? frac : 0, stage > 2 ? 1 : stage === 2 ? clamp(frac * 2) : 0, stage > 2 ? 1 : stage === 2 ? clamp(frac * 2 - 1) : 0]; secs.forEach((m, i) => { m.visible = h[i] > .02; m.scale.y = max(.02, h[i]); });
+    top.visible = stage > 2; top.scale.setScalar(stage > 3 ? 1 : .35 + .65 * frac); lamps.visible = stage >= END; glow.userData.uGlow.value = on ? .6 + .6 * (sin(t * 9) > 0) : .15 + max(0, sin(t * 2.2)) ** 6;
     const live = on && (e.sat ?? 1) > .5; waves.forEach((m, i) => { const k = (t * .32 + i / waves.length) % 1; m.visible = live; if (!live) return; m.position.y = Y[3] + 5 + k * 3; const r = 1 + k * 46; m.scale.set(r, r * .6, r); m.material.opacity = (1 - k) ** 2 * .5; });
     if (live && (dim -= dt) <= 0) { dim = .5; G.fx?.light?.(TMP.set(e.cx, root.position.y + 8, e.cz), 0xffb070, 60, 34, .5); }
   }
@@ -55,7 +55,7 @@ export function createFinale(G) {
   // ---- going up ------------------------------------------------------------------------------------------------------------
   const need = () => C.stages[stage]?.need ?? NONE, done = () => { let a = 0, b = 0; const q = need(); for (const k in q) { a += min(q[k], parts[k] ?? 0); b += q[k]; } return b ? a / b : 1; };
   function build(dt) {
-    acc = min(acc + dt * C.rate, 3); const q = need(), F = G.factory; lacks = '';
+    acc = min(acc + dt * C.rate, 6); const q = need(), F = G.factory; lacks = '';
     while (acc >= 1) {
       let best = '', low = 2; for (const k in q) { const h = (parts[k] ?? 0) / q[k]; if (h >= 1) continue; if (F.stock[k] > C.keep) { if (h < low) { low = h; best = k; } } else lacks ||= k; }
       if (!best) { acc = min(acc, 1); return; } F.take(best, 1); parts[best] = (parts[best] ?? 0) + 1; acc--; if (done() >= 1) { stage++; parts = {}; acc = 0; raised(); return; }
@@ -66,7 +66,7 @@ export function createFinale(G) {
   // ---- on the air ------------------------------------------------------------------------------------------------------------
   const spare = e => { const n = e?.net; return n ? n.cap - n.dem : 0; };
   function why() {
-    const e = ent(), S = G.state; if (!e) return 'There is no transmitter'; if (stage < 3) return lacks ? `Waiting for ${ITEMS[lacks].name.toLowerCase()}` : `Going up: ${C.stages[stage].name.toLowerCase()} ${Math.floor(done() * 100)}%`;
+    const e = ent(), S = G.state; if (!e) return 'There is no transmitter'; if (stage < END) return lacks ? `Waiting for ${ITEMS[lacks].name.toLowerCase()}` : `Going up: ${C.stages[stage].name.toLowerCase()} ${Math.floor(done() * 100)}%`;
     if (on) return 'On the air'; if (!G.waves.beaten('guard')) return 'First beat the Presidential Guard'; if (S.phase === 'assault') return 'Not while an assault is on'; if (!e.net) return 'Needs a power pole within 5 tiles'; return '';
   }
   function start() {
@@ -82,30 +82,30 @@ export function createFinale(G) {
   const F = {
     root, get ent() { return ent(); }, get on() { return on; }, get stage() { return stage; }, get done() { return done(); }, get won() { return won; }, get lacks() { return lacks; }, get deaths() { return deaths; },
     get parts() { const q = need(); return Object.keys(q).map(k => ({ item: k, have: min(q[k], parts[k] ?? 0), n: q[k] })); },
-    get left() { return (G.story?.regime?.stability ?? 100) * C.perPercent; }, get spare() { return spare(ent()); }, get weak() { return on && (ent()?.sat ?? 1) < .95; },
+    get left() { return (G.story?.regime?.stability ?? 100) * C.perPercent * (G.mods.air ?? 1); }, get spare() { return spare(ent()); }, get weak() { return on && (ent()?.sat ?? 1) < .95; },
     why, start, off, look, height: Y[3] + 5.5,
     status() { const e = ent(); if (!e) return ''; if (on) return (e.sat ?? 1) < .95 ? `On the air at ${Math.round((e.sat ?? 0) * 100)}% power` : 'On the air'; return why() || (spare(e) < e.def.power * .95 ? `Ready, but short of ${Math.ceil((e.def.power - spare(e)) / 10) * 10} kW` : 'Ready to broadcast'); },
     // The road to a win, for the research screen and the pause menu.
     get plan() {
       const R = G.research, D = R.done, T = G.cfg.TECH, st = G.story?.regime, road = Object.keys(T).filter(id => T[id].path), n = road.filter(id => D.has(id)).length, grip = Math.ceil(st?.stability ?? 100), e = ent();
-      const steps = [
-        ['camp', 'Take intel by force', D.has('informants') || (G.factory.stock?.intel ?? 0) >= T.informants.cost.intel, 'Camps, veterans, Dredges'],
-        ['road', 'Research the transmitter', D.has('broadcast'), `${n} of ${road.length}`],
-        ['grip', `Loosen ${(st?.short ?? 'his').replace(/^The /, 'the ')}’s grip`, grip <= C.floor, `${grip}%, down to ${C.floor}%`],
-        ['guard', 'Beat the Presidential Guard', G.waves.beaten('guard'), G.waves.next?.set === 'guard' ? 'They are next' : 'They come when he is nearly out'],
-        ['mast', 'Build the transmitter', stage >= 3 && !!e, e && stage < 3 ? `${C.stages[stage].name} ${Math.floor(done() * 100)}%` : ''],
+      const Q = G.orders, ship = Q?.cur, last = G.cfg.SETS.at(-1), steps = [
+        ['road', 'Research your way to a transmitter', D.has('broadcast'), `${n} of ${road.length} projects`],
+        ['camp', 'Ship six export orders', !!Q?.done, ship ? `${ship.name}: ${Math.floor(Q.frac * 100)}% (${Q.n + 1} of ${G.cfg.ORDERS.length})` : ''],
+        ['grip', `Loosen ${(st?.short ?? 'his').replace(/^The /, 'the ')}’s grip`, grip <= C.floor, `${grip}%. ${Q?.done ? `Down to ${C.floor}%` : `Stops at ${Q?.floor}% until this order ships`}`],
+        ['guard', 'Beat the Presidential Guard', G.waves.beaten('guard'), G.waves.next?.set === 'guard' ? 'They are next' : 'They come after the last order'],
+        ['mast', 'Build the transmitter', stage >= END && !!e, e && stage < END ? `${C.stages[stage].name} ${Math.floor(done() * 100)}%, stage ${stage + 1} of ${END}` : ''],
         ['air', 'Stay on the air until 0%', false, on ? `${grip}% left` : ''],
       ]; let cur = false; return steps.map(([id, text, ok, note]) => { const now = !ok && !cur; if (now) cur = true; return { id, text, done: ok, now, note: ok ? '' : note }; });
     },
-    state: () => ({ stage, parts, on: on ? 1 : 0, won, lacks }), apply(d) { if (!d) return; if (d.on && !on) seenPct = 101; stage = clamp(d.stage | 0, 0, 3); parts = d.parts ?? {}; on = !!d.on; won = d.won | 0; lacks = d.lacks in ITEMS ? d.lacks : ''; },
-    serialize: () => ({ stage, parts, won, deaths, aired }), load(d) { if (!d) return; stage = clamp(d.stage | 0, 0, 3); parts = { ...d.parts }; won = d.won | 0; deaths = d.deaths | 0; aired = +d.aired || 0; G.state.won = won; },
+    state: () => ({ stage, parts, on: on ? 1 : 0, won, lacks }), apply(d) { if (!d) return; if (d.on && !on) seenPct = 101; stage = clamp(d.stage | 0, 0, END); parts = d.parts ?? {}; on = !!d.on; won = d.won | 0; lacks = d.lacks in ITEMS ? d.lacks : ''; },
+    serialize: () => ({ stage, parts, won, deaths, aired }), load(d) { if (!d) return; stage = clamp(d.stage | 0, 0, END); parts = { ...d.parts }; won = d.won | 0; deaths = d.deaths | 0; aired = +d.aired || 0; G.state.won = won; },
     reset() { stage = 0; parts = {}; on = false; acc = 0; lacks = ''; won = deaths = aired = 0; shown = -1; frac = 0; G.state.won = 0; G.state.result = null; lost = 0; G.enemies.truce?.(false); },
     update(dt) {
       look(dt); if (G.state.mode !== 'play' || dt <= 0) return; const e = ent(), S = G.story;
       if (on) {
         if (G.auth === false) return; if (!e) { off('lost'); return; } e.want = true; e.active = e.sat > .02; aired += dt; const k = e.sat >= .95 ? 1 : max(0, e.sat); // short of power, it goes slower
-        if (k < .9) { weak += dt; if (weak > 5 && weak - dt <= 5) S.say('weak'); } else weak = 0; if (S.drain(dt * k / C.perPercent)) win();
-      } else if (e) { e.want = false; e.active = stage < 3 && !lacks; if (stage < 3 && G.auth !== false) build(dt); }
+        if (k < .9) { weak += dt; if (weak > 5 && weak - dt <= 5) S.say('weak'); } else weak = 0; if (S.drain(dt * k / C.perPercent / (G.mods.air ?? 1))) win();
+      } else if (e) { e.want = false; e.active = stage < END && !lacks; if (stage < END && G.auth !== false) build(dt); }
     },
   };
   G.bus.on('place', ({ ent: e, silent }) => { if (e?.type === 'transmitter' && !silent) G.story?.say?.('placed', 2); });

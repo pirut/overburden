@@ -13,7 +13,7 @@ const PAPER = { // floor, rock, road
 const TREE = { frost: [44, 58, 56], canyon: [104, 104, 58], forest: [38, 56, 34], dunes: [112, 116, 66], steppe: [82, 92, 48], slate: [44, 64, 46], ash: [38, 34, 36] };
 const SOLID = { tent_canvas: '#c9c19c', tent_dome: '#a8a888', tent_dome2: '#9aa6a8', tarp: '#8ea3ab', camo_net: '#7d8a5a', watchtower: '#d8b98a', box_truck: '#d5d8d6', pickup: '#c4c0b6', container: '#8fa3a8', truck: '#d98a3a', crusher: '#d98a3a', gantry: '#d98a3a', sandbags: '#c4b48c', sandbags_nest: '#c4b48c', barrier: '#c8c8c2', wire: 'rgba(210,210,205,.55)' };
 export function makeMap(G, get) {
-  const tiles = new Map(), seen = new Set(), HUD = {}; for (const k of ['iron_ore', 'copper_ore', 'coal']) { const c = parseInt(G.cfg.ITEMS[k].hud.slice(1), 16); HUD[k] = [c >> 16 & 255, c >> 8 & 255, c & 255]; }
+  const tiles = new Map(), seen = new Set(), HUD = {}; for (const k of ['iron_ore', 'copper_ore', 'coal', 'stone', 'bauxite', 'crude']) { const c = parseInt(G.cfg.ITEMS[k].hud.slice(1), 16); HUD[k] = [c >> 16 & 255, c >> 8 & 255, c & 255]; }
   let queue = [], cur = null, out = null, last = '', fog = null, hurry = 0; const M = { version: 0 };
   const key = (l, i, j) => `${l},${i},${j}`, sk = (i, j) => (i + 32768) * 65536 + j + 32768;
   M.explored = (x, z) => seen.has(sk(floor(x / SEE), floor(z / SEE)));

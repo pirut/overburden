@@ -88,6 +88,7 @@ export function makeTextures() { return { gravel: gravelTexture(), rock: rockTex
 export const envUniforms = { // one set of uniform objects shared by every ground, rock, ore and prop material
   uGravel: { value: null }, uRock: { value: null }, uSnowT: { value: null }, uMacro: { value: null }, uFoot: { value: null }, uMask: { value: null }, uPal: { value: PALETTE },
   uMoon: { value: 0 }, uSunW: { value: SUN_DIR.clone() }, uFlow: { value: new THREE.Vector2() }, uDrift: { value: .3 }, uCover: { value: 0 }, uLampOn: { value: .3 }, uLamps: { value: [...Array(6)].map(() => new THREE.Vector4(0, -99, 0, 0)) }, uLampC: { value: [...Array(6)].map(() => new THREE.Vector3(.8, .93, 1)) }, uSparkle: { value: 1 }, uT: { value: 0 }, uRain: { value: 0 }, uGrassFar: { value: 46 },
+  uHoleA: { value: [...Array(12)].map(() => new THREE.Vector4()) }, uHoleB: { value: [...Array(12)].map(() => new THREE.Vector4()) }, // tunnels (rails.js): centre, direction; half length, half width, bottom, top
   uHereA: { value: new THREE.Vector4(.7, .8, .9, 1) }, uHereB: { value: new THREE.Vector4(0, 0, 0, 0) }, // where the player stands: cover colour + frost, dust, wetness
 };
 const COMMON = /* glsl */`
@@ -115,6 +116,8 @@ const COMMON = /* glsl */`
   #define uPool PL[17]
   #define uRkP PL[18]
   #define uExt PL[19]
+  uniform vec4 uHoleA[12], uHoleB[12];
+  void cutOut() { for (int i = 0; i < 12; i++) { vec4 b = uHoleB[i]; if (b.x <= 0.) break; vec4 a = uHoleA[i]; vec2 d = vWP.xz - a.xy; if (abs(dot(d, a.zw)) < b.x && abs(dot(d, vec2(-a.w, a.z))) < b.y && vWP.y > b.z && vWP.y < b.w) discard; } }
   const vec2 WIND = vec2(.848, .53);
   vec2 windUv(vec2 p) { return vec2(dot(p, WIND), dot(p, vec2(-WIND.y, WIND.x))); }
   // Shadow of the land itself, baked per vertex, for everything beyond the shadow camera box.
@@ -128,7 +131,10 @@ const VERT_HEAD = '#include <common>\n varying vec3 vWP, vWN; varying vec2 vShad
 const SUN_LIGHTS = () => THREE.ShaderChunk.lights_fragment_begin.replace(/directLight\.color \*= \( directLight\.visible && receiveShadow \) \? getShadow\( directionalShadowMap[^;]*;/, `
       { vec3 sc = vDirectionalShadowCoord[ i ].xyz; float edge = smoothstep(.42, .5, max(abs(sc.x - .5), abs(sc.y - .5)));
         directLight.color *= receiveShadow ? mix(getShadow( directionalShadowMap[ i ], directionalLightShadow.shadowMapSize, directionalLightShadow.shadowIntensity, directionalLightShadow.shadowBias, directionalLightShadow.shadowRadius, vDirectionalShadowCoord[ i ] ), gSun, edge) : gSun; }`);
+const patched = []; // leaving pixels out costs every bit of land a little, so the ground only starts looking for tunnels once there is one
+export const openHoles = () => { for (const m of patched.splice(0)) { m.defines = { ...m.defines, CUT_HOLES: 1 }; m.needsUpdate = true; } };
 function patch(mat, key, vertexBody, fragHead, fragBody, vertHead = '', load = '') {
+  patched.push(mat);
   mat.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, envUniforms, mat.userData.uniforms ?? {});
     sh.vertexShader = sh.vertexShader.replace('#include <common>', VERT_HEAD + vertHead).replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -138,7 +144,11 @@ function patch(mat, key, vertexBody, fragHead, fragBody, vertHead = '', load = '
       #endif
       vWP = (modelMatrix * wp0).xyz; vWN = normalize(mat3(modelMatrix) * wn0); ${vertexBody}`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + COMMON + fragHead)
-      .replace('#include <color_fragment>', `for (int k = 0; k < 20; k++) PL[k] = vec4(0.); ${load}
+      .replace('#include <color_fragment>', `
+#ifdef CUT_HOLES
+ cutOut();
+#endif
+ for (int k = 0; k < 20; k++) PL[k] = vec4(0.); ${load}
         float gRough = .9, gMetal = 0., gAO = 1.; vec3 gN = normalize(vWN), gEmit = vec3(0.); float gSun = pitSun(vWP, gN), gBump = 0., gBumpK = 0.; vec3 gV = normalize(cameraPosition - vWP); float gDist = distance(cameraPosition, vWP);
         ${fragBody}`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gRough;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = gMetal;')
@@ -185,14 +195,14 @@ export function terrainMaterial(far = false) {
     vec4 cr = texture2D(uRock, p * .13 + (m3.rg - .5) * .03), cr2 = texture2D(uRock, p.yx * .41); float crack = max(smoothstep(.11, .0, cr.a), smoothstep(.08, .0, cr2.a) * .4), bub = smoothstep(.62, .8, m3.a);
     col = mix(col, mix(uPdA, uPdB, clamp(crack * uPool.z + bub * .4 * uPool.y + frost * .16 + sb.b * .12, 0., 1.)), ice * (1. - snow));
     // --- ore staining the ground
-    float on = smoothstep(.16, .52, oreK + (gb.b - .45) * .5 + (m3.r - .5) * .5); vec3 oreC = (ore.r * mix(vec3(.115, .155, .205), vec3(.27, .105, .045), smoothstep(.52, .72, m3.g + ga.a * .25 - .1)) + ore.g * mix(vec3(.46, .170, .062), vec3(.075, .27, .215), smoothstep(.55, .72, m3.g + gb.a * .2 - .08)) + ore.b * vec3(.0075, .008, .010)) / max(.001, ore.r + ore.g + ore.b);
+    float on = smoothstep(.16, .52, oreK + (gb.b - .45) * .5 + (m3.r - .5) * .5); vec3 o3 = ore.rgb; float oSt = min(o3.r, o3.g), oBx = min(o3.g, o3.b), oCr = min(o3.r, o3.b); o3 = max(o3 - vec3(oSt + oCr, oSt + oBx, oBx + oCr), 0.); vec3 oreC = (oSt * mix(vec3(.40, .37, .31), vec3(.26, .245, .22), smoothstep(.4, .7, m3.g)) + oBx * mix(vec3(.36, .085, .035), vec3(.50, .20, .09), smoothstep(.5, .75, m3.g)) + oCr * vec3(.0045, .0042, .0055) + o3.r * mix(vec3(.115, .155, .205), vec3(.27, .105, .045), smoothstep(.52, .72, m3.g + ga.a * .25 - .1)) + o3.g * mix(vec3(.46, .170, .062), vec3(.075, .27, .215), smoothstep(.55, .72, m3.g + gb.a * .2 - .08)) + o3.b * vec3(.0075, .008, .010)) / max(.001, oSt + oBx + oCr + o3.r + o3.g + o3.b); float tar = smoothstep(.30, .62, oCr + (gb.b - .5) * .35);
     col = mix(col, oreC * (.45 + tone * 1.1), on * .93); snow *= 1. - on * .85; col *= 1. - ore.a * .42;
     // --- relief
     vec2 gn = (ga.rg - .5) * 1.1 * midK + (gb.rg - .5) * .42, sn = (sa.rg - .5) * .75 * midK + (sb.rg - .5) * .8 + (sc.rg - .5) * .35 * nearK; sn = mix(sn, gn * 1.3 + (sc.rg - .5) * .8 * nearK, uCvP.y); vec4 rp = texture2D(uSnowT, wp * vec2(.62, .30) + (m3.rg - .5) * .06), rq = texture2D(uSnowT, wp * vec2(.17, .06) + .3); sn = sn * (1. - .7 * uExt.x) + ((rp.rg - .5) * 1.25 * nearK + (rq.rg - .5) * 1.5 * midK) * uExt.x; snowC = mix(snowC, mix(uCvA, uCvB, .55 + (rq.b - .5) * .9 + (m1.g - .5) * .5), uExt.x); sn = vec2(sn.x * WIND.x - sn.y * WIND.y, sn.x * WIND.y + sn.y * WIND.x);
     vec2 tn = mix(mix(gn, sn, snow), vec2(sb.rg - .5) * .05 + (texture2D(uSnowT, p * .7 + uT * .11).rg + texture2D(uSnowT, p.yx * .9 - uT * .13).rg - 1.) * uRain * .16 * nearK, ice * (1. - snow)); tn *= 1. - tk.x * .4;
     vec3 base = gN; gN = normalize(vec3(base.x + tn.x, base.y, base.z + tn.y));
     gBump = (tk.y * .008 - tk.x * .032 + berm * .10) * nearK; gBumpK = 1.;
-    gRough = mix(mix(mix(.93, .78, frost), .34 + .3 * m3.a, uKind.z), mix(uCvP.z, uCvP.w, sa.b), snow); col *= 1. - uKind.z * .28 * (1. - snow); gRough = mix(gRough, .5, tk.x * .6); gRough = mix(gRough, mix(uPool.w, uPool.w + .25, clamp(bub * uPool.y + crack * .6 + frost * .3, 0., 1.)), ice * (1. - snow)); gRough = mix(gRough, .38, ore.b * on); gRough = mix(gRough, .55, (ore.r + ore.g) * on * .7);
+    gRough = mix(mix(mix(.93, .78, frost), .34 + .3 * m3.a, uKind.z), mix(uCvP.z, uCvP.w, sa.b), snow); col *= 1. - uKind.z * .28 * (1. - snow); gRough = mix(gRough, .5, tk.x * .6); gRough = mix(gRough, mix(uPool.w, uPool.w + .25, clamp(bub * uPool.y + crack * .6 + frost * .3, 0., 1.)), ice * (1. - snow)); gRough = mix(gRough, .38, o3.b * on); gRough = mix(gRough, .55, (o3.r + o3.g) * on * .7); gRough = mix(gRough, .06, tar);
     // --- bare rock on the steep parts and far ridges
     if (steep > .003) {
       vec3 w = pow(abs(base), vec3(5.)); w /= w.x + w.y + w.z; float fs = gDist > 260. ? .03 : .16; vec4 rx = texture2D(uRock, vWP.zy * fs), rz = texture2D(uRock, vWP.xy * fs), ry = texture2D(uRock, p * fs), rr = rx * w.x + rz * w.z + ry * w.y;
@@ -236,17 +246,19 @@ export function rockMaterial() {
     diffuseColor.rgb = col; gEmit = vec3(1., .93, .82) * glitter(vWP.xz * 1.7, gN, gV) * snow * nearK * uSparkle * gSun * step(.6, base.y) * uKind.w;`, '\n attribute vec4 aInst; attribute vec2 aSh; varying vec4 vInst; varying vec2 vFace; varying float vBio;', 'look(int(vBio + .5), 1.);');
 }
 
-// Ore chunks. Per-material uOreK 0 iron, 1 copper, 2 coal.
+// Which of the three stain channels an ore writes. The later three use two at once, and the ground shader takes them apart again.
+const STAIN = { iron_ore: [0], copper_ore: [1], coal: [2], stone: [0, 1], bauxite: [1, 2], crude: [0, 2] };
+// Ore chunks. Per-material uOreK 0 iron, 1 copper, 2 coal, 3 stone, 4 bauxite.
 export function oreMaterial(kind) {
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff }); m.userData.uniforms = { uOreK: { value: kind } };
   return patch(m, 'ore4', 'vShade = vec2(-50.); vSeed = fract(sin(dot(instanceMatrix[3].xz, vec2(12.98, 78.23))) * 43758.5);', 'uniform float uOreK; uniform vec4 uHereA; varying float vSeed;', /* glsl */`
     vec3 base = gN, w = pow(abs(base), vec3(4.)); w /= w.x + w.y + w.z; vec3 q = vWP * .55 + vSeed * 3.; vec4 rx = texture2D(uRock, q.zy), ry = texture2D(uRock, q.xz), rz = texture2D(uRock, q.xy), rr = rx * w.x + ry * w.y + rz * w.z, md = texture2D(uMacro, vWP.xz * .9 + vWP.y * .7 + vSeed), mf = texture2D(uMacro, vWP.zy * 2.3 + vWP.x * 1.1);
-    float iron = step(uOreK, .5), cop = step(.5, uOreK) * step(uOreK, 1.5), coal = step(1.5, uOreK), nearK = 1. - smoothstep(12., 60., gDist);
-    vec3 a = iron * vec3(.235, .315, .41) + cop * vec3(.80, .275, .085) + coal * vec3(.010, .0105, .0125), b = iron * vec3(.40, .135, .045) + cop * vec3(.075, .37, .285) + coal * vec3(.022, .023, .027);
-    float mixB = iron * smoothstep(.52, .70, md.r * .6 + mf.r * .45 + (vSeed - .5) * .25) * .85 + cop * smoothstep(.55, .66, md.g * .6 + mf.g * .45 + (vSeed - .5) * .3) + coal * smoothstep(.5, .8, rr.a);
+    float iron = step(uOreK, .5), cop = step(.5, uOreK) * step(uOreK, 1.5), coal = step(1.5, uOreK) * step(uOreK, 2.5), sto = step(2.5, uOreK) * step(uOreK, 3.5), bau = step(3.5, uOreK), nearK = 1. - smoothstep(12., 60., gDist);
+    vec3 a = iron * vec3(.235, .315, .41) + cop * vec3(.80, .275, .085) + coal * vec3(.010, .0105, .0125) + sto * vec3(.56, .52, .44) + bau * vec3(.52, .115, .045), b = iron * vec3(.40, .135, .045) + cop * vec3(.075, .37, .285) + coal * vec3(.022, .023, .027) + sto * vec3(.33, .315, .285) + bau * vec3(.70, .34, .16);
+    float mixB = iron * smoothstep(.52, .70, md.r * .6 + mf.r * .45 + (vSeed - .5) * .25) * .85 + cop * smoothstep(.55, .66, md.g * .6 + mf.g * .45 + (vSeed - .5) * .3) + coal * smoothstep(.5, .8, rr.a) + (sto + bau) * smoothstep(.5, .72, md.r * .6 + mf.r * .45 + (vSeed - .5) * .25);
     vec3 col = mix(a, b, mixB) * (.45 + .75 * rr.a + .25 * vSeed) * (.75 + .5 * mf.a); vec3 rn = vec3((ry.r - .5) * w.y + (rz.r - .5) * w.z, (rx.g - .5) * w.x + (rz.g - .5) * w.z, (rx.r - .5) * w.x + (ry.g - .5) * w.y); gN = normalize(base + rn * (coal > .5 ? .35 : .9));
     float snow = smoothstep(.80, .98, base.y * .8 + (md.a - .5) * .7 + uCover * .6) * (coal > .5 ? .2 : .28) * uHereA.w; col = mix(col, vec3(.8, .85, .9), snow);
-    gRough = mix(iron * mix(.34, .8, mixB) + cop * mix(.36, .85, mixB) + coal * mix(.13, .42, rr.b), .8, snow); gMetal = (iron * .30 + cop * .28) * (1. - mixB) * (1. - snow); gAO = .35 + .65 * smoothstep(0., .35, vWP.y);
+    gRough = mix(iron * mix(.34, .8, mixB) + cop * mix(.36, .85, mixB) + coal * mix(.13, .42, rr.b) + sto * .82 + bau * .74, .8, snow); gMetal = (iron * .30 + cop * .28) * (1. - mixB) * (1. - snow); gAO = .35 + .65 * smoothstep(0., .35, vWP.y);
     diffuseColor.rgb = col; float gl = glitter(vWP.xz * 1.3 + vWP.y, gN, gV); gEmit = (iron * vec3(.6, .8, 1.) + cop * vec3(1., .6, .3) + coal * vec3(.7, .8, 1.) * .7) * gl * nearK * gSun * 1.2 + col * uSparkle * .016;`, '\n varying float vSeed;');
 }
 
@@ -330,9 +342,15 @@ export class Ground {
     g.boundingBox.min.set(x0 - 2, lo - 4, z0 - 2); g.boundingBox.max.set(x0 + TILE + 2, hi, z0 + TILE + 2); g.boundingBox.getBoundingSphere(g.boundingSphere); touch(g); yield;
     const e = { mesh, T, tx: T.tx, tz: T.tz, key: tkey(T.tx, T.tz), lod: -1, cols: null, all: 0, main: 0 }; if (T.colN) this.fillColumns(e); yield; yield* this.onReady(T); return e;
   }
-  paintOre(T, g) { const A = g.attributes.aOre.array; A.fill(0); if (T.ore.size) for (const c of T.ore.values()) { const ch = c.item === 'iron_ore' ? 0 : c.item === 'copper_ore' ? 1 : 2, v = c.left <= 0 ? 0 : (.45 + .55 * c.left / c.full) * smooth(1.25, .55, c.d) * (c.cover ? .5 : 1), px = (c.gx + .5 - T.x0) / CELL, pz = (c.gz + .5 - T.z0) / CELL; for (let j = max(0, floor(pz)); j <= min(TN, floor(pz) + 1); j++) for (let i = max(0, floor(px)); i <= min(TN, floor(px) + 1); i++) { const k = (j * V1 + i) * 4 + ch; A[k] = max(A[k], v * 255 * (1 - .35 * max(abs(px - i), abs(pz - j)))); } } g.attributes.aOre.needsUpdate = true; }
+  paintOre(T, g) { const A = g.attributes.aOre.array; A.fill(0); if (T.ore.size) for (const c of T.ore.values()) { const [ch, ch2] = STAIN[c.item] ?? STAIN.coal, v = c.left <= 0 ? 0 : (.45 + .55 * c.left / c.full) * smooth(1.25, .55, c.d) * (c.cover ? .5 : 1), px = (c.gx + .5 - T.x0) / CELL, pz = (c.gz + .5 - T.z0) / CELL; for (let j = max(0, floor(pz)); j <= min(TN, floor(pz) + 1); j++) for (let i = max(0, floor(px)); i <= min(TN, floor(px) + 1); i++) { const k = (j * V1 + i) * 4, w = v * 255 * (1 - .35 * max(abs(px - i), abs(pz - j))); A[k + ch] = max(A[k + ch], w); if (ch2 !== undefined) A[k + ch2] = max(A[k + ch2], w); } } g.attributes.aOre.needsUpdate = true; }
   repaintKey(k) { const e = this.fine.get(k); if (e) this.paintOre(e.T, e.mesh.geometry); }
   *onReady(T) {}
+  // The same squares over again after the land has changed: built out of sight, then swapped in one go.
+  *relevel(tiles, coarse, commit) {
+    for (const [fx, fz] of coarse) this.coarse.delete(tkey(fx, fz)); this._c = null; for (const [fx, fz] of coarse) { yield* this.coarseGen(fx, fz); yield; } const fresh = []; for (const T of tiles) if (this.fine.has(tkey(T.tx, T.tz))) { fresh.push(yield* this.fineGen(T)); yield; }
+    const far = []; for (const [fx, fz] of coarse) if (this.far.has(tkey(fx, fz))) { const e = yield* this.farGen(fx, fz); e.mesh.visible = false; far.push(e); yield; }
+    while (!commit()) yield true; for (const e of fresh) { const o = this.fine.get(e.key); if (o) this.dropFine(o); this.fine.set(e.key, e); this.setMask(e.tx, e.tz, 255); this.detail(e, true); this.changes++; } for (const e of far) { const o = this.far.get(e.key); if (o) this.dropFar(o); e.mesh.visible = true; this.far.set(e.key, e); } this._ch = -1;
+  }
 
   // --- rock columns: whole ones first, so a far tile can draw only those
   fillColumns(e) {

@@ -12,11 +12,12 @@
 import * as THREE from 'three';
 import { hullMaterial } from './kit.js';
 import { buildModel, rigUniforms, labGlass, ARM, GUN } from './buildingmodels.js';
+import { CANNON } from './bigmodels.js';
 import { buildItem } from './itemmodels.js';
 
 const PI = Math.PI, HP = PI / 2, clamp = THREE.MathUtils.clamp, lerp = THREE.MathUtils.lerp, smooth = x => x * x * (3 - 2 * x);
 const OFF = 0, GOOD = 1, LOW = 2, BAD = 3; // status light codes
-const FAR = { core: 60, belt: 15, beltL: 15, beltR: 15, splitter: 17, tunnel: 17, inserter: 19, chest: 19, pole: 24, wallcore: 22, wallarm: 22, bastcore: 22, bastarm: 22, bagcore: 20, bagarm: 20, razcore: 18, razarm: 18, locker: 18, lamp: 24, radio: 34, motorpool: 40 }; // metres at which the light model takes over (default 26)
+const FAR = { core: 60, belt: 15, beltL: 15, beltR: 15, splitter: 17, tunnel: 17, inserter: 19, chest: 19, pole: 24, wallcore: 22, wallarm: 22, bastcore: 22, bastarm: 22, bagcore: 20, bagarm: 20, razcore: 18, razarm: 18, locker: 18, lamp: 24, radio: 34, motorpool: 40, pump: 34, refinery: 40, hall: 46, turbine: 36, pylon: 40, warehouse: 34, terminal: 48, depot: 46, station: 52, cannon: 30, solar: 30 }; // metres at which the light model takes over (default 26)
 const HOLO = new THREE.Color(.42, .80, 1), LINE = new THREE.Color(.16, .60, 1), BADC = new THREE.Color(1, .13, .06);
 
 // ---- shaders ----------------------------------------------------------------------------------------------
@@ -204,18 +205,26 @@ export function createFactoryview(G) {
     mortar(v, e, a) { gunPose(v, e, a); a[2] = v.gs ? v.gs.recoil * .3 : 0; },
     tesla(v, e, a, dt) { const c = v.gs?.charge ?? .35, k = e.sat ?? 1; v.ph = wrap(v.ph + dt * (.3 + 3.2 * c) * k); a[0] = v.ph; v.heat = tau(v.heat, c * k, 14, dt); },
     locker(v, e, a, dt) { let open = 0; const L = G.players?.list; if (L) for (const p of L) if (p?.alive && near(p.pos.x, e.cx, e.def.radius) && near(p.pos.z, e.cz, e.def.radius)) open = 1; v.sp = tau(v.sp, open, 7, dt); a[0] = v.sp * 1.95; },
+    pump(v, e, a, dt) { v.ph = wrap(v.ph + dt * v.sp * 2.1); a[0] = Math.sin(v.ph) * .22; a[1] = v.ph; },
+    refinery(v, e, a, dt) { v.heat = tau(v.heat, e.active ? .55 + .45 * e.sat : .06, 1.6, dt); },
+    hall(v, e, a, dt) { v.ph = wrap(v.ph + dt * v.sp * .55); a[0] = Math.sin(v.ph) * 1.5 - .2; v.sn = wrap((v.sn ?? 0) + dt * v.sp * 5); a[1] = v.sn; },
+    turbine(v, e, a, dt) { v.sn = wrap((v.sn ?? 0) + dt * v.sp * 26); a[0] = v.sn; v.heat = tau(v.heat, e.active ? .35 + .65 * (e.load ?? 1) : 0, 1.2, dt); },
+    warehouse(v, e) { v.heat = clamp((e.count ?? 0) / (e.def.capacity || 2400), 0, 1); },
+    terminal(v, e, a, dt) { v.ph = wrap(v.ph + dt * v.sp * .5); a[0] = Math.sin(v.ph) * 1.5; a[1] = Math.sin(v.ph * 1.7) * 1.2; a[2] = -.9 - Math.sin(v.ph * 3.1) * .9; },
+    station(v, e, a, dt) { v.ph = wrap(v.ph + dt * (G.rails?.busy?.(e) ? 1.5 : 0)); a[0] = Math.sin(v.ph) * 2.2; }, depot() {}, pylon() {}, solar() {},
+    cannon(v, e, a) { gunPose(v, e, a); a[2] = v.gs ? v.gs.recoil * .5 : 0; },
     core(v, e, a, dt) { a[0] = Math.sin(clock * .13) * 1.1 + .6; v.ph = wrap(v.ph + dt * .9); a[1] = v.ph; },
   };
   function gunPose(v, e, a) { v.gs = G.turrets?.view?.(e) ?? null; a[0] = (e.yaw ?? 0) + HP + e.rot * HP; a[1] = e.pitch ?? 0; }
   function statusOf(v, e) {
-    const d = e.def; if (e.type === 'pole') { const n = e.net; return n === undefined ? GOOD : !n || !(n.cap > 0 || n.supply > 0) ? OFF : n.sat < .9 ? LOW : GOOD; }
-    if (d.power > 0) { if (!(e.sat > .02)) return OFF; if (e.type === 'assembler' && !e.recipe) return BAD; if (e.type === 'inserter' || e.type === 'lamp' || e.type === 'tesla' || e.type === 'radio') return e.sat < .9 ? LOW : GOOD; if (v.idle > .7) return BAD; return e.sat < .9 ? LOW : GOOD; }
-    if (e.type === 'generator') return e.active || e.fuel > 0 || e.inv?.coal > 0 ? GOOD : BAD; if (d.ammo) { const n = d.ammoCap * (G.cfg.AMMO_PER_BOX[d.ammo] ?? 1); return !(e.ammo > 0) ? BAD : e.ammo < n * .2 ? LOW : GOOD; } return GOOD;
+    const d = e.def; if (e.type === 'pole' || e.type === 'pylon') { const n = e.net; return n === undefined ? GOOD : !n || !(n.cap > 0 || n.supply > 0) ? OFF : n.sat < .9 ? LOW : GOOD; }
+    if (d.power > 0) { if (!(e.sat > .02)) return OFF; if (d.makes && !e.recipe) return BAD; if (e.type === 'terminal' || e.type === 'depot' || e.type === 'station') return e.sat < .9 ? LOW : GOOD; if (e.type === 'inserter' || e.type === 'lamp' || e.type === 'tesla' || e.type === 'radio') return e.sat < .9 ? LOW : GOOD; if (v.idle > .7) return BAD; return e.sat < .9 ? LOW : GOOD; }
+    if (d.free) return GOOD; if (e.type === 'generator' || e.type === 'turbine') return e.active || e.fuel > 0 || e.inv?.coal > 0 || e.inv?.fuel > 0 ? GOOD : BAD; if (d.ammo) { const n = d.ammoCap * (G.cfg.AMMO_PER_BOX[d.ammo] ?? 1); return !(e.ammo > 0) ? BAD : e.ammo < n * .2 ? LOW : GOOD; } return GOOD;
   }
   function pose(v, dt) { // returns true when anything visible changed
     const e = v.e, a = v.a, b = v.b, a0 = a[0], a1 = a[1], a2 = a[2], a3 = a[3], b0 = b[0], b1 = b[1], b2 = b[2], b3 = b[3];
     v.idle = e.active ? 0 : v.idle + dt; const powered = e.def.power > 0, sat = powered ? clamp(e.sat ?? 1, 0, 1) : 1; if (e.type !== 'splitter' && e.type !== 'locker') v.sp = tau(v.sp, e.active ? (powered ? .25 + .75 * sat : e.load ?? 1) : 0, e.active ? 3.5 : 1.8, dt);
-    v.pw = e.type === 'pole' ? (statusOf(v, e) ? 1 : 0) : tau(v.pw, sat < .02 ? 0 : sat, 9, dt); POSE[e.type]?.(v, e, a, dt); v.hit = Math.max(0, v.hit - dt * 4);
+    v.pw = e.type === 'pole' || e.type === 'pylon' ? (statusOf(v, e) ? 1 : 0) : tau(v.pw, sat < .02 ? 0 : sat, 9, dt); POSE[e.type]?.(v, e, a, dt); v.hit = Math.max(0, v.hit - dt * 4);
     b[0] = statusOf(v, e); b[1] = v.heat; b[2] = Math.min(.99, Math.max(0, 1 - e.hp / e.maxHp)) + Math.ceil(v.hit * 9); b[3] = v.pw > .985 ? 1 : v.pw;
     return a0 !== a[0] || a1 !== a[1] || a2 !== a[2] || a3 !== a[3] || b0 !== b[0] || b1 !== b[1] || b2 !== b[2] || b3 !== b[3];
   }
@@ -261,6 +270,8 @@ export function createFactoryview(G) {
       }
       if (!(v.insts[0].code & 3)) continue;
       if (ty === 'inserter') { if (e.held) { const yaw = v.a[0] - e.rot * HP; putItem(e.held, e.cx + Math.cos(yaw) * v.cr, v.cy - .3, e.cz - Math.sin(yaw) * v.cr, yaw, 1); } }
+      else if (ty === 'hall' || ty === 'refinery') { const r = e.recipe && G.cfg.RECIPES[e.recipe]; if (r) { v.out ??= {}; const id = v.out[e.recipe] ??= Object.keys(r.out)[0], q = DIRS[e.rot], big = ty === 'hall'; putItem(id, e.cx + q[0] * (big ? 1.7 : 1.28), big ? 1.05 : 1.2, e.cz + q[1] * (big ? 1.7 : 1.28), -e.rot * HP + clock * .3, big ? 4.2 : 2); } }
+      else if (ty === 'terminal' || ty === 'warehouse' || ty === 'depot') { const id = ty === 'terminal' ? G.orders?.wants?.[0] : null; if (id) putItem(id, e.cx, 4.75 + Math.sin(clock * 1.3) * .08, e.cz, clock * .5, 4); }
       else if (ty === 'assembler') { const r = e.recipe && G.cfg.RECIPES[e.recipe]; if (r) { v.out ??= {}; const id = v.out[e.recipe] ??= Object.keys(r.out)[0], p = clamp(e.progress ?? 0, 0, 1), yaw = -e.rot * HP + clock * .25; if (p > .02 || e.outN > 0) { const c = Math.cos(e.rot * HP), s = Math.sin(e.rot * HP); putItem(id, e.cx + .05 * c, 1.03 + .16 * (e.outN > 0 && !e.active ? 1 : p), e.cz + .05 * s, yaw, .5 + 1.5 * (e.outN > 0 && !e.active ? 1 : p)); } } }
       else if (ty === 'drill' && e.ore) { const c = Math.cos(e.rot * HP), s = Math.sin(e.rot * HP); for (let k = 0; k < 4; k++) { const an = k * 1.7 + e.id, r = .5 + (k % 2) * .08, x = .05 + Math.cos(an) * r, z = Math.sin(an) * r; putItem(e.ore, e.cx + x * c - z * s, .1, e.cz + x * s + z * c, an, 1.35 + (k % 3) * .3); } if (e.outN > 0 || e.active) { const z = v.a[3] > .5 ? .5 : -.5, x = .72 + .1 * Math.sin(e.id); putItem(e.ore, e.cx + x * c - z * s, .66, e.cz + x * s + z * c, e.id, 1.1); } }
     }
@@ -280,7 +291,7 @@ export function createFactoryview(G) {
   function cross(p, d) { const k = Math.round(p[0] * 2) + ',' + Math.round(p[2] * 2), y = poleYaw.get(k); if (y === undefined) { const l = Math.hypot(...d) || 1; return [-d[1] / l * .16, d[0] / l * .16, 0]; } const x = Math.sin(y) * .56, z = Math.cos(y) * .56, s = (-d[1] * x + d[0] * z) < 0 ? -1 : 1; return [x * s, z * s, .22]; }
   function wires() {
     wiresDirty = false; const L = F().wires ?? []; poleYaw.clear();
-    for (const v of list) if (v.type === 'pole') { let sx = 0, sy = 0; for (const w of L) for (const [p, q] of [[w.a, w.b], [w.b, w.a]]) if (near(p[0], v.e.cx, .3) && near(p[2], v.e.cz, .3)) { const a = Math.atan2(q[2] - p[2], q[0] - p[0]) * 2; sx += Math.cos(a); sy += Math.sin(a); } const y = Math.hypot(sx, sy) > .05 ? -Math.atan2(sy, sx) / 2 : -v.e.rot * HP; poleYaw.set(Math.round(v.e.cx * 2) + ',' + Math.round(v.e.cz * 2), y); if (v.insts[0]) { setM(v.insts[0], v.e.cx, 0, v.e.cz, y); v.insts[0].t.dirty = true; } }
+    for (const v of list) if (v.type === 'pole' || v.type === 'pylon') { let sx = 0, sy = 0; for (const w of L) for (const [p, q] of [[w.a, w.b], [w.b, w.a]]) if (near(p[0], v.e.cx, .3) && near(p[2], v.e.cz, .3)) { const a = Math.atan2(q[2] - p[2], q[0] - p[0]) * 2; sx += Math.cos(a); sy += Math.sin(a); } const y = Math.hypot(sx, sy) > .05 ? -Math.atan2(sy, sx) / 2 : -v.e.rot * HP; poleYaw.set(Math.round(v.e.cx * 2) + ',' + Math.round(v.e.cz * 2), y); if (v.insts[0]) { setM(v.insts[0], v.e.cx, 0, v.e.cz, y); v.insts[0].t.dirty = true; } }
     wireMesh.geometry.dispose(); wireMesh.geometry = strands(L); wireMesh.visible = L.length > 0;
   }
 
@@ -333,10 +344,10 @@ export function createFactoryview(G) {
         if (type === 'drill') for (let x = 0; x < 2; x++) for (let z = 0; z < 2; z++) { const o = G.world.oreAt?.(c.gx + x, c.gz + z); flatAdd(0, c.gx + x + .5, .06, c.gz + z + .5, .86, .86, 0, o?.left > 0 ? tint(G.cfg.ITEMS[o.item].hud) : BADC, .85, 1); }
       }
       ghosts = now; const R = def.range ?? def.radius; if (R && one) { flatAdd(1, me.cx, .07, me.cz, R * 2 + .3, R * 2 + .3, 0, last.ok ? LINE : BADC, 1); if (def.minRange) flatAdd(1, me.cx, .08, me.cz, def.minRange * 2 + .3, def.minRange * 2 + .3, 0, BADC, .5); }
-      if (def.power > 0 || type === 'pole' || type === 'generator') { cover(type, last); for (const q of covered) flatAdd(0, q[0] + .5, .042, q[1] + .5, 1, 1, 0, WARM, .5, .5); } if (type === 'pole' && one) { const r = def.supply; flatAdd(4, me.cx, .075, me.cz, r * 2 + 1, r * 2 + 1, 0, last.ok ? LINE : BADC, 1); }
-      const pk = type === 'pole' && one ? `${last.gx},${last.gz},${topo}` : ''; if (pk !== preKey) { preKey = pk; const L = pk && F().poleLinks ? F().poleLinks(last.gx, last.gz) : []; wirePre.visible = L.length > 0; if (L.length) { wirePre.geometry.dispose(); wirePre.geometry = strands(L.map(p => ({ a: [me.cx, 4.65, me.cz], b: p.type === 'core' ? [p.cx + Math.sign(me.cx - p.cx || 1) * 1.9, 5.2, p.cz + Math.sign(me.cz - p.cz || 1) * 1.9] : [p.cx, 4.65, p.cz] }))); } }
+      const wired = type === 'pole' || type === 'pylon', wy = type === 'pylon' ? 8.75 : 4.65; if (def.power || wired) { cover(type, last); for (const q of covered) flatAdd(0, q[0] + .5, .042, q[1] + .5, 1, 1, 0, WARM, .5, .5); } if (wired && one) { const r = def.supply; flatAdd(4, me.cx, .075, me.cz, r * 2 + me.w, r * 2 + me.d, 0, last.ok ? LINE : BADC, 1); }
+      const pk = wired && one ? `${type}${last.gx},${last.gz},${topo}` : ''; if (pk !== preKey) { preKey = pk; const L = pk && F().poleLinks ? F().poleLinks(last.gx, last.gz, type) : []; wirePre.visible = L.length > 0; if (L.length) { wirePre.geometry.dispose(); wirePre.geometry = strands(L.map(p => ({ a: [me.cx, wy, me.cz], b: p.type === 'core' ? [p.cx + Math.sign(me.cx - p.cx || 1) * 1.9, 5.2, p.cz + Math.sign(me.cz - p.cz || 1) * 1.9] : [p.cx, p.type === 'pylon' ? 8.75 : 4.65, p.cz] }))); } }
     } else { ghosts = {}; if (preKey) { preKey = ''; wirePre.visible = false; } }
-    let h = B?.active || G.view === 'tactical' ? B?.hover : B?.openable; if (!h?.def || !F().entities.has(h.id)) h = null; bracket(h, B); if (h?.type === 'pole' && B.active && !cells) flatAdd(4, h.cx, .06, h.cz, h.def.supply * 2 + 1, h.def.supply * 2 + 1, 0, LINE, .8); if (h && !cells && (h.def.range || h.def.radius)) { const r = h.def.range ?? h.def.radius; flatAdd(1, h.cx, .07, h.cz, r * 2 + .3, r * 2 + .3, 0, LINE, .8); }
+    let h = B?.active || G.view === 'tactical' ? B?.hover : B?.openable; if (!h?.def || !F().entities.has(h.id)) h = null; bracket(h, B); if ((h?.type === 'pole' || h?.type === 'pylon') && B.active && !cells) flatAdd(4, h.cx, .06, h.cz, h.def.supply * 2 + h.w, h.def.supply * 2 + h.d, 0, LINE, .8); if (h && !cells && (h.def.range || h.def.radius)) { const r = h.def.range ?? h.def.radius; flatAdd(1, h.cx, .07, h.cz, r * 2 + .3, r * 2 + .3, 0, LINE, .8); }
     lampPools(); for (const id in ghostPools) { const p = ghostPools[id]; if (!ghosts[id]) p.n = 0; p.done(); underlay(p); } flat.done();
   }
   function underlay(p) { // same instances, depth only, drawn first so the hologram never shows its insides
@@ -344,8 +355,8 @@ export function createFactoryview(G) {
   }
   const WARM = new THREE.Color(1, .62, .22), tintC = {}, tint = h => tintC[h] ??= new THREE.Color(h);
   function cover(type, c) { // tiles that already have power near the cursor
-    const k = `${c.gx >> 2},${c.gz >> 2},${topo}`; if (k === coverKey) return; coverKey = k; const S = new Set(); covered = []; const add = (cx, cz, r) => { for (let x = cx - r; x <= cx + r; x++) for (let z = cz - r; z <= cz + r; z++) { if (Math.abs(x - c.gx) > 24 || Math.abs(z - c.gz) > 24 || Math.abs(x) > 62 || Math.abs(z) > 62) continue; const q = (x + 200) * 400 + z; if (!S.has(q)) { S.add(q); covered.push([x, z]); } } };
-    const K = F().core; if (K) add(K.gx + (K.w >> 1), K.gz + (K.d >> 1), K.def.supply | 0); for (const p of F().byType('pole')) add(p.gx, p.gz, p.def.supply | 0);
+    const k = `${c.gx >> 2},${c.gz >> 2},${topo}`; if (k === coverKey) return; coverKey = k; const S = new Set(); covered = []; const add = (cx, cz, r, w = 1) => { if (Math.abs(cx - c.gx) > 40 || Math.abs(cz - c.gz) > 40) return; for (let x = cx - r; x < cx + r + w; x++) for (let z = cz - r; z < cz + r + w; z++) { if (Math.abs(x - c.gx) > 24 || Math.abs(z - c.gz) > 24) continue; const q = (x + 200) * 400 + z; if (!S.has(q)) { S.add(q); covered.push([x, z]); } } };
+    const K = F().core; if (K) add(K.gx + (K.w >> 1), K.gz + (K.d >> 1), K.def.supply | 0); for (const p of F().byType('pole')) add(p.gx, p.gz, p.def.supply | 0); for (const p of F().byType('pylon')) add(p.gx, p.gz, p.def.supply | 0, 2);
   }
   // Corner brackets around whatever the player is looking at
   const brMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .95, depthWrite: false, fog: false, toneMapped: false }), brk = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), brMat, 24), bm = new THREE.Matrix4(), bs = V3(), bz = V3(), bq = new THREE.Quaternion(); brk.frustumCulled = false; brk.visible = false; brk.renderOrder = 6; root.add(brk); let brT = 0, brE = null;
@@ -368,9 +379,12 @@ export function createFactoryview(G) {
     const W = G.world, p = W.params ?? W.sky?.params; let want = forced ?? W.lampLevel ?? p?.lamps ?? (W.sun?.isLight ? clamp(1.35 - W.sun.intensity / 2.2, 0, 1) : 0); night = tau(night, clamp(want, 0, 1), 1.5, dt || 1); U.uNight.value = .12 + .88 * night;
     glow.n = cone.n = 0; lampVis.length = 0; let K = null, hot = null, hd = 1e9;
     for (let n = 0; n < list.length; n++) {
-      const v = list[n], ty = v.type, e = v.e; if (ty === 'core') { K = v; continue; } if (ty !== 'lamp' && ty !== 'furnace' && ty !== 'tesla' && ty !== 'generator' && ty !== 'pole') continue; if (!(v.insts[0]?.code & 3) && ty !== 'lamp') continue; const q = DIRS[e.rot], dx = e.cx - eye.x, dz = e.cz - eye.z, d = dx * dx + dz * dz; v.d = d; if (d > 9000) continue;
+      const v = list[n], ty = v.type, e = v.e; if (ty === 'core') { K = v; continue; } if (ty !== 'lamp' && ty !== 'furnace' && ty !== 'tesla' && ty !== 'generator' && ty !== 'pole' && ty !== 'turbine' && ty !== 'refinery' && ty !== 'pylon') continue; if (!(v.insts[0]?.code & 3) && ty !== 'lamp') continue; const q = DIRS[e.rot], dx = e.cx - eye.x, dz = e.cz - eye.z, d = dx * dx + dz * dz; v.d = d; if (d > 9000) continue;
       if (ty === 'lamp') { lampVis.push(v); const k = lampOn(v); if (k > .02) { glowAdd(e.cx + q[0] * .3, 4.66, e.cz + q[1] * .3, .5 + .9 * k, 1.5 * k, 1.15 * k, .7 * k); if (cone.n < 64) { if (cone.n >= cone.cap) cone.make(cone.cap * 2); const i = cone.n++; bq.setFromAxisAngle(bs.set(q[1], 0, -q[0]), .5); bm.compose(bs.set(e.cx + q[0] * .2, 4.75, e.cz + q[1] * .2), bq, bz.set(1, 1, 1)); cone.M.array.set(bm.elements, i * 16); cone.A.array[i * 4] = .085 * k; } } }
       else if (ty === 'furnace') { const h = v.heat; if (h > .08) { glowAdd(e.cx + q[0] * .98, 1.05, e.cz + q[1] * .98, .55 + .25 * h, .85 * h, .26 * h, .05 * h); glowAdd(e.cx, 1.98, e.cz, .4, .5 * h, .14 * h, .03 * h); if (d < hd && h > .2) { hd = d; hot = v; } } }
+      else if (ty === 'turbine') { if (v.heat > .05) glowAdd(e.cx + q[0] * 1.08, 3.55, e.cz + q[1] * 1.08, .8 + .6 * v.heat, 1.1 * v.heat, .42 * v.heat, .1 * v.heat); }
+      else if (ty === 'refinery') { if (v.heat > .1) glowAdd(e.cx + q[0] * .9 - q[1] * .82, 3.75, e.cz + q[1] * .9 + q[0] * .82, .7 + .2 * Math.sin(clock * 9 + e.id), 1.3 * v.heat, .5 * v.heat, .1 * v.heat); glowAdd(e.cx - q[0] * .62 + q[1] * .6, 5.05, e.cz - q[1] * .62 - q[0] * .6, .22, .8, .06, .03); }
+      else if (ty === 'pylon') { const b = (clock + e.id * .3) % 2 < .25 ? 1 : .08; glowAdd(e.cx, 11.95, e.cz, .3 + .3 * b, 1.1 * b, .08 * b, .04 * b); }
       else if (ty === 'generator') { if (v.heat > .1) glowAdd(e.cx + q[0] * 1 + q[1] * .36, .62, e.cz + q[1] * 1 - q[0] * .36, .42, .5 * v.heat, .15 * v.heat, .03 * v.heat); }
       else if (ty === 'tesla') { const c = v.heat; if (c > .05) glowAdd(e.cx, GUN.tesla.y, e.cz, .6 + c * .9, .28 * c, .62 * c, 1.1 * c); }
       else if (night > .1 && v.pw > 0) glowAdd(e.cx, 4.95, e.cz, .16, .1 * night, .5 * night, .22 * night);
@@ -395,6 +409,9 @@ export function createFactoryview(G) {
       if (e.type === 'generator') { v.smoke = .22 + r() * .14; fxBudget--; fx('smoke', at(e, -.62, 2.95, -.42, tmp), .42, 2.6, 0x35363a); if (r() < .16) fx('emitSteam', at(e, .12, 1.7, 0, tmp), 1); }
       else if (e.type === 'furnace') { v.smoke = .4 + r() * .3; fxBudget--; fx('smoke', at(e, -.66, 2.7, -.64, tmp), .34, 2.2, 0x5a5654); if (r() < .3) fx('sparks', at(e, .95, 1, (r() - .5) * .4, tmp), tmp2.set(DIRS[e.rot][0], .6, DIRS[e.rot][1]), 4); }
       else if (e.type === 'assembler') { v.smoke = .1; if (v.heat > .5) { fxBudget--; v.smoke = .24 + r() * .3; const a = v.a; fx('sparks', at(e, a[0], 1.3 + a[2], a[1], tmp), UP, 4); } }
+      else if (e.type === 'refinery') { v.smoke = .3 + r() * .2; fxBudget--; fx('smoke', at(e, .9, 3.8, .82, tmp), .5, 3, 0x2a2a2d); }
+      else if (e.type === 'hall') { v.smoke = .4 + r() * .3; fxBudget--; fx('smoke', at(e, -1.9, 5.8, 1.8, tmp), .5, 2.8, 0x6a6864); if (r() < .4) fx('sparks', at(e, 1.2, 1.2, (r() - .5) * 2, tmp), UP, 5); }
+      else if (e.type === 'turbine') { v.smoke = .3 + r() * .2; fxBudget--; fx('emitSteam', at(e, 1.08, 3.7, 0, tmp), 1.5); }
       else if (e.type === 'drill') { v.smoke = .5 + r() * .5; fxBudget--; fx('dust', at(e, .05 + (r() - .5) * .8, .15, (r() - .5) * .8, tmp), .4); }
       else v.smoke = 1;
     }
@@ -418,7 +435,7 @@ export function createFactoryview(G) {
     const N = 96, hi = new THREE.WebGLRenderTarget(N * 3, N * 3, { type: THREE.HalfFloatType, samples: 4 }), lo = new THREE.WebGLRenderTarget(N, N, { depthBuffer: false }); const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: { t: { value: hi.texture } }, depthTest: false, depthWrite: false, blending: THREE.NoBlending, vertexShader: 'void main() { gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: `uniform sampler2D t; void main() { vec4 s = vec4(0.); ivec2 b = ivec2(gl_FragCoord.xy) * 3; for (int y = 0; y < 3; y++) for (int x = 0; x < 3; x++) { vec4 c = texelFetch(t, b + ivec2(x, y), 0); c.rgb = max(c.rgb, 0.); c.rgb = c.rgb * (2.51 * c.rgb + .03) / (c.rgb * (2.43 * c.rgb + .59) + .14); s += vec4(min(c.rgb, 1.) * min(c.a, 1.), min(c.a, 1.)); } vec3 c = s.rgb / max(s.a, 1e-4); c = mix(c * 12.92, 1.055 * pow(c, vec3(1. / 2.4)) - .055, step(.0031308, c)); gl_FragColor = vec4(c, s.a / 9.); }` })), qs = new THREE.Scene(), qc = new THREE.Camera(); q.frustumCulled = false; qs.add(q);
     const cv = document.createElement('canvas'); cv.width = cv.height = N; return studio = { sc, cam, hi, lo, qs, qc, cv, N, px: new Uint8Array(N * N * 4) };
   }
-  const POSES = { inserter: [.75, 0, 0, .02], turret: [-.35, .12, 0, 0], mortar: [-.3, .5, 0, 0], assembler: [.15, .1, .1, 0], drill: [0, .12, 0, 0], locker: [1.1, 0, 0, 0], core: [.6, 0, 0, 0] };
+  const POSES = { inserter: [.75, 0, 0, .02], turret: [-.35, .12, 0, 0], mortar: [-.3, .5, 0, 0], assembler: [.15, .1, .1, 0], drill: [0, .12, 0, 0], locker: [1.1, 0, 0, 0], core: [.6, 0, 0, 0], terminal: [.4, .3, -.6, 0], hall: [.6, 0, 0, 0], cannon: [-.4, .08, 0, 0], pump: [.12, .6, 0, 0], station: [.5, 0, 0, 0] };
   function icon(type) {
     if (icons[type] !== undefined) return icons[type]; const item = G.cfg.ITEMS[type], b = G.cfg.BUILDINGS[type]; if (!item && !b) return ''; let url = '';
     try {
@@ -427,7 +444,7 @@ export function createFactoryview(G) {
       else if (SEG[type]) { for (const x of [-1, 0, 1]) { add(SEG[type][0], 0, [0, 0, x]); for (const s of [1, 3]) add(SEG[type][1], -s * HP, [0, 0, x]); } } else if (type === 'gate') add('gate', HP); else if (type === 'belt') { add('belt', 0, [.5, 0, 0]); add('belt', 0, [-.5, 0, 0]); } else { let ps = POSES[type]; if (type === 'inserter') { const v = { e: { arm: 1, parm: 1, rot: 0, gx: 9e5, gz: 0 }, reach: [[1, tipY], [1, tipY]] }; ps = new Float32Array(4); armPose(v, v.e, ps); ps[0] = -.15; } add(type, 0, [0, 0, 0], ps); if (type === 'lab') add('labglass'); }
       // three-quarter view from the front right, framed on the projected silhouette
       const dir = item ? tmp.set(.62, .78, .86) : tmp.set(.86, type === 'belt' ? .85 : .62, .8); dir.normalize(); S.cam.position.copy(dir).multiplyScalar(30); S.cam.lookAt(0, 0, 0); S.cam.updateMatrixWorld(); let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; const c = V3(); for (const m of bits) { S.sc.add(m); m.frustumCulled = false; const P = m.geometry.attributes.position, rg = item ? null : POSES[type]; m.getMatrixAt(0, bm); for (let i = 0; i < P.count; i += rg || type === 'inserter' ? 1 : 2) { c.fromBufferAttribute(P, i); if (!item) posed(type, c, m); c.applyMatrix4(bm).applyMatrix4(S.cam.matrixWorldInverse); x0 = Math.min(x0, c.x); x1 = Math.max(x1, c.x); y0 = Math.min(y0, c.y); y1 = Math.max(y1, c.y); } }
-      if (type === 'pole' || type === 'lamp') y0 = y1 - (y1 - y0) * (type === 'pole' ? .47 : .42); const h = Math.max(x1 - x0, y1 - y0) * .53, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2; Object.assign(S.cam, { left: cx - h, right: cx + h, top: cy + h, bottom: cy - h }); S.cam.updateProjectionMatrix();
+      if (type === 'pole' || type === 'lamp' || type === 'pylon') y0 = y1 - (y1 - y0) * (type === 'lamp' ? .42 : .47); const h = Math.max(x1 - x0, y1 - y0) * .53, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2; Object.assign(S.cam, { left: cx - h, right: cx + h, top: cy + h, bottom: cy - h }); S.cam.updateProjectionMatrix();
       const old = R.getRenderTarget(), col = R.getClearColor(new THREE.Color()), al = R.getClearAlpha(), sh = R.shadowMap.autoUpdate, ac = R.autoClear, nt = U.uNight.value, tm = R.toneMapping; R.shadowMap.autoUpdate = false; R.autoClear = true; U.uNight.value = .8; R.toneMapping = THREE.NoToneMapping; R.setClearColor(0, 0); R.setRenderTarget(S.hi); R.render(S.sc, S.cam); R.setRenderTarget(S.lo); R.render(S.qs, S.qc); R.readRenderTargetPixels(S.lo, 0, 0, S.N, S.N, S.px);
       R.setRenderTarget(old); R.setClearColor(col, al); R.shadowMap.autoUpdate = sh; R.autoClear = ac; R.toneMapping = tm; U.uNight.value = nt; for (const m of bits) { S.sc.remove(m); m.dispose(); }
       const g2 = S.cv.getContext('2d'), im = g2.createImageData(S.N, S.N); for (let y = 0; y < S.N; y++) im.data.set(S.px.subarray((S.N - 1 - y) * S.N * 4, (S.N - y) * S.N * 4), y * S.N * 4); g2.putImageData(im, 0, 0); url = S.cv.toDataURL('image/png');
@@ -445,7 +462,7 @@ export function createFactoryview(G) {
     see();
     for (let n = 0; n < list.length; n++) {
       const v = list[n], e = v.e; if (quiet.size && quiet.delete(v.id)) v.pop = -1; if (v.rot !== e.rot || v.end !== e.end || (e.type === 'belt' && v.from !== e.from)) shape(v); else if (v.topo !== topo) { v.topo = topo; v.reach = null; if ((SEG[e.type] || e.type === 'gate') && armsOf(e) !== v.arms) shape(v); }
-      if (v.pop >= 0) { v.pop += dt / .42; if (v.pop >= 1) { v.pop = -1; place(v, 1); if (e.type === 'pole') wiresDirty = true; } else place(v, v.pop); }
+      if (v.pop >= 0) { v.pop += dt / .42; if (v.pop >= 1) { v.pop = -1; place(v, 1); if (e.type === 'pole' || e.type === 'pylon') wiresDirty = true; } else place(v, v.pop); }
       // Things out of sight keep their clocks running but only pose now and then.
       const c = v.insts[0].code; if (!c && (n + sweep) % 6) { v.lag += dt; continue; } if (pose(v, dt + v.lag)) for (const i of v.insts) i.t.live = true; v.lag = 0;
     }
@@ -454,7 +471,7 @@ export function createFactoryview(G) {
   }
   let lastTopo = -1;
   function count() { let calls = 0, tris = 0; root.traverse(m => { if (!m.isMesh || !m.visible) return; const n = m.castShadow ? null : m.isInstancedMesh ? m.count : 1; if (n === 0) return; calls++; }); for (const k in T) for (const p of [T[k].near, T[k].dist, T[k].cast]) if (p?.n) tris += p.n * p.src.index.count / 3; for (const k in IT) for (const p of [IT[k].near, IT[k].far]) tris += p.n * p.src.index.count / 3; stats.calls = calls; stats.tris = tris; return stats; }
-  function preload() { for (const k of ['core', 'belt', 'beltL', 'beltR', 'splitter', 'tunnel', 'inserter', 'chest', 'drill', 'furnace', 'assembler', 'generator', 'pole', 'lab', 'labglass', 'wallcore', 'wallarm', 'bastcore', 'bastarm', 'bagcore', 'bagarm', 'razcore', 'razarm', 'gate', 'step', 'mine', 'turret', 'mortar', 'tesla', 'locker', 'lamp', 'transmitter', 'radio']) kind(k); for (const id of itemIds) itemKind(id); }
+  function preload() { for (const k of ['core', 'belt', 'beltL', 'beltR', 'splitter', 'tunnel', 'inserter', 'chest', 'drill', 'furnace', 'assembler', 'generator', 'pole', 'lab', 'labglass', 'wallcore', 'wallarm', 'bastcore', 'bastarm', 'bagcore', 'bagarm', 'razcore', 'razarm', 'gate', 'step', 'mine', 'turret', 'mortar', 'tesla', 'locker', 'lamp', 'transmitter', 'radio', 'motorpool', 'pump', 'refinery', 'hall', 'turbine', 'pylon', 'warehouse', 'terminal', 'depot', 'station', 'cannon', 'solar']) kind(k); for (const id of itemIds) itemKind(id); }
   preload();
   return { update, icon, stats, count, preload, setNight: v => { forced = v; }, root };
 }

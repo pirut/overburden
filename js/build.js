@@ -12,21 +12,21 @@ export function createBuild(G) {
   let rHeld = 0, rCount = 0, rEnt = null, rDead = false, eEnt = null, eHeld = 0, ePending = false, eTick = 0, down = null;
   const at = { ok: false, far: false, x: 0, z: 0, pin: { ok: false, dist: 0, x: 0, z: 0 } };
   const ghost = { type: null, rot: 0, cells: [], ok: false, reason: '', out: null, powered: true, needsPower: false, end: null, pair: null, links: [], ore: 0, line: false, count: 0, cost: 0 };
-  const outBuf = [0, 0];
+  const outBuf = [0, 0], by_ = id => BUILDINGS[id].tool === 'level' ? G.land : G.rails; // tools that are not on the grid
   const B = {
     active: false, sel: null, rot: 0, mode: 'place', hover: null, ghost: null, openable: null, prompt: '', status: '', removeT: 0, repairing: false, escUsed: false, reach: REACH,
     get types() { return list(); }, get lastRecipe() { return lastRecipe; },
     select(type) {
       const def = BUILDINGS[type]; if (!def || def.hidden) return false; if (!open(type)) { deny('Locked: needs research'); return false; }
-      if (B.sel) rots[B.sel] = B.rot; G.plans?.stop(); B.sel = last = type; B.rot = rots[type] ?? B.rot; B.active = true; if (G.view === 'fps') fpsActive = true; drag = paint = null; key = ''; return true;
+      if (B.sel) rots[B.sel] = B.rot; G.plans?.stop(); if (B.sel && BUILDINGS[B.sel].tool) { by_(B.sel).ghost.start = null; by_(B.sel).clear(); } B.sel = last = type; B.rot = rots[type] ?? B.rot; B.active = true; if (G.view === 'fps') fpsActive = true; drag = paint = null; key = ''; return true;
     },
     // The tool out and nothing on it: a blueprint is being drawn or placed.
     hold() { if (B.sel) rots[B.sel] = B.rot; B.sel = null; B.active = true; B.ghost = null; B.mode = 'place'; B.removeT = 0; drag = paint = null; key = ''; if (G.view === 'fps') fpsActive = true; },
-    cancel() { G.plans?.stop(); if (B.sel) rots[B.sel] = B.rot; B.sel = null; B.active = false; fpsActive = false; B.ghost = null; B.mode = 'place'; B.removeT = 0; drag = paint = null; },
+    cancel() { G.plans?.stop(); if (B.sel && BUILDINGS[B.sel].tool) { by_(B.sel).ghost.start = null; by_(B.sel).clear(); } if (B.sel) rots[B.sel] = B.rot; B.sel = null; B.active = false; fpsActive = false; B.ghost = null; B.mode = 'place'; B.removeT = 0; drag = paint = null; },
     toggle() { B.active ? B.cancel() : B.select(open(last) ? last : 'belt'); },
     turn(by = 1) { if (!B.sel) return; if (drag) drag.flip = !drag.flip; else rots[B.sel] = B.rot = (B.rot + by + 4) & 3; key = ''; },
     pick(e) { // copy what a building is and how it faces
-      if (!e || e.def.hidden || !B.select(e.type)) return false; rots[e.type] = B.rot = e.rot; if (e.type === 'assembler' && e.recipe) lastRecipe = e.recipe; key = ''; return true;
+      if (!e || e.def.hidden || !B.select(e.type)) return false; rots[e.type] = B.rot = e.rot; if (e.def.makes && e.recipe) lastRecipe = e.recipe; key = ''; return true;
     },
     reset() { B.cancel(); quiet(); for (const k in rots) delete rots[k]; B.rot = 0; last = 'belt'; lastRecipe = null; sync(); },
     update,
@@ -46,7 +46,7 @@ export function createBuild(G) {
     if (tac && G.ui.overHud) { B.ghost = null; keys(I, tac); sync(); return; }
     keys(I, tac); aim(tac, P);
     if (G.plans.mode) { B.ghost = null; B.openable = null; B.prompt = B.status = ''; if (I.pressed('Escape')) B.escUsed = true; G.plans.drive(I, at.pin); sync(); return; }
-    if (B.active || tac) { remove(I, dt, tac); if (B.sel) place(I, dt); else { B.ghost = null; if (tac) click(I); } } else { B.ghost = null; B.removeT = 0; B.mode = 'place'; }
+    if (B.sel && BUILDINGS[B.sel].tool) { B.ghost = null; B.openable = null; B.status = ''; B.mode = 'place'; const M = by_(B.sel); B.removeT = M.ghost.held > .3 ? Math.min(1, (M.ghost.held - .3) / .4) : 0; if (!M.tool(I, dt, tac)) B.cancel(); B.prompt = M.ghost.label; if (!B.sel) M.clear(); sync(); return; } if (B.active || tac) { remove(I, dt, tac); if (B.sel) place(I, dt); else { B.ghost = null; if (tac) click(I); } } else { B.ghost = null; B.removeT = 0; B.mode = 'place'; }
     use(I, dt, tac, P); sync();
   }
 
@@ -56,14 +56,14 @@ export function createBuild(G) {
     if (!B.active && !tac) return;
     for (const t in BUILDINGS) { const k = BUILDINGS[t].key; if (k && I.pressed('Digit' + k)) B.select(t); }
     if (B.sel && !tac && I.mouse.wheel) { const l = list(), i = l.indexOf(B.sel); B.select(l[(i + Math.sign(I.mouse.wheel) + l.length) % l.length]); }
-    if (I.pressed('KeyR')) { const by = I.down('ShiftLeft') ? -1 : 1; if (B.sel) B.turn(by); else if (B.hover) G.factory.rotate(B.hover, by); }
+    if (I.pressed('KeyR') && !BUILDINGS[B.sel]?.tool) { const by = I.down('ShiftLeft') ? -1 : 1; if (B.sel) B.turn(by); else if (B.hover) G.factory.rotate(B.hover, by); }
     if (I.pressed('KeyQ') && B.hover) B.pick(B.hover);
   }
 
   // Where the pointer is: the building under it, and the spot on the ground a new one would be centred on.
   function aim(tac, P) {
     const F = G.factory, def = B.sel && BUILDINGS[B.sel], w = def ? def.size[0] : 1; G.director.pointerRay(o, d);
-    const h = F.pick(o, d, tac ? 400 : B.active ? REACH + 6 : USE + 1), tg = d.y < -1e-4 ? -o.y / d.y : Infinity; let e = h && h.dist < tg + .01 ? h.ent : null;
+    if (def?.tool) { B.hover = null; at.ok = true; at.pin.ok = false; return; } const h = F.pick(o, d, tac ? 400 : B.active ? REACH + 6 : USE + 1), tg = d.y < -1e-4 ? -o.y / d.y : Infinity; let e = h && h.dist < tg + .01 ? h.ent : null;
     at.ok = at.far = false; let x = 0, z = 0;
     if (e && !tac) { // aiming at the side of a machine means "next to it"; at a belt or a top, "here"
       x = o.x + d.x * h.dist; z = o.z + d.z * h.dist; const side = h.ny === 0; if (side && e.def.solid) { x += h.nx * w / 2; z += h.nz * w / 2; } else { x -= h.nx * .02; z -= h.nz * .02; } at.ok = true;
@@ -97,14 +97,14 @@ export function createBuild(G) {
       c.powered = !(def.power > 0) || !!F.covers(c.gx, c.gz, def.size[0], def.size[1]); if (!c.same) todo++; if (c.ok && !c.same) good++; if (!c.ok && !ghost.reason) ghost.reason = c.reason;
     }
     const c = ghost.cells[ghost.cells.length - 1]; ghost.rot = c.rot; ghost.count = good; ghost.ok = good > 0 || !todo; if (!todo) ghost.reason = 'Already here';
-    ghost.out = F.outCell(type, c.gx, c.gz, c.rot, outBuf); ghost.needsPower = def.power > 0; ghost.links = type === 'pole' ? F.poleLinks(c.gx, c.gz) : NONE;
-    ghost.note = type === 'radio' ? G.radio.plan(c.gx + 1, c.gz + 1) : null; if (ghost.note && !c.powered) ghost.note = { ok: false, text: `${ghost.note.text}. Needs a pole within 5 tiles` }; ghost.powered = type === 'pole' ? ghost.links.length > 0 : def.power ? !!F.covers(c.gx, c.gz, def.size[0], def.size[1]) : true;
+    ghost.out = F.outCell(type, c.gx, c.gz, c.rot, outBuf); ghost.needsPower = def.power > 0; ghost.links = type === 'pole' || type === 'pylon' ? F.poleLinks(c.gx, c.gz, type) : NONE;
+    ghost.note = type === 'radio' ? G.radio.plan(c.gx + 1, c.gz + 1) : null; if (ghost.note && !c.powered) ghost.note = { ok: false, text: `${ghost.note.text}. Needs a pole within 5 tiles` }; ghost.powered = type === 'pole' || type === 'pylon' ? ghost.links.length > 0 : def.power ? !!F.covers(c.gx, c.gz, def.size[0], def.size[1]) : true;
     if (type === 'tunnel') { const t = F.tunnelEnd(c.gx, c.gz, c.rot); ghost.end = t.end; ghost.pair = t.pair; } else ghost.end = ghost.pair = null;
     ghost.ore = 0; if (type === 'drill') for (let i = 0; i < 4; i++) if (G.world.oreAt(c.gx + (i & 1), c.gz + (i >> 1))?.left > 0) ghost.ore++;
   }
   const NONE = [];
   function commit(loud) {
-    const type = B.sel, opts = type === 'assembler' && lastRecipe ? { recipe: lastRecipe } : {}; let n = 0, lack = '';
+    const type = B.sel, opts = BUILDINGS[type].makes && G.cfg.RECIPES[lastRecipe]?.at === BUILDINGS[type].makes ? { recipe: lastRecipe } : {}; let n = 0, lack = '';
     judge(); for (const c of ghost.cells) { if (c.ok && !c.same) { if (G.factory.place(type, c.gx, c.gz, c.rot, opts)) n++; } else if (/^Not enough/.test(c.reason)) lack = c.reason; }
     if (drag && BUILDINGS[type].speed > 0 && ghost.cells.length > 1) rots[type] = B.rot = ghost.rot; if (loud && (!n || lack)) { const why = lack || ghost.reason; if (why) deny(why); } key = ''; return n;
   }
@@ -138,11 +138,14 @@ export function createBuild(G) {
     switch (e.type) {
       case 'motorpool': return ['Order a vehicle', () => G.ui.open('motor', e)];
       case 'core': return ['Fabricate', () => G.ui.open('fabricate')];
-      case 'assembler': return [e.recipe ? `Change recipe: ${name(Object.keys(G.cfg.RECIPES[e.recipe].out)[0])}` : 'Pick a recipe', () => G.ui.open('recipe', e)];
+      case 'terminal': return ['Export orders', () => G.ui.open('orders', e)];
+      case 'depot': return ['Set up trucks', () => G.ui.open('depot', e)];
+      case 'station': return ['Set up the train', () => G.ui.open('station', e)];
+      case 'assembler': case 'refinery': case 'hall': return [e.recipe ? `Change recipe: ${name(Object.keys(G.cfg.RECIPES[e.recipe].out)[0])}` : 'Pick a recipe', () => G.ui.open('recipe', e)];
       case 'lab': return ['Research', () => G.ui.open('research')];
-      case 'transmitter': return G.finale.stage < 3 || G.finale.on ? [G.finale.why(), null] : ['Go on the air', () => G.ui.open('air')];
-      case 'turret': case 'mortar': case 'generator': {
-        const id = e.def.ammo ?? 'coal', per = G.cfg.AMMO_PER_BOX[id] ?? 1, have = e.def.ammo ? Math.ceil(e.ammo / per) : e.inv.coal ?? 0, cap = e.def.ammoCap ?? 50;
+      case 'transmitter': return G.finale.stage < G.cfg.FINALE.stages.length || G.finale.on ? [G.finale.why(), null] : ['Go on the air', () => G.ui.open('air')];
+      case 'turret': case 'mortar': case 'cannon': case 'generator': case 'turbine': {
+        const id = e.def.ammo ?? e.def.fuel ?? 'coal', per = G.cfg.AMMO_PER_BOX[id] ?? 1, have = e.def.ammo ? Math.ceil(e.ammo / per) : e.inv[id] ?? 0, cap = e.def.ammoCap ?? 50;
         if (!F.accepts(e, id)) return [`Full: ${have}/${cap} ${name(id)}`, null]; if (!(F.stock[id] >= 1)) return [`No ${name(id)} in stock`, null];
         return [`Load ${name(id)} (${have}/${cap})`, () => { const n = F.insertByHand(e, id, 99); if (n) G.bus.emit('hand:load', { ent: e, item: id, n: +n || 1 }); }];
       }
@@ -162,7 +165,7 @@ export function createBuild(G) {
   }
   const tap = act => { if (act?.[1]) act[1](); else if (act) deny(act[0]); };
   function click(I) { // overhead, empty hand: a click without a drag opens what is under it
-    const m = I.mouse; if (m.lp) down = { x: m.px, y: m.py, e: B.hover }; if (down && m.lr) { if (B.hover && B.hover === down.e && Math.hypot(m.px - down.x, m.py - down.y) < 6 && ['core', 'assembler', 'lab'].includes(B.hover.type)) tap(deed(B.hover)); down = null; }
+    const m = I.mouse; if (m.lp) down = { x: m.px, y: m.py, e: B.hover }; if (down && m.lr) { if (B.hover && B.hover === down.e && Math.hypot(m.px - down.x, m.py - down.y) < 6 && ['core', 'assembler', 'refinery', 'hall', 'lab', 'terminal', 'depot', 'station', 'motorpool'].includes(B.hover.type)) tap(deed(B.hover)); down = null; }
   }
   return B;
 }

@@ -7,7 +7,7 @@
 //   G.plans.lib         saved ones, newest first              .ready  the ones that come with the game
 // A blueprint is {name, w, h, ents: [[type, x, z, rot, recipe?], ...]} from its own corner. Codes start with OB1.
 const KEY = 'overburden.blueprints.v1', MOST = 1200, FAR = 60, SIDE = 128, EVERY = .15;
-const ORDER = { pole: 0, belt: 1, splitter: 1, tunnel: 1, generator: 2, drill: 2, furnace: 3, assembler: 3, lab: 3, inserter: 4 };
+const ORDER = { pole: 0, pylon: 0, turbine: 2, solar: 2, pump: 2, refinery: 3, hall: 3, belt: 1, splitter: 1, tunnel: 1, generator: 2, drill: 2, furnace: 3, assembler: 3, lab: 3, inserter: 4 };
 
 export function createPlans(G) {
   const { BUILDINGS, RECIPES, ITEMS } = G.cfg, F = () => G.factory, emit = (n, d) => G.bus.emit(n, d), id = (x, z) => `${x},${z}`;
@@ -38,7 +38,7 @@ export function createPlans(G) {
   function take() {
     const L = P.picked, cut = P.mode === 'cut'; P.box = null; P.picked = []; if (!L.length) { emit('build:deny', { reason: 'Nothing of yours in there' }); return; } if (L.length > MOST) { emit('build:deny', { reason: `Too much at once: ${L.length} buildings, ${MOST} at most` }); return; }
     const x0 = Math.min(...L.map(e => e.gx)), z0 = Math.min(...L.map(e => e.gz)); if (Math.max(...L.map(e => e.gx + e.w)) - x0 > SIDE || Math.max(...L.map(e => e.gz + e.d)) - z0 > SIDE) { emit('build:deny', { reason: 'Too large for one blueprint' }); return; }
-    const b = { name: '', ents: L.map(e => [e.type, e.gx - x0, e.gz - z0, e.rot, ...(e.type === 'assembler' && e.recipe ? [e.recipe] : [])]) }; b.name = nameOf(b); clip = clean(b); if (cut) { if (G.auth === false) G.net.request('cut', { ids: L.map(e => e.id) }); else for (const e of L) F().remove(e, { silent: L.length > 12 }); } emit('plans:taken', { n: L.length, cut }); P.start('paste');
+    const b = { name: '', ents: L.map(e => [e.type, e.gx - x0, e.gz - z0, e.rot, ...(e.def.makes && e.recipe ? [e.recipe] : [])]) }; b.name = nameOf(b); clip = clean(b); if (cut) { if (G.auth === false) G.net.request('cut', { ids: L.map(e => e.id) }); else for (const e of L) F().remove(e, { silent: L.length > 12 }); } emit('plans:taken', { n: L.length, cut }); P.start('paste');
   }
 
   // ---- pasting ------------------------------------------------------------------------------------------------------------------

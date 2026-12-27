@@ -1,7 +1,7 @@
 // Everything drawn over the game while you play. Fast parts (crosshair, markers, arcs) run every frame with
 // transforms only; the rest is refreshed 5 to 20 times a second and writes text only when it changed.
 import * as THREE from 'three';
-import { el, svg, glyph, gun, item, icon, key, text, tr, css, cls, attr, show, html, pool, clamp, num, clock, plural, N, S, O, foe, still, metres } from './ui-kit.js';
+import { el, svg, glyph, gun, item, icon, key, text, tr, css, cls, attr, show, html, pool, clamp, num, short, clock, plural, N, S, O, foe, still, metres } from './ui-kit.js';
 import { createMinimap } from './minimap.js';
 
 const TAU = Math.PI * 2, DEG = Math.PI / 180, wrap = a => ((a + Math.PI) % TAU + TAU) % TAU - Math.PI;
@@ -160,7 +160,7 @@ export function createHud(G, U, survey, paint) {
   on('veh:ready', ({ kind }) => U.toast(`${C.VEHICLES.yours[kind].name} ready at the motor pool`, 'good', 'veh')); on('veh:lost', ({ kind }) => say(`${C.VEHICLES.yours[kind].name} lost`, '', 'hot', 4));
   on('rebuild', ({ n, left, lacks }) => { if (n) U.toast(`${plural(n, 'building')} back up${left ? `, ${left} to go` : ''}`, 'good', 'rebuild'); if (lacks) U.toast(`Not enough ${C.ITEMS[lacks].name.toLowerCase()} for the rest`, 'warn', 'rebuildlack'); });
   on('ent:hurt', ({ ent }) => { if (ent?.type === 'transmitter') mastHurt = 2.4; });
-  on('finale:stage', ({ stage }) => say(stage >= 3 ? 'The transmitter is up' : `Transmitter: ${C.FINALE.stages[stage].name.toLowerCase()} next`, stage >= 3 ? 'Give it 400 kW and go on the air' : '', 'good', 4)); on('finale:off', ({ why }) => { if (why === 'lost') say('The transmitter is down', 'Hold on, then build it again', 'hot', 5); }); on('win', ({ stats }) => say(`${stats.regime.short} has resigned`, 'They are putting their guns down', 'good', 7));
+  on('finale:stage', ({ stage }) => say(stage >= C.FINALE.stages.length ? 'The transmitter is up' : `Transmitter: ${C.FINALE.stages[stage].name.toLowerCase()} next`, stage >= C.FINALE.stages.length ? 'Give it 10,000 kW and go on the air' : '', 'good', 4)); on('finale:off', ({ why }) => { if (why === 'lost') say('The transmitter is down', 'Hold on, then build it again', 'hot', 5); }); on('win', ({ stats }) => say(`${stats.regime.short} has resigned`, 'They are putting their guns down', 'good', 7));
   on('set:clear', ({ name, intel }) => queueMicrotask(() => say(`${name} is beaten`, `+${intel} intel`, 'good', 5)));
   on('wave:start', ({ wave, boss, last, set, name, sub }) => { peak = 1; if (set) return say(name, sub, 'hot', 5); if (last) return say('On the air', 'Everyone he has left is coming. Protect the transmitter', 'hot', 5); say(boss ? `Assault ${wave}: Dredge` : `Assault ${wave}`, boss ? 'Its vents glow before it fires. Shoot them.' : cap(names(O(G.waves.next)?.wave === wave ? G.waves.next.gates : null)), 'hot'); });
   on('wave:clear', ({ wave, bonus }) => { const n = G.story?.regime?.n; queueMicrotask(() => { const r = G.story?.regime; say(`Assault ${wave} held`, r?.n > n ? 'Government overthrown' : r?.name ? r.stability <= C.FINALE.floor ? `${r.short} is down to ${C.FINALE.floor}%, the lowest he goes without the transmitter` : `${r.short}: ${Math.ceil(r.stability)}% in control` : N(bonus) ? `+${num(bonus)} points` : '', 'good'); }); }); // a tick later: the story has counted this assault by then
@@ -248,7 +248,7 @@ for (const q of camps) near(put(q.x, q.z, 'camp', 'camp'), `${C.COMMAND.camps[q.
     }
     // killstreaks
     const score = N(G.streaks.score), gs = O(G.streaks.gunship);
-    for (const s of sk) { const rdy = !!G.streaks.ready?.[s.id], act = s.id === 'gunship' && gs, k = act ? gs.t / 25 : rdy ? 1 : (score % s.d.need) / s.d.need; cls(s.n, 'ready', rdy); cls(s.n, 'act', act); tr(s.fill, `scaleY(${k.toFixed(2)})`); text(s.pc, act ? Math.ceil(gs.t) + ' s' : rdy ? 'Ready' : `${Math.floor(k * 100)}%`); }
+    for (const s of sk) { const rdy = !!G.streaks.ready?.[s.id], act = s.id === 'gunship' && gs, k = act ? gs.t / (25 * N(G.mods.gunTime, 1)) : rdy ? 1 : (score % (s.d.need * N(G.mods.streak, 1))) / (s.d.need * N(G.mods.streak, 1)); cls(s.n, 'ready', rdy); cls(s.n, 'act', act); tr(s.fill, `scaleY(${k.toFixed(2)})`); text(s.pc, act ? Math.ceil(gs.t) + ' s' : rdy ? 'Ready' : `${Math.floor(k * 100)}%`); }
     // wave sign
     const rem_ = N(G.waves.remaining); if (assault) { peak = Math.max(peak, rem_); peakT = 1; } else peakT = Math.max(peakT, st.timer);
     cls(wave, 'hot', assault); if (G.finale?.on !== true) { wNum._h = null; if (wNum.firstElementChild) wNum._t = null; text(wNum, String(assault ? st.wave : N(nx?.wave, st.wave + 1))); }
@@ -263,15 +263,15 @@ for (const q of camps) near(put(q.x, q.z, 'camp', 'camp'), `${C.COMMAND.camps[q.
     const ce = O(G.factory.core); if (ce) { const f = clamp(ce.hp / ce.maxHp, 0, 1); tr(coreHp, `scaleX(${f.toFixed(3)})`); text(coreT, num(ce.hp)); cls(core, 'alarm', alarm > 0); cls(core, 'low', f < .35); text(coreLab, alarm > 0 ? 'Core under attack' : f < .35 ? 'Core critical' : 'Core'); }
     const rg = st.result?.regime ? { name: 1, short: st.result.regime.short, stability: 0 } : G.story?.regime; show(regime, !!rg?.name); if (rg?.name) { text(regLab, rg.short); text(regT, st.result ? 'Resigned' : `${Math.ceil(N(rg.stability))}%`); tr(regBar, `scaleX(${clamp(N(rg.stability) / 100, 0, 1).toFixed(3)})`); }
     const lv = N(G.command?.level); show(hunt, (lv > 0 || st.wave > 0) && !st.result); text(hunt.children[1], G.command.name); [...hunt.lastChild.children].forEach((q, i) => css(q, 'opacity', (i < lv ? 1 : i === lv ? .2 + .5 * N(G.command.thick) : .2).toFixed(2))); cls(hunt, 'high', lv > 2);
-    const me = O(G.finale?.ent); show(mast, me); if (me) { const up = G.finale.stage >= 3, f = up ? clamp(me.hp / me.maxHp, 0, 1) : (G.finale.stage + G.finale.done) / 3; mastHurt -= G.time.real || 0; text(mastLab, up ? 'Transmitter' : `Transmitter, ${C.FINALE.stages[G.finale.stage].name.toLowerCase()}`); text(mastT, up ? num(me.hp) : `${Math.floor(f * 100)}%`); tr(mastBar, `scaleX(${f.toFixed(3)})`); cls(mast, 'alarm', mastHurt > 0 && up); cls(mast, 'low', up && f < .35); }
+    const me = O(G.finale?.ent), oq = !me && G.orders?.cur && (G.orders.frac > 0 || G.factory.byType('terminal').length) ? G.orders : null; show(mast, me || oq); if (oq) { text(mastLab, `Order ${oq.n + 1}: ${oq.cur.name}`); text(mastT, `${Math.floor(oq.frac * 100)}%`); tr(mastBar, `scaleX(${oq.frac.toFixed(3)})`); cls(mast, 'alarm', false); cls(mast, 'low', false); } if (me) { const up = G.finale.stage >= C.FINALE.stages.length, f = up ? clamp(me.hp / me.maxHp, 0, 1) : (G.finale.stage + G.finale.done) / C.FINALE.stages.length; mastHurt -= G.time.real || 0; text(mastLab, up ? 'Transmitter' : `Transmitter, ${C.FINALE.stages[G.finale.stage].name.toLowerCase()}`); text(mastT, up ? num(me.hp) : `${Math.floor(f * 100)}%`); tr(mastBar, `scaleX(${f.toFixed(3)})`); cls(mast, 'alarm', mastHurt > 0 && up); cls(mast, 'low', up && f < .35); }
     // objective
     const o = O(G.objectives.current); show(obj, o && S(o.text)); if (o) { text(oText, S(o.text)); text(oHint, S(o.hint)); const goal = N(o.goal), has = goal > 1; show(oNum, has); show(oBarBox, has); if (has) { text(oNum, `${Math.min(goal, Math.floor(N(o.progress)))} / ${goal}`); tr(oBar, `scaleX(${clamp(N(o.progress) / goal, 0, 1).toFixed(3)})`); } }
     // interaction prompt: plain text, or { key, text, progress }
-    rideT = p.ride ? rideT + (G.time.real || .016) : 0; const rideP = p.ride ? rideT < 6 ? '[E] Get out' : '' : O(G.vehicles.near) ? `[E] ${G.vehicles.near.seats[0] ? 'Ride along in' : 'Drive'} the ${C.VEHICLES.yours[G.vehicles.near.kind].name.toLowerCase()}` : ''; const v_ = O(p.ride); show(vBox, v_ && p.seat === 0); show(ammo, !(v_ && p.seat === 0)); if (v_ && p.seat === 0) { const Y = C.VEHICLES.yours[v_.kind], f = clamp(v_.hp / v_.max, 0, 1); text(vN, Y.name); text(vHpT, `${num(Math.ceil(v_.hp))} / ${num(v_.max)}`); tr(vHp, `scaleX(${f.toFixed(3)})`); cls(vBox, 'low', f < .35); show(vMain.parentNode, Y.shells); text(vMain, String(v_.shells)); text(vMainL, `of ${Y.shells} shells`); tr(vRe, `scaleX(${clamp(1 - G.vehicles.reload / (Y.reload * N(G.mods.vehReload, 1)), 0, 1).toFixed(2)})`); text(vBelt, num(Math.floor(v_.belt))); text(vNote, v_.served ? v_.hp < v_.max || v_.shells < Y.shells || v_.belt < Y.belt ? 'Repairing and rearming' : 'Ready to go' : !Y.shells ? 'E gets out' : 'F fires the roof gun, E gets out'); }
+    rideT = p.ride ? rideT + (G.time.real || .016) : 0; const rideP = p.ride ? rideT < 6 ? '[E] Get out' : '' : G.rails?.near ? `[E] ${G.rails.near.text}` : O(G.vehicles.near) ? `[E] ${G.vehicles.near.seats[0] ? 'Ride along in' : 'Drive'} the ${C.VEHICLES.yours[G.vehicles.near.kind].name.toLowerCase()}` : ''; const v_ = O(p.ride); show(vBox, v_ && p.seat === 0); show(ammo, !(v_ && p.seat === 0)); if (v_ && p.seat === 0) { const Y = C.VEHICLES.yours[v_.kind], f = clamp(v_.hp / v_.max, 0, 1); text(vN, Y.name); text(vHpT, `${num(Math.ceil(v_.hp))} / ${num(v_.max)}`); tr(vHp, `scaleX(${f.toFixed(3)})`); cls(vBox, 'low', f < .35); show(vMain.parentNode, Y.shells); text(vMain, String(v_.shells)); text(vMainL, `of ${Y.shells} shells`); tr(vRe, `scaleX(${clamp(1 - G.vehicles.reload / (Y.reload * N(G.mods.vehReload, 1)), 0, 1).toFixed(2)})`); text(vBelt, num(Math.floor(v_.belt))); text(vNote, v_.served ? v_.hp < v_.max || v_.shells < Y.shells || v_.belt < Y.belt ? 'Repairing and rearming' : 'Ready to go' : !Y.shells ? 'E gets out' : 'F fires the roof gun, E gets out'); }
     const q = G.build.prompt || rideP, raw = typeof q === 'string' ? q : S(O(q)?.text), ps = G.input.touch ? raw.replace(/Hold \[E\] /, 'Hold Use to ').replace(/\[\w+\] ?/g, '') : raw, taking = N(G.build.removeT), on_ = play && !U.blocking && (taking > 0 || ps); show(prompt, on_);
     if (on_) {
       const sig = taking > 0 ? `Removing ${S(O(G.build.hover)?.def?.name, 'building').toLowerCase()}` : (O(q)?.key ?? '') + ps;
-      if (prompt._sig !== sig) { prompt._sig = sig; const parts = (taking > 0 ? sig : G.input.touch || /\[/.test(ps) ? ps : `[E] ${ps}`).split(/\s+·\s+/); prompt.replaceChildren(...parts.map(t => el('span', 'pp', ...t.split(/\[(\w+)\]/).map((x, i) => i % 2 ? key(x === 'E' ? 'KeyE' : x) : x.trim() || null))), promptBar); }
+      if (prompt._sig !== sig) { prompt._sig = sig; const parts = (taking > 0 ? sig : G.input.touch || /\[/.test(ps) ? ps : O(B[G.build.sel])?.tool ? ps : `[E] ${ps}`).split(/\s+·\s+/); prompt.replaceChildren(...parts.map(t => el('span', 'pp', ...t.split(/\[(\w+)\]/).map((x, i) => i % 2 ? key(x === 'E' ? 'KeyE' : x) : x.trim() || null))), promptBar); }
       const pr = taking > 0 ? taking : O(q)?.progress; show(promptBar, typeof pr === 'number'); if (typeof pr === 'number') tr(promptBar, `scaleX(${clamp(pr, 0, 1).toFixed(2)})`);
     }
     // power shortfall
@@ -295,11 +295,12 @@ for (const q of camps) near(put(q.x, q.z, 'camp', 'camp'), `${C.COMMAND.camps[q.
   }
   function buildBar(fps) {
     const F = G.factory, bd = G.build, sel = S(bd.sel, null), id = peek ?? sel, d = B[id];
-    for (const t of tools) {
-      const open = !t.d.tech || G.unlocked.has(t.id), cost = Object.entries(t.d.cost ?? {}), poor = cost.some(([k, n]) => N(F.stock?.[k]) < n); html(t.ico, icon(G, t.id)); cls(t.n, 'on', sel === t.id); cls(t.n, 'poor', open && poor); cls(t.n, 'locked', !open); html(t.lk, open ? '' : glyph('lock'));
+    const tick_ = (bar._t = (bar._t | 0) + 1); for (const t of tools) {
+      const open = !t.d.tech || G.unlocked.has(t.id), cost = Object.entries(t.d.cost ?? {}), poor = cost.some(([k, n]) => N(F.stock?.[k]) < n); html(t.ico, icon(G, t.id)); cls(t.n, 'on', sel === t.id); cls(t.n, 'poor', open && poor); cls(t.n, 'locked', !open); const near_ = open || G.research.available(t.d.tech); show(t.n, near_); if (near_) t.n.parentNode._any = tick_; html(t.lk, open ? '' : glyph('lock'));
       if (sel === t.id && t.n !== bar._sel) { bar._sel = t.n; if (bar.scrollWidth > bar.clientWidth) t.n.scrollIntoView({ block: 'nearest', inline: 'center' }); }
     }
-    show(card, d); if (d) {
+    for (const g of bar.children) { const r = g.querySelector('.gr'); if (r?._any !== undefined) show(g, r._any === tick_); }
+    if (tick_ % 6 === 1) root.style.setProperty('--bar', `${bar.offsetHeight}px`); show(card, d); if (d) {
       const open = !d.tech || G.unlocked.has(id); text(bName, d.name); text(bDesc, open ? d.desc : `Research ${C.TECH[d.tech].name.toLowerCase()} first. ${d.desc}`);
       text(bFacts, [`${d.size[0]} × ${d.size[1]}`, d.power > 0 ? `uses ${d.power} kW` : d.power < 0 ? `makes ${-d.power} kW` : ''].filter(Boolean).join(', ')); show(bRot, id === sel && !['wall', 'bastion', 'sandbag', 'razor', 'step', 'mine', 'chest', 'pole', 'locker', 'lamp', 'tesla'].includes(id)); G.camera.getWorldDirection(v); tr(bRot, `rotate(${(N(bd.rot) * 90 - Math.atan2(v.x, -v.z) / DEG).toFixed(0)}deg)`); // as seen on screen
       html(bCost, Object.entries(d.cost ?? {}).map(([k, n]) => { const have = N(F.stock?.[k]), ok = have >= n; return `<span class="${ok ? '' : 'no'}">${item(G, k)}<b>${n}</b><em>${ok ? `of ${num(have)}` : `need ${num(n - have)} more`}</em></span>`; }).join(''));
@@ -314,7 +315,7 @@ for (const q of camps) near(put(q.x, q.z, 'camp', 'camp'), `${C.COMMAND.camps[q.
     }
   }
   function resources() {
-    const F = G.factory, p = O(F.power) ?? {}; for (const id in cells) { const c = cells[id], n = N(F.stock?.[id]), r = O(F.rates?.[id]), net = r ? N(r.made) - N(r.used) : 0, seen = n > 0 || (r && (r.made > 0 || r.used > 0)); show(c.c, seen); if (!seen) continue; text(c.n, num(n)); const s = Math.round(net); text(c.r, s ? `${s > 0 ? '+' : '−'}${Math.abs(s)}/min` : 'steady'); cls(c.r, 'neg', s < 0); cls(c.r, 'pos', s > 0); }
+    const F = G.factory, p = O(F.power) ?? {}; for (const id in cells) { const c = cells[id], n = N(F.stock?.[id]), r = O(F.rates?.[id]), net = r ? N(r.made) - N(r.used) : 0, seen = n > 0 || (r && (r.made > 0 || r.used > 0)); show(c.c, seen); if (!seen) continue; text(c.n, short(n)); const s = Math.round(net); text(c.r, s ? `${s > 0 ? '+' : '−'}${short(Math.abs(s))}/min` : ''); cls(c.r, 'neg', s < 0); cls(c.r, 'pos', s > 0); }
     const d = N(p.demand), s = N(p.supply); text(pwT, `${num(d)} of ${num(s)} kW`); tr(pwBar, `scaleX(${clamp(s ? d / s : d ? 1 : 0, 0, 1).toFixed(3)})`); cls(pw, 'bad', d > s); text(pwS, d > s ? 'Short: add generators' : 'Power in use');
   }
   function card_(e) {
@@ -353,15 +354,17 @@ function createStatus(G) {
     if (d.power > 0 && N(e.sat, 1) <= 0) return bad(`No power. Needs a pole within ${C.BUILDINGS.pole.supply} tiles`);
     const slow = d.power > 0 && N(e.sat, 1) < .98 ? `Running at ${Math.round(e.sat * 100)}%: power is short` : '';
     if (t === 'drill') return !e.ore ? bad('Not on ore') : slow ? bad(slow) : e.active ? ok(`Digging ${name(e.ore)}`) : bad('Blocked: nothing takes the ore away');
+    if (t === 'pump') return !e.ore ? bad('Not on an oil seep') : slow ? bad(slow) : e.active ? ok('Pumping crude oil') : bad('Blocked: nothing takes the oil away');
+    if (t === 'terminal') return !G.orders.cur ? ok('Every order has shipped') : ok(`Order ${G.orders.n + 1}, ${G.orders.cur.name}: ${Math.floor(G.orders.frac * 100)}%`); if (t === 'depot' || t === 'station') return raw ? /No |lost|gone|Too|Full/.test(raw) ? bad(raw) : ok(raw) : idle(d.desc); if (t === 'turbine') return e.active || e.inv?.fuel > 0 ? ok('Burning fuel') : bad('Out of fuel'); if (t === 'solar') return ok('Making 60 kW'); if (t === 'pylon') return raw ? idle(raw) : idle('Reaches 42 m to the next pylon');
     if (t === 'furnace') return slow && e.active ? bad(slow) : e.active ? ok('Smelting') : any(e.out) ? bad('Output is full') : idle('Waiting for ore, plates or scrap');
-    if (t === 'assembler') { const r = C.RECIPES[e.recipe]; if (!r) return bad('No recipe yet. Press E to pick one'); if (e.active) return slow ? bad(slow) : ok(`Making ${name(Object.keys(r.out)[0])}`); const miss = Object.entries(r.in).filter(([k, n]) => N(e.inv?.[k]) < n).map(([k]) => name(k)); return miss.length ? bad(`Waiting for ${miss.join(' and ')}`) : bad('Output is full'); }
+    if (d.makes) { const r = C.RECIPES[e.recipe]; if (!r) return bad('No recipe yet. Press E to pick one'); if (!G.research.recipe(e.recipe)) return bad('Not researched'); if (e.active) return slow ? bad(slow) : ok(`Making ${name(Object.keys(r.out)[0])}`); const miss = Object.entries(r.in).filter(([k, n]) => N(e.inv?.[k]) < n).map(([k]) => name(k)); return miss.length ? bad(`Waiting for ${miss.join(' and ')}`) : bad('Output is full'); }
     if (t === 'generator') return e.active || N(e.inv?.coal) > 0 ? ok('Burning coal') : bad('Out of coal');
     if (t === 'lab') return !G.research.active ? bad('No research picked. Press T') : e.active ? (slow ? bad(slow) : ok(`Studying ${C.TECH[G.research.active].name.toLowerCase()}`)) : idle(`Waiting for ${Object.keys(C.TECH[G.research.active].cost).filter(k => G.research.wants(k)).map(name).join(' or ') || 'data'}`);
     if (d.ammo) return N(e.ammo) > 0 ? ok(`${num(e.ammo)} rounds loaded`) : bad(`Empty. Needs ${name(d.ammo)}`);
     if (t === 'tesla') return slow ? bad(slow) : ok('Charged');
     if (t === 'inserter') return e.held ? ok(`Carrying ${name(e.held)}`) : slow ? bad(slow) : idle('Waiting for something to move');
     if (t === 'belt' || t === 'splitter' || t === 'tunnel') return e.items?.length ? ok(`Moving ${name(e.items[0].id)}`) : idle('Empty');
-    if (t === 'chest') { let n = 0; for (const k in e.inv) n += e.inv[k]; return idle(n ? `${num(n)} of ${d.capacity} items` : 'Empty'); }
+    if (t === 'chest' || t === 'warehouse') { let n = 0; for (const k in e.inv) n += e.inv[k]; return idle(n ? `${num(n)} of ${d.capacity} items` : 'Empty'); }
     if (t === 'pole') return idle('Powers machines within 5 tiles'); if (t === 'locker') return ok('Refills guns from stock'); if (t === 'core') return idle('Items delivered here join your stock');
     return idle(d.desc);
   };

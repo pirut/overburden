@@ -9,8 +9,8 @@ import { createMachines, accepts, suits, give } from './machines.js';
 import { createPower } from './power.js';
 
 const STEP = 1 / 30, BUCKETS = 30, BUCKET_TICKS = 60; // rates look back 30 × 2 s
-const MOVERS = new Set(['belt', 'splitter', 'tunnel']), SINKS = new Set(['core', 'chest', 'furnace', 'assembler', 'generator', 'lab', 'turret', 'mortar']);
-const MAKERS = new Set(['drill', 'furnace', 'assembler']);
+const MOVERS = new Set(['belt', 'splitter', 'tunnel']), SINKS = new Set(['core', 'chest', 'warehouse', 'furnace', 'assembler', 'refinery', 'hall', 'generator', 'turbine', 'lab', 'turret', 'mortar', 'cannon', 'terminal', 'depot', 'station']);
+const MAKERS = new Set(['drill', 'pump', 'furnace', 'assembler', 'refinery', 'hall', 'depot', 'station']), DIGS = new Set(['drill', 'pump']);
 const PLURAL = { iron_plate: 'iron plates', copper_plate: 'copper plates', gear: 'gears', circuit: 'circuits', wire: 'wire', steel: 'steel' };
 const OK = Object.freeze({ ok: true, reason: '' });
 
@@ -59,12 +59,13 @@ export function createFactory(G) {
       // machines
       need: null, cur: null, outN: 0, count: 0, outTo: null, outCell: [gx, gz], pend: false, want: false, net: null, netD: 99, ore: null, oc: 0, fuel: 0, load: 0,
       // turrets (aimed by turrets.js)
+      to: null, trucks: 0, // truck depots (freight.js): where its trucks go, how many it has
       ammo: 0, yaw: Math.atan2(-dir[0], -dir[1]), pitch: 0, targetId: null,
     };
     return e;
   }
   function insert(e, silent) {
-    entities.set(e.id, e); types[e.type].push(e); grid.put(e); if (e.type === 'core') F.core = e; if (e.type === 'drill') M.findOre(e);
+    entities.set(e.id, e); types[e.type].push(e); grid.put(e); if (e.type === 'core') F.core = e; if (DIGS.has(e.type)) M.findOre(e);
     if (e.type === 'tunnel' && !e.end) e.end = belts.tunnelEnd(e.gx, e.gz, e.rot, e).end; touch(); emit('place', silent ? { ent: e, silent: true } : { ent: e }); return e;
   }
   const touch = () => { dirty = true; F.version++; };
@@ -88,7 +89,7 @@ export function createFactory(G) {
   const lacking = cost => { for (const k in cost) if (!(stock[k] >= cost[k])) return k; return null; };
   const short = k => `Not enough ${PLURAL[k] ?? ITEMS[k].name.toLowerCase()}`;
   function canPlace(type, gx, gz, rot = 0, free = false) {
-    const def = BUILDINGS[type]; if (!def || def.hidden) return no('Locked'); if (!free && G.unlocked && !G.unlocked.has(type)) return no('Locked: needs research');
+    const def = BUILDINGS[type]; if (!def || def.hidden || def.tool) return no('Locked'); if (!free && G.unlocked && !G.unlocked.has(type)) return no('Locked: needs research');
     const [w, d] = def.size; let old = null; if (def.single && types[type]?.length) return no('One is enough'); if (def.reach && F.core && Math.hypot(gx + w / 2 - F.core.cx, gz + d / 2 - F.core.cz) > def.reach) return no(`Has to stand within ${def.reach} m of the core`);
     for (let x = gx; x < gx + w; x++) for (let z = gz; z < gz + d; z++) {
       const e = grid.at(x, z);
@@ -98,21 +99,23 @@ export function createFactory(G) {
         if (e.isBelt || (e.type === 'inserter' && MOVERS.has(type))) return no(`${e.def.name} in the way: remove it first`, { ent: e });
         return no(e.type === 'core' ? 'Blocked by the core' : `Blocked by ${e.def.name.toLowerCase()}`, { ent: e });
       }
-      if (!G.world.isBuildable(x, z)) return no('Too steep');
+      if (!G.world.isBuildable(x, z)) return no('Too steep'); if (G.rails?.blocks?.(x, z)) return no('Railway line in the way');
     }
     if (old?.type === type) return { ok: true, reason: '', replace: old, turn: true };
-    if (type === 'drill') { let ore = 0; for (let i = 0; i < 4; i++) if (G.world.oreAt(gx + (i & 1), gz + (i >> 1))?.left > 0) ore++; if (!ore) return no('Needs ore underneath'); }
+    if (DIGS.has(type)) { let ore = 0, wet = 0; for (let i = 0; i < w * d; i++) { const q = G.world.oreAt(gx + i % w, gz + (i / w | 0)); if (q?.left > 0) if (M.digs(def, q.item)) ore++; else wet++; } if (!ore) return no(type === 'pump' ? 'Needs an oil seep underneath' : wet ? 'That is oil: it takes a pump' : 'Needs ore underneath'); }
+    if (def.road) { const r = G.freight?.toRoad(gx + w / 2, gz + d / 2) ?? 0; if (r > def.road) return no(`Has to stand within ${def.road} m of a road`); }
     if (def.solid) for (const p of G.players?.list ?? [G.player]) if (p?.alive && p.pos.y < def.height - .05 && Math.abs(p.pos.x - gx - w / 2) < w / 2 + .3 && Math.abs(p.pos.z - gz - d / 2) < d / 2 + .3) return no('Someone is standing here');
     if (!free) for (const k in def.cost) if (!((stock[k] ?? 0) + (old?.def.cost[k] ?? 0) * REFUND >= def.cost[k])) return no(short(k), { lacks: k });
     return old ? { ok: true, reason: '', replace: old } : OK;
   }
+  const def0 = t => BUILDINGS[t];
   F.canPlace = (type, gx, gz, rot, free) => canPlace(type, gx, gz, rot & 3, free);
   F.place = (type, gx, gz, rot = 0, { free = false, recipe = null, silent = false } = {}) => {
     rot &= 3; const c = canPlace(type, gx, gz, rot, free); if (!c.ok) return null;
     if (c.turn) { turn(c.replace, rot, silent); if (recipe && recipe !== c.replace.recipe) F.setRecipe(c.replace, recipe); return c.replace; }
     if (c.replace) F.remove(c.replace, { refund: true, silent: true });
     if (!free) F.spend(BUILDINGS[type].cost);
-    const e = make(type, gx, gz, rot); if (type === 'assembler' && RECIPES[recipe]?.at === 'assembler') { e.recipe = recipe; e.need = M.needOf(recipe); }
+    const e = make(type, gx, gz, rot); if (def0(type).makes && RECIPES[recipe]?.at === def0(type).makes) { e.recipe = recipe; e.need = M.needOf(recipe); }
     return insert(e, silent);
   };
   F.remove = (e, { refund = true, silent = false } = {}) => {
@@ -128,7 +131,7 @@ export function createFactory(G) {
   }
   F.rotate = (e, by = 1) => { if (!e || e.type === 'core' || !entities.has(e.id)) return false; turn(e, e.rot + by); return true; };
   F.setRecipe = (e, id) => {
-    if (!e || e.type !== 'assembler' || (id && RECIPES[id]?.at !== 'assembler')) return false; if (e.recipe === (id ?? null)) return true;
+    if (!e || !e.def.makes || (id && RECIPES[id]?.at !== e.def.makes)) return false; if (e.recipe === (id ?? null)) return true;
     contents(e, S.home); empty(e); e.recipe = id ?? null; e.need = M.needOf(id); touch(); emit('recipe:set', { ent: e }); return true;
   };
   F.tunnelEnd = (gx, gz, rot) => { const q = grid.at(gx, gz); return belts.tunnelEnd(gx, gz, rot & 3, q); };
@@ -152,8 +155,9 @@ export function createFactory(G) {
   // ---- by hand -------------------------------------------------------------------------------------------
   F.insertByHand = (e, id, n = 1) => { if (!e || !entities.has(e.id) || !S.auth()) return 0; let k = 0; while (k < n && stock[id] >= 1 && accepts(S, e, id, true, true)) { stock[id]--; if (e.type === 'core') { stock[id]++; break; } give(S, e, id); k++; } return k; };
   F.accepts = (e, id) => accepts(S, e, id, true, true); F.suits = (e, id) => suits(S, e, id);
+  F.byHand = id => { const r = RECIPES[id]; return !!r && r.at !== 'hall' && r.at !== 'refinery' && !id.startsWith('x_') && !id.startsWith('sci_') && (!r.tech || G.research?.done.has(r.tech)); }; // the core makes parts, not shipments
   F.handCraft = (id, n = 1) => {
-    const r = RECIPES[id]; if (!r || id === 'recycle' || !(n >= 1) || !S.auth()) return 0; n = Math.floor(n);
+    const r = RECIPES[id]; if (!r || id === 'recycle' || !F.byHand(id) || !(n >= 1) || !S.auth()) return 0; n = Math.floor(n);
     if (!craftQueue.length && !M.affordable(id)) return 0;
     const last = craftQueue.at(-1); if (last?.recipe === id) last.left += n; else craftQueue.push({ recipe: id, left: n, t: 0, on: false }); return n;
   };
@@ -179,7 +183,7 @@ export function createFactory(G) {
   }
   function tick() {
     S.tick++; if (dirty) relink(); watchMods(); power.step(); belts.step();
-    for (let i = 0; i < makers.length; i++) { const m = makers[i]; if (m.type === 'drill') M.stepDrill(m); else M.stepCraft(m); }
+    for (let i = 0; i < makers.length; i++) { const m = makers[i]; if (m.type === 'drill' || m.type === 'pump') M.stepDrill(m); else if (m.type === 'depot' || m.type === 'station') { m.want = m.trucks > 0; m.active = m.want && m.sat > .02; if (m.outN > 0) M.pushOut(m); else m.pend = false; } else M.stepCraft(m); }
     const labs = types.lab; for (let i = 0; i < labs.length; i++) M.stepLab(labs[i]);
     for (let i = 0; i < arms.length; i++) M.stepArm(arms[i]);
     if (F.core && !dead) M.stepCore(F.core);
@@ -201,7 +205,7 @@ export function createFactory(G) {
     } else if (e.type === 'inserter') { if (e.arm) o.a = r(e.arm); if (e.held) o.hd = e.held; if (e.wait) o.w = e.wait; if (e.want) o.wn = 1; }
     else {
       for (const k in e.inv) { o.i = bag(e.inv); break; } for (const k in e.out) { o.o = bag(e.out); break; }
-      if (e.recipe) o.rc = e.recipe; if (e.cur) o.cu = e.cur; if (e.progress) o.p = r(e.progress); if (e.pend) o.pd = 1; if (e.want) o.wn = 1; if (e.oc) o.oc = e.oc; if (e.fuel) o.fu = r(e.fuel); if (e.def.ammo) o.am = e.ammo;
+      if (e.recipe) o.rc = e.recipe; if (e.cur) o.cu = e.cur; if (e.progress) o.p = r(e.progress); if (e.pend) o.pd = 1; if (e.want) o.wn = 1; if (e.oc) o.oc = e.oc; if (e.fuel) o.fu = r(e.fuel); if (e.def.ammo) o.am = e.ammo; if (e.type === 'depot' || e.type === 'station') { if (e.to != null) o.to = e.to; if (e.trucks) o.tk = e.trucks; if (e.cars) o.cs = e.cars; if (e.charge > 0) o.ch = Math.round(e.charge); }
     }
     return o;
   }
@@ -217,8 +221,8 @@ export function createFactory(G) {
     } else if (e.type === 'inserter') { e.arm = o.a ?? 0; if (Math.abs(e.parm - e.arm) > .3) e.parm = e.arm; e.held = ITEMS[o.hd] ? o.hd : null; e.wait = o.w ?? 0; e.want = !!o.wn; }
     else {
       e.inv = clean(o.i); e.out = clean(o.o); e.count = total(e.inv); e.outN = total(e.out); const rc = RECIPES[o.rc] ? o.rc : null;
-      if (rc !== e.recipe) { e.recipe = rc; if (e.type === 'assembler') { e.need = M.needOf(rc); touch(); emit('recipe:set', { ent: e, net: true }); } }
-      e.cur = RECIPES[o.cu] || ITEMS[o.cu] ? o.cu : null; e.progress = o.p ?? 0; e.pend = !!o.pd; e.want = !!o.wn; e.oc = o.oc ?? 0; if (e.type === 'drill') M.findOre(e); e.fuel = o.fu ?? 0; if (e.def.ammo) e.ammo = o.am ?? 0;
+      if (rc !== e.recipe) { e.recipe = rc; if (e.def.makes) { e.need = M.needOf(rc); touch(); emit('recipe:set', { ent: e, net: true }); } }
+      e.cur = RECIPES[o.cu] || ITEMS[o.cu] ? o.cu : null; e.progress = o.p ?? 0; e.pend = !!o.pd; e.want = !!o.wn; e.oc = o.oc ?? 0; if (DIGS.has(e.type)) M.findOre(e); if (e.type === 'depot' || e.type === 'station') { e.to = o.to ?? null; e.trucks = o.tk ?? 0; if (e.type === 'station') { e.cars = String(o.cs ?? '').replace(/[^cobtma]/g, '').slice(0, 12) || 'cc'; e.charge = +o.ch || 0; } } e.fuel = o.fu ?? 0; if (e.def.ammo) e.ammo = o.am ?? 0;
     }
   }
   F.packEnt = e => pack(e, false);

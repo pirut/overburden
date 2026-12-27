@@ -17,12 +17,12 @@ export function createMenus(G, U) {
   // ================================================================ title
   const contS = el('span', 's'), alone = () => { if (S(G.net.role, 'solo') !== 'solo') G.net.leave(); }, cont = button('Continue', () => { const d = G.save.read(); alone(); if (d) G.deploy(d); }, 'item main'); cont.append(contS);
   const fresh = button('New game', () => U.open('setup'), 'item', ''), freshS = fresh.lastChild, best = el('p', 'best');
-  const items = el('nav', 'rail', cont, fresh, button('Co-op', () => U.open('coop'), 'item', 'Up to four players'), button('Settings', () => U.open('settings'), 'item'), button('Controls', () => U.open('controls'), 'item'));
+  const older = button('Saved runs', () => U.open('saves'), 'item'), items = el('nav', 'rail', cont, fresh, older, button('Co-op', () => U.open('coop'), 'item', 'Up to four players'), button('Settings', () => U.open('settings'), 'item'), button('Controls', () => U.open('controls'), 'item'));
   const menuEl = el('div', 'menu', el('div', 'col', MARK(''), items, best, phone ? el('p', 'best phone', 'Best on a desktop with mouse and keyboard.') : null));
   const menu = {
     el: menuEl,
     show(on) {
-      show(menuEl, on); if (!on) return; const i = G.save.info?.(); show(cont, i); cls(fresh, 'main', !i); if (i) text(contS, `Assault ${N(i.wave) + 1} next, ${num(i.score)} points`); text(freshS, i ? 'Replaces your saved run' : '');
+      show(menuEl, on); if (!on) return; const i = G.save.info?.(); show(cont, i); cls(fresh, 'main', !i); if (i) text(contS, `${N(i.orders) ? `${i.orders} of ${C.ORDERS.length} orders shipped, assault` : 'Assault'} ${N(i.wave) + 1} next`); text(freshS, ''); show(older, G.save.list().length > 0);
       let b = 0; try { b = +localStorage.getItem('overburden.best') || 0; } catch { /* no record */ } text(best, b ? `Best score ${num(b)}` : ''); (i ? cont : fresh).focus({ preventScroll: true });
     },
     update() {},
@@ -39,7 +39,7 @@ export function createMenus(G, U) {
     const draw_ = () => { const at = G.settings.diff in C.DIFFS ? G.settings.diff : 'regular'; for (const [id, b] of items) { cls(b, 'on', id === at); b.setAttribute('aria-checked', id === at); } text(hint, C.DIFFS[at].desc); }; draw_(); return { el: el('div', 'f wide', el('span', '', 'Difficulty'), row, hint), draw: draw_ }; };
   const begin = () => { if (G.deploying) return; alone(); G.deploy(null, null, seedA.take()); }, seedA = seedField(() => U.open('brief')), warnS = el('p', 'note2'), diffA = diffPick();
   const setup = { rail: true, el: sheet('setup', 'New game', el('div', 'co', diffA.el, el('div', 'f wide', el('span', '', 'World seed'), seedA.box, el('p', '', seedText)), warnS, button('Next', () => U.open('brief'), 'btn main'))),
-    open() { diffA.draw(); const i = G.save.info?.(); text(warnS, i ? `Starting replaces your saved run at assault ${N(i.wave) + 1}.` : ''); show(warnS, i); setTimeout(() => seedA.f.focus({ preventScroll: true })); } };
+    open() { diffA.draw(); const i = G.save.info?.(); text(warnS, i ? `Your run at assault ${N(i.wave) + 1} is kept under Saved runs.` : ''); show(warnS, i); setTimeout(() => seedA.f.focus({ preventScroll: true })); } };
   // The reason for all this. Enter goes straight through it.
   const goB = button('Deploy', begin, 'btn main'); goB.dataset.focus = '';
   const brief = { rail: true, el: sheet('brief', BRIEF.title, el('p', 'lead', BRIEF.lead), ...BRIEF.body.map(t => el('p', '', t)), el('p', 'note2', BRIEF.small), goB), open() { setTimeout(() => goB.focus({ preventScroll: true })); } };
@@ -81,6 +81,13 @@ export function createMenus(G, U) {
   settingsEl.querySelector('.cols').children[1].append(el('h3', '', 'Voice in co-op'), ...(voice.possible ? [row('Microphone', micSeg, 'Off until you turn it on'), vNote, row('Talk to people nearby', choice('voiceTalk', [['open', 'When I speak'], ['push', 'Hold U']])), row('Voice volume', slider('voiceVol', 0, 1, .01, pct)), row('Input', vPick), el('div', 'set', el('div', 'sl', el('span', '', 'Your level')), el('div', 'bar vmeter', vMeter)), vMates] : [el('p', '', 'This browser cannot use a microphone here.')]));
   let vTimer = 0; const settings = { el: settingsEl, rail: true, open() { for (const f of syncs) f(); if (!voice.possible) return; voice.test(true); paintVoice(true); clearInterval(vTimer); let was = voice.mic; vTimer = setInterval(() => { paintVoice(was !== voice.mic); was = voice.mic; }, 80); }, close() { clearInterval(vTimer); voice.test(false); save(); } };
 
+  // ================================================================ saved runs
+  const svList = el('div', 'saves'), svFile = Object.assign(el('input'), { type: 'file', accept: '.json,application/json', hidden: true }), svWhy = el('p', 'warn2'), ago = t => { const m = Math.round((Date.now() - t) / 60e3); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} days ago`; };
+  const start = d => { if (!d) { text(svWhy, 'That save could not be read.'); return; } alone(); U.closeAll(); G.deploy(d); };
+  svFile.addEventListener('change', async () => { const f = svFile.files?.[0]; svFile.value = ''; if (f) start(G.save.open(await f.text())); });
+  const fillSaves = () => { const A = G.save.list(); svList.replaceChildren(...A.map(q => el('div', 'svrow', el('div', 'svt', el('b', '', `${q.k === 'now' ? 'Latest. ' : ''}Assault ${q.wave + 1}, ${q.orders} of ${C.ORDERS.length} orders${q.won ? ', won' : ''}`), el('span', '', `${ago(q.t)}, ${clock(q.time)} on site, ${C.DIFFS[q.diff]?.name ?? q.diff}`)), button('Load', async () => start(await G.save.get(q.k)), 'btn small'), button('Download', () => G.save.file(q.k), 'btn small ghost'), twice('Delete', 'Really delete', () => { G.save.remove(q.k); fillSaves(); }, 'btn small ghost')))); if (!A.length) svList.append(el('p', '', 'Nothing saved yet. The game saves by itself every couple of minutes, after every assault and after every order.')); };
+  const saves = { rail: true, el: sheet('savesheet', 'Saved runs', el('p', 'sub', 'The game keeps the latest save, a few older ones, and the last save of every run you leave.'), svList, svWhy, svFile, el('div', 'line', button('Open a save file', () => svFile.click(), 'btn'))), open() { text(svWhy, ''); fillSaves(); } };
+
   // ================================================================ controls
   const group = (title, list) => el('div', 'kg', el('h3', '', title), ...list.map(([keys, what]) => el('div', 'kr', el('span', 'ks', ...keys.map(k => /^[a-z]/.test(k) ? el('i', '', k) : key(k))), el('span', '', what))));
   const touchHelp = el('p', 'th', 'Left thumb moves; push the stick all the way up to run. Right thumb looks. In the overhead view, drag to move, pinch to zoom, and tap to place.');
@@ -89,7 +96,8 @@ export function createMenus(G, U) {
     group('Fight', [[['LMB'], 'Fire'], [['RMB'], 'Aim'], [['KeyR'], 'Reload'], [['Digit1', 'to', 'Digit6'], 'Pick a weapon, or turn the wheel'], [['KeyQ'], 'Last weapon'], [['KeyG'], 'Grenade'], [['KeyF'], 'Melee'], [['KeyZ', 'KeyX', 'KeyV'], 'Killstreaks']]),
     group('Drive', [[['KeyE'], 'Get in or out'], [['KeyW', 'KeyA', 'KeyS', 'KeyD'], 'Drive. Shift for full speed, Space to brake'], [['LMB'], 'Main gun'], [['KeyF'], 'Tank: roof gun'], [['RMB'], 'Zoom down the gun']]),
     group('Build', [[['KeyB'], 'Build mode'], [['Digit1', 'to', 'Digit0'], 'Pick a building'], [['LMB'], 'Place. Drag for lines'], [['RMB'], 'Put away. Hold to remove'], [['KeyR'], 'Turn'], [['KeyQ'], 'Pick what you aim at'], [['Ctrl', 'KeyC'], 'Copy an area. Ctrl X cuts it'], [['Ctrl', 'KeyV'], 'Paste it. R turns, F mirrors'], [['KeyL'], 'Blueprints'], [['KeyE'], 'Use, pick a recipe. Hold to repair'], [['KeyH'], 'Rebuild everything you lost']]),
-    group('Run the site', [[['Tab'], 'Overhead view'], [['KeyM'], 'Map and waypoint'], [['KeyT'], 'Research'], [['KeyI'], 'Stock and hand crafting'], [['KeyN'], 'Start the next assault early'], [['MMB'], 'Ping a spot in co-op'], [['KeyY'], 'Hold to talk on the radio'], [['KeyU'], 'Mute, or hold to talk nearby'], [['Escape'], 'Pause, or close a panel']]))) };
+    group('Railway', [[['LMB'], 'Track: click the start, then each point along the way'], [['RMB'], 'Stop laying. Hold on a line to take it up'], [['KeyE'], 'Climb on a slow train, or set up a station'], [['Space'], 'Jump off']]),
+    group('Run the site', [[['Tab'], 'Overhead view'], [['KeyM'], 'Map and waypoint'], [['KeyT'], 'Research'], [['KeyI'], 'Stock and hand crafting'], [['KeyO'], 'Export orders'], [['KeyN'], 'Start the next assault early'], [['MMB'], 'Ping a spot in co-op'], [['KeyY'], 'Hold to talk on the radio'], [['KeyU'], 'Mute, or hold to talk nearby'], [['Escape'], 'Pause, or close a panel']]))) };
 
   // ================================================================ co-op
   const net = G.net, name = el('input', 'field'), code = el('input', 'field code'), coBody = el('div', 'co'); let sig = '', copied = 0, busyT = 0;
@@ -154,5 +162,5 @@ export function createMenus(G, U) {
     text(vNext, `Stay on and you keep everything, and ${next.name} takes over with a better army. This run is saved either way.`); show(fresh2, S(G.net.role, 'solo') !== 'client');
   } };
 
-  return { menu, panels: { setup, brief, pause, settings, controls, coop, over, victory } };
+  return { menu, panels: { setup, brief, pause, settings, controls, coop, saves, over, victory } };
 }

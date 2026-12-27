@@ -50,7 +50,7 @@ export function createCombat(G) {
       if (G.player.alive && kind !== 'orbital' && src !== 'turret' && (!mine || (by ?? me) === me)) { G.player.eye(tmp); tmp.y -= .6; const q = tmp.distanceTo(pos); if (q < radius) G.player.damage((mine ? Math.min(45, power * .25) : power * .6) * (1 - q / radius), pos, 'blast'); }
     },
     // Orbital barrage around a point.
-    strike(pos, shells = 14, by) { for (let i = 0; i < shells; i++) { const r = Math.sqrt(G.rng()) * 11, t = G.rng() * 6.283; C.timed.push({ at: G.time.now + 1.4 + i * .16, fn: () => { const p = V().set(pos.x + Math.cos(t) * r, 0, pos.z + Math.sin(t) * r); p.y = G.world.heightAt(p.x, p.z) + .2; G.fx.beam?.(p.clone().setY(120), p, 0xffd9a0, .25); C.explode(p, 7, 420, { src: 'streak', kind: 'orbital', by }); } }); } },
+    strike(pos, shells = 14, by) { for (let i = 0; i < shells; i++) { const r = Math.sqrt(G.rng()) * 11, t = G.rng() * 6.283; C.timed.push({ at: G.time.now + 1.4 + i * .16, fn: () => { const p = V().set(pos.x + Math.cos(t) * r, 0, pos.z + Math.sin(t) * r); p.y = G.world.heightAt(p.x, p.z) + .2; G.fx.beam?.(p.clone().setY(120), p, 0xffd9a0, .25); C.explode(p, 7, 420 * (G.mods.hammerDmg ?? 1), { src: 'streak', kind: 'orbital', by }); } }); } },
     uid: 0, timed: [],
     reset() { for (const p of live) G.fx.trail?.(p.id, null); live.length = 0; C.timed.length = 0; },
     update(dt) {

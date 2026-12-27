@@ -2,7 +2,7 @@
 //   G.rebuild.n            how many buildings are waiting        G.rebuild.all()   put them back, returns how many
 //   G.rebuild.lacks        the item that ran short last time, or ''
 export function createRebuild(G) {
-  const lost = new Map(), ORDER = { core: 9, pole: 0, belt: 1, splitter: 1, tunnel: 1, generator: 2, drill: 2, furnace: 3, assembler: 3, inserter: 4, turret: 2 }; let lacks = '';
+  const lost = new Map(), ORDER = { core: 9, pole: 0, pylon: 0, turbine: 2, solar: 2, pump: 2, refinery: 3, hall: 3, belt: 1, splitter: 1, tunnel: 1, generator: 2, drill: 2, furnace: 3, assembler: 3, inserter: 4, turret: 2 }; let lacks = '';
   const R = {
     get n() { return lost.size; }, get lacks() { return lacks; },
     all() {
@@ -16,7 +16,7 @@ export function createRebuild(G) {
     count(v) { lost.clear(); for (let i = 0; i < Math.min(999, v | 0); i++) lost.set(i, null); }, // a joined client only shows the number
     update() { if (G.state.mode === 'play' && !G.ui?.blocking && lost.size && G.input.pressed('KeyH')) R.all(); },
   };
-  G.bus.on('ent:die', ({ ent: e }) => { if (!e || G.auth === false || e.type === 'core' || e.type === 'transmitter' || G.state.mode !== 'play') return; lost.set(e.gx + ',' + e.gz, { type: e.type, gx: e.gx, gz: e.gz, rot: e.rot, recipe: e.recipe && e.type === 'assembler' ? e.recipe : null }); });
+  G.bus.on('ent:die', ({ ent: e }) => { if (!e || G.auth === false || e.type === 'core' || e.type === 'transmitter' || G.state.mode !== 'play') return; lost.set(e.gx + ',' + e.gz, { type: e.type, gx: e.gx, gz: e.gz, rot: e.rot, recipe: e.recipe && e.def.makes ? e.recipe : null }); });
   G.bus.on('place', ({ ent: e }) => { if (e && lost.size && G.auth !== false) lost.delete(e.gx + ',' + e.gz); });
   return R;
 }

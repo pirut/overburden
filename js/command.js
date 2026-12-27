@@ -26,7 +26,7 @@ const MEN = { // who goes, by errand; the list is cut to size
   patrol: ['rifleman', 'rifleman', 'runner', 'marksman', 'rifleman', 'heavy'], raid: ['sapper', 'rifleman', 'runner', 'sapper', 'rifleman', 'grenadier', 'rifleman', 'sapper', 'heavy'], convoy: ['rifleman', 'runner', 'rifleman', 'heavy', 'rifleman', 'sapper', 'marksman'],
   backup: ['rifleman', 'runner', 'rifleman', 'runner', 'heavy', 'marksman', 'rifleman'], hunt: ['rifleman', 'runner', 'marksman', 'heavy', 'runner'],
 };
-const TARGETS = { radio: 60, generator: 26, drill: 18, lab: 24, assembler: 16, furnace: 14, turret: 6, mortar: 8, chest: 6 }, GUNS = ['turret', 'mortar', 'tesla'], FAR = 72; // metres from home at which a building stands alone
+const TARGETS = { radio: 60, generator: 26, drill: 18, lab: 24, assembler: 16, furnace: 14, turret: 6, mortar: 8, cannon: 9, chest: 6, warehouse: 14, pump: 34, refinery: 44, hall: 48, turbine: 60, terminal: 55, depot: 40, station: 46, solar: 14, pylon: 18 }, GUNS = ['turret', 'mortar', 'cannon', 'tesla'], FAR = 72; // metres from home at which a building stands alone
 
 export function createCommand(G) {
   const C = G.cfg.COMMAND, S = G.state, rnd = () => G.rng(), out = { x: 0, z: 0 }; let level = 0, file = 0, groups = [], known = [], since = new Map(), t = 0, slow = 0, raidT = 0, huntT = 0, patrolT = 0, convoyT = 0, helpT = 0, uid = 0, away = 0, told = {}, by = { player: 0, turret: 0, mine: 0 }, hear = 150, fed = [], lone = [], shadow = null;
@@ -161,12 +161,12 @@ export function createCommand(G) {
   }
 
   // ---- how seriously they take you ------------------------------------------------------------------------------------------------
-  const F = C.file, thick = () => file + (100 - (G.story?.regime?.stability ?? 100)) + F.camp * (S.camps | 0) + F.wave * (S.wave | 0) + F.stage * (G.finale?.stage ?? 0) + F.regime * ((G.story?.regime?.n ?? 1) - 1);
+  const F = C.file, thick = () => (file + (100 - (G.story?.regime?.stability ?? 100)) + F.camp * (S.camps | 0) + F.wave * (S.wave | 0) + F.stage * (G.finale?.stage ?? 0) + F.regime * ((G.story?.regime?.n ?? 1) - 1)) * (G.mods.fileSlow ?? 1);
   function judge() { const h = thick(); let n = level; while (n < C.levels.length - 1 && h >= C.levels[n + 1].at) n++; if (n === level) return; level = n; emit('command:level', { level, name: L().name }); for (const k of known) k.at = max(k.at, S.time + 30); }
   G.bus.on('win', () => { if (G.auth === false) return; level = 0; for (const g of [...groups]) end(g); known = []; });
   G.bus.on('camp:clear', ({ id }) => { if (id) since.set(id, S.time); });
   G.bus.on('enemy:kill', ({ src, weapon }) => { const k = weapon === 'mine' || weapon === 'razor' ? 'mine' : src === 'player' ? 'player' : 'turret'; by[k] += 1; }); G.bus.on('wave:clear', () => { for (const k in by) by[k] *= .6; });
-  function weakest(gates) { const c = core(), score = g => { const a = atan2(g.x - c.x, g.z - c.z); let s = 0; for (const k of ['turret', 'mortar', 'tesla']) for (const e of G.factory.byType(k)) { const d = hypot(e.cx - g.x, e.cz - g.z), q = abs(wrap(atan2(e.cx - c.x, e.cz - c.z) - a)); s += (q < .8 ? 1 : q < 1.4 ? .35 : 0) * (d < 90 ? 1 : .6); } for (const k of ['mine', 'razor', 'wall', 'bastion']) for (const e of G.factory.byType(k)) if (abs(wrap(atan2(e.cx - c.x, e.cz - c.z) - a)) < .7) s += .03; return s; }; return [...gates].map(g => [score(g) + rnd() * .6, g]).sort((a, b) => a[0] - b[0]).map(q => q[1]); }
+  function weakest(gates) { const c = core(), score = g => { const a = atan2(g.x - c.x, g.z - c.z); let s = 0; for (const k of GUNS) for (const e of G.factory.byType(k)) { const d = hypot(e.cx - g.x, e.cz - g.z), q = abs(wrap(atan2(e.cx - c.x, e.cz - c.z) - a)); s += (q < .8 ? 1 : q < 1.4 ? .35 : 0) * (d < 90 ? 1 : .6); } for (const k of ['mine', 'razor', 'wall', 'bastion']) for (const e of G.factory.byType(k)) if (abs(wrap(atan2(e.cx - c.x, e.cz - c.z) - a)) < .7) s += .03; return s; }; return [...gates].map(g => [score(g) + rnd() * .6, g]).sort((a, b) => a[0] - b[0]).map(q => q[1]); }
   // What moves is only on the map if something tells you: the listening post near home, a radio tower in reach, or your own eyes.
   const spotted = (x, z) => home({ x, z }) < 700 && !!G.research.done?.has('listening') || !!G.radio?.nodes?.some(n => hypot(n.x - x, n.z - z) < n.r) || distP(x, z) < 95;
   const movers = () => groups.filter(g => g.path && g.kind !== 'backup' && !g.paid && spotted(g.x, g.z)).map(g => ({ id: g.id, kind: g.kind, x: g.x, z: g.z, a: g.a ?? 0, halt: g.state === 'halt' }));
@@ -177,7 +177,7 @@ export function createCommand(G) {
   function think(dt) {
     if ((slow -= dt) <= 0) { slow = 2; survey(); } judge(); const K = L(); for (const g of [...groups]) g.state === 'due' ? due(g) : walk(g, dt); calls(); const calm = S.phase === 'build' && S.timer > 30;
     if ((patrolT -= dt) <= 0) { patrolT = 7; if (groups.filter(g => g.kind === 'patrol').length < K.patrols) patrol(); }
-    if ((convoyT -= dt) <= 0) convoyT = S.wave < 1 ? 20 : groups.filter(g => g.kind === 'convoy').length < 3 && sendConvoy() ? K.convoy * gap() * (.8 + rnd() * .4) : 15;
+    if ((convoyT -= dt) <= 0) convoyT = S.wave < 1 ? 20 : groups.filter(g => g.kind === 'convoy').length < 3 && sendConvoy() ? K.convoy * (G.mods.convoyGap ?? 1) * gap() * (.8 + rnd() * .4) : 15;
     if (K.raid && calm && (raidT -= dt) <= 0) { raidT = 5; const k = known.find(k => S.time > k.at); if (k && groups.filter(g => g.kind === 'raid').length < (level > 2 ? 2 : 1) && visit(k)) raidT = 45; }
     if (K.hunt) { const p = players().find(q => home(q.pos) > 95); away = p ? away + dt : max(0, away - dt * 2); huntT -= dt; if (p && away > 25 && huntT <= 0 && !groups.some(g => g.kind === 'hunt' || g.kind === 'backup')) { huntT = K.hunt * gap(); send('hunt', 4, p, null, 12); emit('hunt:warn', {}); say('c_hunt'); } }
   }

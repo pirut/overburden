@@ -6,11 +6,14 @@ Play it at [overburden.jrbussard.com](https://overburden.jrbussard.com). Best on
 
 ## How you win
 
+This is a long campaign, meant for dozens of hours, and it takes a very big factory.
+
 1. Mine, smelt and make your own ammunition. Hold the assaults that come down the roads.
-2. Wear down the president's grip on the country by holding assaults and clearing enemy camps. Camps also give intel, which cannot be made.
-3. Research along the marked road in the tech tree (T) until you can build a transmitter.
-4. Beat the three assaults he plans himself: the crackdown, the night raid and the Presidential Guard.
-5. Supply the transmitter in three stages, give it 400 kW, and go on the air. Hold it until his grip reaches 0%.
+2. Ship six export orders from the export terminal (O shows them), from 300 rifle crates to 1,500 flat-packed ministries. Each one loosens the president's grip for good, and makes him angrier.
+3. Research along the marked road in the tech tree (T): 121 projects in 13 branches and 10 tiers, and 23 of them lead to the transmitter. The last tier has programmes you can repeat for as long as you like.
+4. Go out for what home does not have. Oil and bauxite are only found away from the base.
+5. Beat the six assaults he plans himself. The Presidential Guard comes last.
+6. Build the transmitter in five stages, give it 10 MW, and go on the air. Hold it until his grip reaches 0%.
 
 After that you can stop, or stay on and deal with whoever takes over. There are four difficulty levels.
 
@@ -25,6 +28,25 @@ The government keeps a file on you, and it only gets thicker. It grows with ever
 - They bring what worked: charges for walls, mortars and snipers for autoguns, machine guns for you.
 
 The map (M) shows how far the factory can be heard, what they have reported, and your file.
+
+## Making room
+
+Home is about 150 m across, with cliffs all round. Research Landscaping (tier 2), pick Level ground from the build menu and aim at the rock. R changes the size of the bite, from 8 to 40 m. It costs coal and steel by the amount of rock, and some of the rock comes back as stone. The ground inside comes out flat, and the cliff stands again behind it. Think before you open a side that nobody could attack from.
+
+## Trucks and trains
+
+Truck depots stand beside roads. Press E on one, choose another depot, and buy trucks. They drive the real roads, and can be ambushed.
+
+Trains carry far more. Build two rail stations, then pick Railway track from the build menu: click a station's end, then click along the way. Curves, bridges and tunnels are worked out for you. Hold the right button on a line to take it up. Press E on the station that sends, choose where to, and put the train together:
+
+| Wagon | What it does |
+| --- | --- |
+| Cargo | Carries anything |
+| Oil | Crude or fuel, three times as much |
+| Battery | Fills from spare power at one end and feeds the grid at the other, so an outpost needs no pylons |
+| Autogun, mortar, anti-armour gun | Fires at anyone near the line. Loads its own ammunition from stock at a station |
+
+Every train also has a sandbagged wagon you can ride on. Press E beside a slow train to climb aboard, and shoot from it while it moves. There are no signals to set up: a train waits until its line is clear. Do not stand on the track.
 
 ## Blueprints
 
@@ -56,6 +78,10 @@ Voice is off until you turn your microphone on, in the lobby, in Settings, or wi
 Hold Y for the radio. It works within 80 m of the core, and everywhere your radio towers cover. A tower covers 190 m and passes the signal on to towers up to 380 m away. The first one has to stand within 140 m of the core. Every tower needs 20 kW, so one far from home wants its own pole and coal generator beside it. Lose a tower in the chain, or its power, and everybody beyond it is cut off. The map shows the cover.
 
 Voices go directly from player to player and are not recorded.
+
+## Saves
+
+The game saves by itself every couple of minutes while it is quiet, after every assault and after every order. The title screen keeps the latest save, a few older ones, and the last save of every run you leave. Saves live in your browser, so download one now and then as a backup, or to move it to another computer.
 
 ## Run it locally
 

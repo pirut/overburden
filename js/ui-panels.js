@@ -14,40 +14,42 @@ export function createPanels(G, U) {
   const btn = (c, fn, ...kids) => { const b = el('button', c, ...kids); b.type = 'button'; b.addEventListener('click', () => fn(b)); return b; };
 
   // ================================================================ recipe picker
-  const rList = el('div', 'rlist'), rSub = el('p', 'sub'), rEl = el('section', 'side recipe', el('header', '', el('h2', '', 'Assembler recipe'), closer()), rSub, rList); let ent = null, rSig = '';
-  const opts = Object.entries(RE).filter(([, r]) => r.at === 'assembler').map(([id, r], i) => {
-    const out = Object.keys(r.out)[0], ico = el('span', 'ico'), rate = el('span', 'rate'), stock = el('span', 'have'), b = btn('rec', () => pick(id), key(`Digit${i + 1}`), ico, el('span', 'nm', el('b', '', iname(out)), stock), el('span', 'inp'), svg(glyph('arrow', 'to')), rate); b.querySelector('.inp').innerHTML = parts(r.in); rList.append(b);
-    return { id, r, out, b, ico, rate, stock };
-  });
-  const pick = id => { if (ent) { F().setRecipe(ent, id); } U.close(); };
+  const rList = el('div', 'rlist'), rSub = el('p', 'sub'), rName = el('h2', '', 'Recipe'), rEl = el('section', 'side recipe', el('header', '', rName, closer()), rSub, rList); let ent = null, rSig = '', opts = [], kind = '';
+  const pick = id => { if (!G.research.recipe(id)) { U.toast(`Research ${T[RE[id].tech].name.toLowerCase()} first`, 'warn', 'recipe'); return; } if (ent) F().setRecipe(ent, id); U.close(); };
+  function fillRecipes(at) { // one list per kind of machine; what is not researched yet sits at the end
+    kind = at; opts = Object.entries(RE).filter(([, r]) => r.at === at).sort((a, b) => !G.research.recipe(a[0]) - !G.research.recipe(b[0])).map(([id, r], i) => {
+      const out = Object.keys(r.out)[0], ico = el('span', 'ico'), rate = el('span', 'rate'), stock = el('span', 'have'), b = btn('rec', () => pick(id), i < 9 ? key(`Digit${i + 1}`) : el('span'), ico, el('span', 'nm', el('b', '', iname(out)), stock), el('span', 'inp'), svg(glyph('arrow', 'to')), rate); b.querySelector('.inp').innerHTML = parts(r.in); return { id, r, out, b, ico, rate, stock };
+    }); rList.replaceChildren(...opts.map(o => o.b));
+  }
   const recipe = {
-    el: rEl, open(e) { ent = O(e) ?? ent; rSig = ''; recipe.update(); (opts.find(o => o.id === ent?.recipe) ?? opts[0]).b.focus({ preventScroll: true }); },
+    el: rEl, open(e) { ent = O(e) ?? ent; rSig = ''; fillRecipes(ent?.def?.makes ?? 'assembler'); text(rName, `${ent?.def?.name ?? 'Assembler'} recipe`); recipe.update(); (opts.find(o => o.id === ent?.recipe) ?? opts[0])?.b.focus({ preventScroll: true }); (opts.find(o => o.id === ent?.recipe) ?? opts[0])?.b.scrollIntoView({ block: 'nearest' }); },
     key(e) { const m = /^Digit([1-9])$/.exec(e.code), o = m && opts[m[1] - 1]; if (o) pick(o.id); return !!o; },
     update() {
       if (ent && F().entities?.get && !F().entities.get(ent.id)) { U.close(); return; }
-      const speed = N(G.mods.craftSpeed, 1) * (ent && ent.sat > 0 ? ent.sat : 1), sig = `${ent?.recipe}|${speed.toFixed(2)}`; if (sig !== rSig) { rSig = sig; text(rSub, ent?.recipe && RE[ent.recipe] ? `Now making ${iname(Object.keys(RE[ent.recipe].out)[0]).toLowerCase()}. Changing it returns what is inside.` : 'Pick what this assembler makes. Bring the parts in by belt or loader arm.'); }
-      for (const o of opts) { html(o.ico, icon(G, o.out)); cls(o.b, 'on', ent?.recipe === o.id); const n = Object.values(o.r.out)[0]; text(o.rate, `${+(60 / o.r.time * n * speed).toFixed(1)} a minute`); const box = C.AMMO_PER_BOX[o.out]; text(o.stock, `${num(F().stock?.[o.out])} in stock${box ? `, ${box} per box` : ''}`); }
+      const M = G.mods, speed = N(M.craftSpeed, 1) * (kind === 'hall' ? N(M.hallSpeed, 1) : kind === 'refinery' ? N(M.refineSpeed, 1) : 1) * (ent && ent.sat > 0 ? ent.sat : 1), sig = `${ent?.recipe}|${speed.toFixed(2)}`; if (sig !== rSig) { rSig = sig; text(rSub, ent?.recipe && RE[ent.recipe] ? `Now making ${iname(Object.keys(RE[ent.recipe].out)[0]).toLowerCase()}. Changing it returns what is inside.` : 'Pick what this machine makes. Bring the parts in by belt or loader arm.'); }
+      for (const o of opts) { const open = G.research.recipe(o.id); html(o.ico, icon(G, o.out)); cls(o.b, 'on', ent?.recipe === o.id); cls(o.b, 'shut', !open); const n = Object.values(o.r.out)[0]; text(o.rate, open ? `${+(60 / o.r.time * n * speed).toFixed(1)} a minute` : ''); const box = C.AMMO_PER_BOX[o.out]; text(o.stock, open ? `${num(F().stock?.[o.out])} in stock${box ? `, ${box} per box` : ''}` : `Needs ${T[o.r.tech].name.toLowerCase()}`); }
     },
   };
 
-  // ================================================================ research: the plan on top, six branches by five tiers, one project explained below
-  const DATA = ['sci_red', 'sci_blue', 'intel'], ICON = { match: 'aim', quickhands: 'up', magazines: 'book', ballistic1: 'ammo', ballistic2: 'ammo', piercing: 'arrow', vitals: 'heart', adrenal: 'bolt', demolition: 'grenade', secondwind: 'cross', revision: 'asset', plating1: 'defence', autoload: 'ammo', nanites: 'gear', logistics: 'logistics', drills: 'gear', overclock: 'clock', accounting: 'book', overtime: 'clock', listening: 'ear', leaflets: 'paper', boilers: 'power', informants: 'intel', broadcast: 'operation', tuning: 'clock', slats: 'defence', tank: 'tank', heavyshell: 'rockets' };
-  const pic = (id, t) => t.unlock?.weapon ? gun(t.unlock.weapon) : t.unlock?.building && !t.fx && id !== 'broadcast' ? icon(G, t.unlock.building) : glyph(ICON[id] ?? 'info');
+  // ================================================================ research: the plan on top, thirteen branches by ten tiers, one project explained below
+  const DATA = C.DATA, ICON = { match: 'aim', quickhands: 'up', magazines: 'book', piercing: 'arrow', vitals: 'heart', adrenal: 'bolt', demolition: 'grenade', secondwind: 'cross', plating1: 'defence', autoload: 'ammo', nanites: 'gear', logistics: 'logistics', drills: 'gear', overclock: 'clock', accounting: 'book', overtime: 'clock', listening: 'ear', leaflets: 'paper', boilers: 'power', informants: 'intel', tuning: 'clock', slats: 'defence', heavyshell: 'cshell', trigger: 'bolt', cluster: 'grenade', guided: 'rockets', apcore: 'arrow', ballisticsx: 'up', bandolier: 'ammo', surgeon: 'aim', feather: 'up', servos: 'bolt', hide: 'heart', satchel: 'grenade', metabolism: 'heart', plating2: 'walls', gunlaying: 'aim', storm: 'bolt', masonryx: 'walls', spotters: 'sweep', favours: 'clock', hammer2: 'hammer', loiter: 'gunship', favours2: 'clock', hammer3: 'hammer', roadtrain: 'truck', fleet: 'tank', armourx: 'defence', loaders: 'arrow', turbo: 'bolt', armourtrain: 'defence', punctual: 'clock', survey: 'eye', survey2: 'eye', fracking: 'crude', wiretap: 'ear', filing: 'paper', notes: 'paper', archive: 'intel', shredder: 'paper', statetv: 'operation', forged: 'paper', pettycash: 'hands', defectors: 'flag', cracking: 'fuel', electrolysis: 'aluminium', microchips: 'cpu', prefab: 'x_house', masonry: 'concrete', interns: 'hands', computing: 'board', reactors: 'bolt', leanburn: 'fuel', wiring: 'wire', wiring2: 'wire', express: 'logistics', fastarms: 'arrow', arms3: 'arrow', lathes: 'gear' };
+  const branchGlyph = Object.fromEntries(C.BRANCHES.map(b => [b[0], b[0]])), one = b => Array.isArray(b) ? b[0] : b, pic = (id, t) => t.unlock?.weapon ? gun(t.unlock.weapon) : t.unlock?.building && id !== 'broadcast' ? icon(G, one(t.unlock.building)) : glyph(ICON[id] ?? branchGlyph[t.branch] ?? 'info');
   const plan = createPlan(G), grid = el('div', 'tree'), links = svg('<svg class="links" aria-hidden="true"></svg>'), warn = el('p', 'labs'), rs = el('div', 'sci'); grid.append(links);
-  C.TIERS.forEach(([name, needs], i) => { const h = el('div', 'tier', el('b', '', `${'I II III IV V'.split(' ')[i]}  ${name}`), el('span', '', needs)); h.style.gridColumn = i + 2; h.style.gridRow = 1; grid.append(h); });
+  C.TIERS.forEach(([name, needs], i) => { const h = el('div', 'tier', el('b', '', `${'I II III IV V VI VII VIII IX X'.split(' ')[i]}  ${name}`), el('span', '', needs)); h.style.gridColumn = i + 2; h.style.gridRow = 1; grid.append(h); });
   C.BRANCHES.forEach(([id, name, about], i) => { const h = el('div', `branch${id === 'operation' ? ' goal' : ''}`, svg(glyph(id)), el('b', '', name), el('span', '', about)); h.style.gridRow = i + 2; grid.append(h); });
   const dName = el('b'), dText = el('span', 'dt'), dNeed = el('span', 'dn'), dGo = btn('btn small', () => pickTech(look)), detail = el('div', 'detail', el('div', '', dName, dText, dNeed), dGo); let look = null;
   const resEl = el('section', 'full research', el('header', '', el('h2', '', 'Research'), rs, closer()), plan.el, warn, el('div', 'scroll', grid), detail);
-  const pickTech = id => { if (id && !G.research.done.has(id)) { G.research.set(id); research.update(1); } };
+  const over = id => G.research.over(id), lvl = id => T[id].repeat && G.research.times[id] ? ` ${G.research.times[id] + 1}` : '';
+  const pickTech = id => { if (id && !over(id)) { G.research.set(id); research.update(1); } };
   const nodes = Object.entries(T).map(([id, t]) => {
     const st = el('span', 'st'), cost = el('div', 'nc'), fill = el('i', 'fill'), b = btn('node', () => pickTech(id), el('span', 'np'), el('span', 'nb', el('b', '', t.name), el('span', 'nd', t.short)), st, cost, el('i', 'bar thin', fill)); b.style.gridColumn = t.col + 2; b.style.gridRow = t.row + 2; b.dataset.id = id; b.setAttribute('aria-label', `${t.name}. ${t.short}`); if (t.path) b.classList.add('path');
     b.addEventListener('pointerenter', () => { look = id; show_(); }); b.addEventListener('focus', () => { look = id; show_(); }); grid.append(b); return { id, t, b, st, cost, fill, np: b.firstChild };
   });
   // The project under the pointer: what it does, and what clicking it would line up.
   function show_() {
-    const t = T[look]; show(detail, !!t); if (!t) return; const R = G.research, road = R.path(look), done = R.done.has(look), on = R.active === look, q = R.queue.indexOf(look); text(dName, t.name); text(dText, `${t.short}. ${t.desc}`);
+    const t = T[look]; show(detail, !!t); if (!t) return; const R = G.research, road = R.path(look), done = over(look), on = R.active === look, q = R.queue.indexOf(look); text(dName, t.name + lvl(look)); text(dText, `${t.short}. ${t.desc}`);
     const total = {}; for (const id of road) for (const n of R.need(id)) total[n.item] = (total[n.item] ?? 0) + n.n - n.have; const before = road.slice(0, -1);
-    html(dNeed, done ? 'Finished.' : `${before.length ? `Comes after ${before.map(id => T[id].name).join(', ')}. In all: ` : 'Needs '}${Object.entries(total).map(([k, n]) => `<span>${item(G, k)}${n}</span>`).join('')}${total.intel && !(N(F().stock?.intel) >= total.intel) ? ' <em>Intel comes from camps, veterans and Dredges.</em>' : ''}`);
+    html(dNeed, done ? 'Finished.' : `${before.length ? `Comes after ${before.length > 4 ? `${before.length} other projects` : before.map(id => T[id].name).join(', ')}. In all: ` : 'Needs '}${Object.entries(total).map(([k, n]) => `<span>${item(G, k)}${n}</span>`).join('')}${total.intel && !(N(F().stock?.intel) >= total.intel) ? ' <em>Intel comes from camps, veterans and Dredges.</em>' : ''}`);
     show(dGo, !done && !on); text(dGo, before.length ? `Line up ${road.length} projects` : q >= 0 ? 'Study this first' : 'Study this');
   }
   let drawn = '', acc = 1; const lines = () => {
@@ -56,7 +58,7 @@ export function createPanels(G, U) {
   };
   addEventListener('resize', () => { drawn = ''; });
   const research = {
-    el: resEl, open() { drawn = ''; look = G.research.active ?? nodes.find(n => n.t.path && G.research.available(n.id))?.id ?? nodes[0].id; research.update(1); nodes.find(n => n.id === look).b.focus({ preventScroll: true }); },
+    el: resEl, open() { drawn = ''; look = G.research.active ?? nodes.find(n => n.t.path && G.research.available(n.id))?.id ?? nodes[0].id; research.update(1); const b = nodes.find(n => n.id === look).b; b.focus({ preventScroll: true }); b.scrollIntoView({ block: 'center', inline: 'center' }); },
     key(e) { // arrows walk the grid
       const d = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowDown: [0, 1], ArrowUp: [0, -1] }[e.code]; if (!d) return false; const c = T[document.activeElement?.dataset?.id]; if (!c) { nodes[0].b.focus(); return true; } nodes.find(q => q.t.col === c.col + d[0] && q.t.row === c.row + d[1])?.b.focus(); return true; },
     update(dt) {
@@ -65,10 +67,10 @@ export function createPanels(G, U) {
       const act = R.active && T[R.active], lack = act && R.need(R.active).find(q => q.have < q.n && !(stock[q.item] >= 1) && !labs.some(l => l.inv?.[q.item] > 0 || l.cur === q.item)); cls(warn, 'bad', !labs.length || !on || !act || (lack && lack.item === 'intel'));
       text(warn, !labs.length ? 'You have no field lab. Build one (Production) and feed it field data, or nothing here moves.' : !on ? 'Your lab has no power. Put a pole within 5 tiles of it.' : !act ? 'Pick something to study. Labs wait until you do.' : lack ? lack.item === 'intel' ? `${act.name} is waiting for intel. Clear a camp: it cannot be made.` : `${act.name} is waiting for ${iname(lack.item).toLowerCase()}. Set an assembler to make it.` : `${labs.length === 1 ? 'One lab is' : `${labs.length} labs are`} studying ${act.name}.${R.queue.length ? ` Then ${R.queue.map(id => T[id].name).join(', ')}.` : ''}`);
       for (const n of nodes) {
-        const done = R.done.has(n.id), av = R.available(n.id), is = R.active === n.id, q = R.queue.indexOf(n.id); html(n.np, pic(n.id, n.t)); cls(n.b, 'done', done); cls(n.b, 'open', av && !is); cls(n.b, 'active', is); cls(n.b, 'shut', !done && !av); cls(n.b, 'queued', q >= 0);
+        const done = over(n.id), av = R.available(n.id); if (n.t.repeat) text(n.b.querySelector('.nb b'), n.t.name + lvl(n.id)); const is = R.active === n.id, q = R.queue.indexOf(n.id); html(n.np, pic(n.id, n.t)); cls(n.b, 'done', done); cls(n.b, 'open', av && !is); cls(n.b, 'active', is); cls(n.b, 'shut', !done && !av); cls(n.b, 'queued', q >= 0);
         html(n.st, done ? glyph('check') : is ? 'Studying' : q >= 0 ? `${q + 2}` : av ? '' : glyph('lock')); show(n.cost, !done); if (!done) html(n.cost, R.need(n.id).map(k => `<span>${item(G, k.item)}${is || k.have ? `${k.have}/` : ''}${k.n}</span>`).join('')); tr(n.fill, `scaleX(${done ? 0 : R.frac(n.id).toFixed(3)})`);
       }
-      show_(); const sig = [...R.done].join() + resEl.clientWidth + resEl.clientHeight; if (sig !== drawn) { drawn = sig; lines(); }
+      show_(); const sig = R.done.size + '|' + resEl.clientWidth + '|' + resEl.clientHeight; if (sig !== drawn) { drawn = sig; lines(); }
     },
   };
 
@@ -109,5 +111,47 @@ export function createPanels(G, U) {
   const motor = { el: el('section', 'side motor', el('header', '', el('h2', '', 'Motor pool'), closer()), mpList, mpWhy, el('p', 'sub', 'Drive with W A S D and aim with the mouse. Left mouse fires, F fires the roof gun, right mouse zooms, E gets in and out. Park beside this pad to repair and rearm.')),
     open(e) { mpEnt = O(e) ?? mpEnt; text(mpWhy, ''); show(mpWhy, false); motor.update(); }, update() { for (const q of mpCards) { const lock = q.d.tech && !G.research.done.has(q.d.tech), poor = Object.entries(q.d.cost).filter(([k, n]) => !(N(F().stock?.[k]) >= n)); q.go.disabled = !!lock || poor.length > 0; text(q.note, lock ? `Research ${T[q.d.tech].name.toLowerCase()} first` : poor.length ? `Short of ${poor.map(([k]) => iname(k).toLowerCase()).join(', ')}` : 'Everything is in stock'); cls(q.note, 'ok', !lock && !poor.length); } } };
 
-  return { recipe, research, fabricate: fab, air, plans, motor };
+  // ================================================================ export orders: what the country is waiting for
+  const mins = s => !Number.isFinite(s) ? '' : s < 90 ? 'a minute' : s < 5400 ? `${Math.round(s / 60)} minutes` : `${(s / 3600).toFixed(1)} hours`;
+  const oGoods = el('div', 'ogoods'), oName = el('h3'), oFor = el('p', 'sub'), oEta = el('p', 'sub'), oList = el('ol', 'olist'), oSteps = C.ORDERS.map((o, i) => { const n = el('b', 'pn', String(i + 1)), t = el('span', 'pt', o.name), w = el('span', 'ps'); const e = el('li', '', n, el('div', '', t, w)); w.innerHTML = Object.entries(o.need).map(([k, q]) => `<span class="part">${item(G, k)}<b>${num(q)}</b> ${iname(k).toLowerCase()}</span>`).join(' '); oList.append(e); return { e, n, w }; }); let oRows = [], oSig = '';
+  const orders = {
+    el: el('section', 'side orders', el('header', '', el('h2', '', 'Export orders'), closer()), oName, oFor, oGoods, oEta, el('h3', 'mt', 'All six'), oList, el('p', 'sub foot', 'Belt the goods into the export terminal. Every order shipped loosens his grip for good, and makes him angrier.')), open() { oSig = ''; orders.update(); },
+    update() {
+      const Q = G.orders, o = Q.cur, sig = `${Q.n}`; if (sig !== oSig) { oSig = sig; text(oName, o ? `Order ${Q.n + 1}: ${o.name}` : 'Everything is shipped'); text(oFor, o ? o.for : 'There is nothing left to sell him out with. Build the transmitter and finish it.'); oRows = Object.entries(o?.need ?? {}).map(([k, n]) => { const got = el('b'), rate = el('span'), f = el('i', 'fill'), e = el('div', 'orow', el('span', 'ico'), el('div', '', el('div', 'ol', el('span', '', iname(k)), got), el('i', 'bar', f), rate)); return { k, n, got, rate, f, e }; }); oGoods.replaceChildren(...oRows.map(r => r.e)); oSteps.forEach((q, i) => { html(q.n, i < Q.n ? glyph('check') : String(i + 1)); cls(q.e, 'done', i < Q.n); cls(q.e, 'now', i === Q.n); }); }
+      for (const r of oRows) { const g = N(Q.got[r.k]), m = Math.round(N(F().rates?.[r.k]?.made)); html(r.e.firstChild, icon(G, r.k)); text(r.got, `${num(Math.min(g, r.n))} of ${num(r.n)}`); tr(r.f, `scaleX(${clamp(g / r.n, 0, 1).toFixed(3)})`); text(r.rate, !G.research.recipe(r.k) ? `Research ${T[RE[r.k].tech].name.toLowerCase()} to make these` : m ? `You make ${num(m)} a minute` : 'Nobody is making these yet'); }
+      const e = Q.eta(); text(oEta, !o ? '' : Number.isFinite(e) ? `At the rate it is arriving, about ${mins(e)} to go.` : F().byType('terminal').length ? 'Nothing is arriving at the terminal.' : 'Build an export terminal first.');
+    },
+  };
+
+  // ================================================================ truck depot
+  const seg = (list, on, go, name) => list.map(e => { const b = btn('seg', () => go(e), name(e)); cls(b, 'on', on(e)); return b; }), dest = el('div', 'dests'), dTr = el('div', 'counts'), dN = el('b', 'big'), dRate = el('p', 'sub'), dWhy = el('p', 'sub bad'), dOut = el('p', 'sub'); let dep = null, dSig = '';
+  const depot = {
+    el: el('section', 'side ship', el('header', '', el('h2', '', 'Truck depot'), closer()), el('h3', '', 'Send trucks to'), dest, el('h3', '', 'Trucks'), dTr, dRate, dWhy, dOut), open(e) { dep = O(e) ?? dep; dSig = ''; text(dWhy, ''); depot.update(); },
+    update() {
+      const X = G.freight, e = dep && F().entities.get(dep.id); if (!e) { U.close(); return; } const L = X.depots().filter(q => q !== e), sig = `${L.map(q => q.id)}|${e.to}|${e.trucks}`; if (sig !== dSig) { dSig = sig; dest.replaceChildren(...(L.length ? [...seg([null, ...L], q => (q?.id ?? null) === (e.to ?? null), q => { X.setTo(e, q?.id ?? null); dSig = ''; }, q => q ? X.label(q) : 'Nowhere, it only receives')] : [el('p', 'sub', 'Build a second depot somewhere, and it will be listed here.')])); }
+      if (!dTr.firstChild) dTr.append(btn('btn small', () => { X.setTrucks(e_(), e_().trucks - 1); }, 'Send one back'), dN, btn('btn small', () => { const w = X.setTrucks(e_(), e_().trucks + 1); text(dWhy, w); }, 'Buy a truck')); text(dN, `${e.trucks} of ${X.most}`);
+      const r = X.routeOf(e), q = X.rate(e); text(dRate, e.to == null ? 'This depot unloads whatever arrives. Belts take it away from the front, loader arms from anywhere.' : r?.why ? r.why : `${num(Math.round(r.len))} m by road. ${q ? `Up to ${num(Math.round(q))} items a minute.` : ''} A truck costs 8 steel, 10 gears and 2 motors.`); text(dOut, `${X.status(e) ? X.status(e) + '. ' : ''}Waiting here: ${num(e.count)} to go, ${num(e.outN)} arrived.`); show(dWhy, dWhy.textContent);
+    },
+  }, e_ = () => F().entities.get(dep.id);
+
+  // ================================================================ railway station: where the train goes, and what is in it
+  const sDest = el('div', 'dests'), sTrain = el('div', 'consist'), sPal = el('div', 'palette'), sSum = el('p', 'sub'), sWhy = el('p', 'sub bad'), sNow = el('p', 'sub'), sBuy = btn('btn main', () => { const w = S_().trucks ? (G.rails.sell(S_()), '') : G.rails.buy(S_()); text(sWhy, w); sSig = ''; }), sHint = el('p', 'sub'); let sta = null, sSig = ''; const S_ = () => F().entities.get(sta.id);
+  const carPic = c => `<span class="car ${c}">${glyph({ c: 'iron_plate', o: 'crude', b: 'power', t: 'rounds', m: 'rockets', a: 'cshell', L: 'rail', g: 'walls' }[c])}</span>`;
+  const station = {
+    el: el('section', 'side ship station', el('header', '', el('h2', '', 'Rail station'), closer()), el('h3', '', 'Send the train to'), sDest, el('h3', '', 'Your train'), sTrain, sHint, sPal, sSum, sNow, sWhy, el('div', 'line', sBuy)), open(e) { sta = O(e) ?? sta; sSig = ''; text(sWhy, ''); station.update(); },
+    update() {
+      const X = G.rails, e = sta && F().entities.get(sta.id); if (!e) { U.close(); return; } const L = X.stations().filter(q => q !== e), max = X.slots(), cars = e.cars || 'cc', sig = `${L.map(q => q.id)}|${e.to}|${e.trucks}|${cars}|${max}`;
+      if (sig !== sSig) {
+        sSig = sig; sDest.replaceChildren(...(L.length ? seg([null, ...L], q => (q?.id ?? null) === (e.to ?? null), q => { X.setTo(e, q?.id ?? null); sSig = ''; }, q => q ? X.label(q) : 'Nowhere, it only receives') : [el('p', 'sub', 'Build a second station, join the two with track, and it will be listed here.')]));
+        const set = v => { text(sWhy, X.setCars(e, v)); sSig = ''; }, fixed = (c, n) => el('span', 'wag fixed', svg(carPic(c)), el('span', '', n)); sTrain.replaceChildren(fixed('L', 'Engine'), fixed('g', 'You'), ...[...cars].map((c, i) => { const b = btn('wag', () => set(cars.slice(0, i) + cars.slice(i + 1)), svg(carPic(c)), el('span', '', X.CAR[c].name)); b.title = 'Take this one off'; return b; }), ...Array.from({ length: Math.max(0, max - cars.length) }, () => el('span', 'wag none')), fixed('L', 'Engine'));
+        sPal.replaceChildren(...Object.entries(X.CAR).map(([c, d]) => { const ok = X.unlocked(c), b = btn('pal', () => set(cars + c), svg(carPic(c)), el('span', 'pn2', el('b', '', d.name), el('span', '', ok ? d.text : `Research ${T[C.BUILDINGS[d.gun].tech]?.name.toLowerCase() ?? 'it'} first`)), el('span', 'inp')); b.lastChild.innerHTML = parts(d.cost); b.disabled = !ok || cars.length >= max; return b; }));
+      }
+      show(sTrain, e.to != null); show(sPal, e.to != null); show(sHint, e.to != null); show(sBuy.parentNode, e.to != null); text(sHint, cars.length >= max ? 'Full. Click a wagon to take it off.' : `${max - cars.length} more ${max - cars.length === 1 ? 'wagon fits' : 'wagons fit'}. Click one below to add it, or click a wagon to take it off.`);
+      const r = X.routeOf(e), q = X.rate(e), t = X.trainOf(e), full = X.rate({ ...e, trucks: 1 }); text(sSum, e.to == null ? 'This station unloads whatever arrives. Belts take it away from the front, loader arms from any side. If a battery car comes in, this station powers its surroundings whenever they run short.' : r?.why ? `${r.why}. Pick Railway track from the build menu and join them up.` : full ? `${num(Math.round(r.len))} m of line.${full.items ? ` Up to ${num(Math.round(full.items))} items a minute.` : ''}${full.kw ? ` Up to ${num(Math.round(full.kw))} kW.` : ''}` : '');
+      const am = t?.guns?.length ? ` Guns: ${t.guns.map(g => `${C.BUILDINGS[g.type].name.toLowerCase()} ${Math.ceil(g.ammo / (C.AMMO_PER_BOX[g.def.ammo] ?? 1))}/${g.def.ammoCap}`).join(', ')}.` : ''; text(sNow, `${X.status(e) && !r?.why ? X.status(e) + '. ' : ''}Waiting here: ${num(e.count)} to go, ${num(e.outN)} arrived${e.charge > 0 ? `, ${num(Math.round(e.charge / 1000))} MJ stored` : ''}.${t && e.to != null && t.st !== 'dead' ? ` Train at ${Math.round(clamp(t.hp / (X.TRAIN.hp * N(G.mods.trainHp, 1)), 0, 1) * 100)}% health.` : ''}${am}`);
+      text(sBuy, e.trucks ? 'Sell the train back' : `Buy this train: ${X.words(X.priceTrain(cars))}`); cls(sBuy, 'ghost', !!e.trucks); show(sWhy, sWhy.textContent);
+    },
+  };
+
+  return { recipe, research, fabricate: fab, air, plans, motor, orders, depot, station };
 }

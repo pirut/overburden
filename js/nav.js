@@ -13,7 +13,7 @@ import { TILE as LAND } from './worldgen.js';
 const INF = 0x3fffffff, NB = 1024, BM = NB - 1, T = 32, W = 256, WN = W * W, H2 = W / 2;
 // Neighbours in order so that the opposite of k is (k + 4) & 7. Even = straight, odd = diagonal.
 const DX = [1, 1, 0, -1, -1, -1, 0, 1], DZ = [0, 1, 1, 1, 0, -1, -1, -1], OFF = DX.map((x, i) => DZ[i] * W + x);
-const LOW = new Set(['belt', 'splitter', 'tunnel', 'inserter', 'pole', 'lamp']); // walked over, not worth a detour
+const LOW = new Set(['belt', 'splitter', 'tunnel', 'inserter', 'pole', 'lamp', 'track']); // walked over, not worth a detour
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, fl = Math.floor;
 
 export function createNav(G) {

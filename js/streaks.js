@@ -6,18 +6,18 @@ export function createStreaks(G) {
     ready: { sweep: false, hammer: false, gunship: false }, score: 0, active: null, get gunship() { return gun; },
     add(amount, label, kind = 'kill') {
       const s = G.state; s.score += amount; if (kind !== 'early' && kind !== 'wave') K.score += amount; /* only fighting charges killstreaks */ s.streakScore = K.score; G.bus.emit('score', { amount, label, kind });
-      for (const id in S) { const due = Math.floor(K.score / S[id].need); if (due > (K.given[id] ?? 0)) { K.given[id] = due; if (!K.ready[id]) { K.ready[id] = true; G.bus.emit('streak:ready', { id }); } } }
+      for (const id in S) { const due = Math.floor(K.score / (S[id].need * (G.mods.streak ?? 1))); if (due > (K.given[id] ?? 0)) { K.given[id] = due; if (!K.ready[id]) { K.ready[id] = true; G.bus.emit('streak:ready', { id }); } } }
       let r = 0; for (const t of G.cfg.RANKS) if (s.score >= t) r++; if (r > (s.rank ?? 1)) { s.rank = r; G.bus.emit('rank', { n: r }); }
     },
     given: {},
     use(id) {
       if (!K.ready[id]) return false;
-      if (id === 'sweep') { G.enemies.reveal(20); G.post.pulse('scan', 1); }
-      if (id === 'hammer') { if (G.view === 'fps') { G.player.eye(p); G.player.forward(d); } else G.director.pointerRay(p, d); const h = G.combat.ray(p, d, 220, { ignore: 'enemy' }); const at = h ? h.point : p.addScaledVector(d, 60); G.fx.ring?.(at, 11, 0xff7a2a); G.combat.strike(at); }
+      if (id === 'sweep') { G.enemies.reveal(20 * (G.mods.sweepTime ?? 1)); G.post.pulse('scan', 1); }
+      if (id === 'hammer') { if (G.view === 'fps') { G.player.eye(p); G.player.forward(d); } else G.director.pointerRay(p, d); const h = G.combat.ray(p, d, 220, { ignore: 'enemy' }); const at = h ? h.point : p.addScaledVector(d, 60); G.fx.ring?.(at, 11, 0xff7a2a); G.combat.strike(at, Math.round(14 * (G.mods.hammerShells ?? 1))); }
       if (id === 'gunship') { K.launch(); if (G.net.role === 'client') G.net.request('gunship'); else G.net.tellGunship?.(); }
       K.ready[id] = false; G.bus.emit('streak:use', { id }); return true;
     },
-    launch() { gun = { t: 25, a: 0, cd: 0, big: 2, pos: new THREE.Vector3() }; },
+    launch() { gun = { t: 25 * (G.mods.gunTime ?? 1), a: 0, cd: 0, big: 2, pos: new THREE.Vector3() }; },
     reset() { K.score = 0; K.given = {}; gun = null; chain = 0; for (const k in K.ready) K.ready[k] = false; },
     serialize: () => ({ ready: K.ready, score: K.score, given: K.given }), load(o) { K.reset(); Object.assign(K.ready, o.ready); K.score = o.score ?? 0; K.given = o.given ?? {}; },
     update(dt) {
@@ -30,7 +30,7 @@ export function createStreaks(G) {
   };
   G.bus.on('enemy:kill', ({ enemy, src, weak, weapon, by }) => {
     const local = (by ?? 1) === (G.players?.localId ?? 1); if (src === 'player' && !local) { G.state.kills++; return; } const mine = src === 'player', def = enemy.def; let v = Math.round(def.score * (mine ? 1 : .4) * (enemy.elite ? 2 : 1)); G.state.kills++;
-    K.add(v, mine ? def.name : `${def.name} (turret)`, mine ? 'kill' : 'assist'); if (!mine) return;
+    K.add(v, mine ? def.name : `${def.name} (${src === 'train' ? 'train' : 'turret'})`, mine ? 'kill' : 'assist'); if (!mine) return;
     G.state.myKills = (G.state.myKills ?? 0) + 1;
     if (weak) { G.state.weakKills = (G.state.weakKills ?? 0) + 1; K.add(25, def.boss ? 'Weak point' : 'Headshot', 'bonus'); }
     chain = G.time.now - last < 1.6 ? chain + 1 : 1; last = G.time.now;

@@ -47,8 +47,8 @@ export const TIERS = {
 // ---------------------------------------------------------------- the world object: seeded constants and memoised lattices
 // Three to five of the eight neighbours, unevenly: never all on one side, never a perfect cross.
 function pickGates(rnd) { for (;;) { const g = [], n = rnd() < .36 ? 3 : rnd() < .88 ? 4 : 5; while (g.length < n) { const k = rnd() * 8 | 0; if (!g.includes(k)) g.push(k); } g.sort((a, b) => a - b); const gaps = g.map((k, i) => (g[(i + 1) % n] - k + 8) % 8); if (Math.max(...gaps) > 4 || gaps.filter(v => v === 1).length > n - 3 || gaps.every(v => v === 2)) continue; return g; } }
-export function makeWorld(seed, salt = 0, gen = 2) { // gen 1: worlds saved before roads learned to wander
-  const s = mix(seed, salt * 7919), rnd = seeded(s), W = { seed: seed >>> 0, salt, s, gen, nodes: new Map(), sunA: rnd() * TAU, off: [rnd() * 250, rnd() * 250, rnd() * 250, rnd() * 250], sites: new Map(), regions: new Map(), edges: new Map(), start: rnd() * 6 | 0, dirI: rnd() < .5 ? 1 : 5, dirJ: rnd() < .5 ? 2 : 4, strike: rnd() * TAU };
+export function makeWorld(seed, salt = 0, gen = 3) { // gen 1: worlds saved before roads learned to wander; gen 2: before the factory needed the room
+  const s = mix(seed, salt * 7919), rnd = seeded(s), W = { seed: seed >>> 0, salt, s, gen, nodes: new Map(), sunA: rnd() * TAU, off: [rnd() * 250, rnd() * 250, rnd() * 250, rnd() * 250], sites: new Map(), regions: new Map(), edges: new Map(), cuts: [], start: rnd() * 6 | 0, dirI: rnd() < .5 ? 1 : 5, dirJ: rnd() < .5 ? 2 : 4, strike: rnd() * TAU };
   const n = 3 + (rnd() * 3 | 0), ring = [0, 1, 2, 3, 4, 5, 6, 7]; // which of the eight neighbours get a gate into home
   const gates = gen > 1 ? pickGates(rnd) : n === 5 ? (() => { const a = rnd() * 2 | 0, g = [a, a + 2, a + 4, a + 6]; g.push((g[rnd() * 4 | 0] + 1) % 8); return g; })() : n === 4 ? (() => { const a = rnd() * 2 | 0; return [a, a + 2, a + 4, a + 6]; })() : (() => { const a = rnd() * 8 | 0; return [a, a + 3, a + 5].map(v => v % 8); })();
   W.gateDirs = gates.sort((a, b) => a - b); W.ringLink = ring.map(k => { if (gates.includes(k)) return -1; for (let d = 1; d < 8; d++) { const a = gates.includes((k + d) % 8), b = gates.includes((k + 8 - d) % 8); if (a || b) return a && (!b || mix(s, k) & 1) ? (k + 1) % 8 : (k + 7) % 8; } return 0; });
@@ -80,7 +80,7 @@ function blob(o, rnd, r, amp, lo, hi) { const tab = o.tab = new Float32Array(BT 
 export function region(W, i, j) {
   const k = ikey(i, j); let g = W.regions.get(k); if (g) return g; const h = hash2(W.s ^ 0x7e61, i, j), rnd = seeded(h), home = !i && !j, jx = (rnd() - .5) * .34 * REGION, jz = (rnd() - .5) * .34 * REGION;
   g = { i, j, key: k, id: `${i}_${j}`, h, home, x: home ? 0 : i * REGION + jx, z: home ? 0 : j * REGION + jz }; const dist = hypot(g.x, g.z), u = rnd(); g.dist = dist; g.level = clamp(1 + floor((dist - 180) / 420), 1, 5);
-  if (home) blob(g, rnd, 60 + 8 * rnd(), .115, 56, 75); else blob(g, rnd, u < .2 ? 42 + 14 * rnd() : u < .36 ? 19 + 6 * rnd() : 26 + 16 * rnd(), .14, 15, 70);
+  if (home) { if (W.gen > 2) blob(g, rnd, 84 + 8 * rnd(), .09, 80, 97); else blob(g, rnd, 60 + 8 * rnd(), .115, 56, 75); } else blob(g, rnd, u < .2 ? 42 + 14 * rnd() : u < .36 ? 19 + 6 * rnd() : 26 + 16 * rnd(), .14, 15, 70);
   g.biome = biomeWeights(W, siteList(W, g.x, g.z, g.x, g.z), g.x, g.z);
   const q = rnd(); g.kind = home ? 'home' : q < .10 && g.r > 22 ? 'lake' : q < .72 ? 'camp' : q < .86 ? 'works' : 'wild'; if (!home && max(abs(i), abs(j)) === 1 && g.kind !== 'lake') g.kind = 'camp'; g.tall = !home && g.r > 24 && g.kind !== 'lake' && rnd() < .12 ? TALL[rnd() * 3 | 0] : null; g.place = !home && !g.tall && g.r > 21 && g.kind !== 'lake' && rnd() < .72 ? 1 : 0; // place = a spot worth finding, of the biome's own kind
   if (W.regions.size > 3000) W.regions.clear(); W.regions.set(k, g); return g;
@@ -126,12 +126,17 @@ export function gather(W, x0, z0, x1, z1) {
 }
 
 // ---------------------------------------------------------------- fields on any square grid of vertices
+// Where the player has levelled the land (G.world.level): boxes in metres. Inside one D is as deep as the middle of a basin, so the
+// ground there is flat and the terraces start again behind its edge. NOD below means nothing was cut near this grid.
+const CUT = 3.4; // how far past the box the rock goes, so that the box itself comes out flat
+export function cutsNear(W, x0, z0, x1, z1) { return W.cuts.filter(c => c[0] - REACH - 6 < x1 && c[2] + REACH + 6 > x0 && c[1] - REACH - 6 < z1 && c[3] + REACH + 6 > z0); }
+export function cutD(L, x, z) { let d = 1e9; for (let i = 0; i < L.length; i++) { const c = L[i], a = max(c[0] - x, x - c[2]), b = max(c[1] - z, z - c[3]), s = a > 0 && b > 0 ? hypot(a, b) : max(a, b); if (s < d) d = s; } return d < 1e8 ? d - CUT + (d > 0 ? (noise2(x * .11 + 3, z * .11 + 8) - .5) * min(3.4, d * .9) : 0) : d; }
 // Channels: 0 D, 1 smooth height, 2-5 terrace tops, 6-9 where each terrace starts in D, 10 ground bump, 11 pools (ice, clay, lava)
 const SCRATCH = new Map(); // work arrays, lent out so that streaming makes no garbage of its own
 const lend = N => (SCRATCH.get(N)?.pop()) ?? { rd: new Float32Array(N), ry: new Float32Array(N), wx: new Float32Array(N), wz: new Float32Array(N), lat2: new Float32Array(N), who: new Int16Array(N) };
 const back = (N, s) => { const l = SCRATCH.get(N) ?? SCRATCH.set(N, []).get(N); if (l.length < 4) l.push(s); };
 export function* evalGrid(W, x0, z0, step, n) {
-  const N = n * n, F = new Float32Array(N * CH), lat = new Float32Array(N).fill(60), along = new Float32Array(N), bio = new Uint8Array(N * 8), sure = new Uint8Array(N).fill(255), work = lend(N), { rd, ry, wx, wz, lat2, who } = work, x1 = x0 + (n - 1) * step, z1 = z0 + (n - 1) * step, { basins, roads } = gather(W, x0, z0, x1, z1), L = siteList(W, x0, z0, x1, z1), [o0, o1, o2, o3] = W.off;
+  const N = n * n, F = new Float32Array(N * CH), lat = new Float32Array(N).fill(60), along = new Float32Array(N), bio = new Uint8Array(N * 8), sure = new Uint8Array(N).fill(255), work = lend(N), { rd, ry, wx, wz, lat2, who } = work, x1 = x0 + (n - 1) * step, z1 = z0 + (n - 1) * step, { basins, roads } = gather(W, x0, z0, x1, z1), L = siteList(W, x0, z0, x1, z1), [o0, o1, o2, o3] = W.off, dug = cutsNear(W, x0, z0, x1, z1);
   rd.fill(REACH); ry.fill(0); lat2.fill(60); who.fill(-1); const J = (x, z, f, k) => (noise2(x * f + k * 17 + o2, z * f + k * 5 + o3) - .5) * 2; let tick = 0;
   for (let j = 0, q = 0; j < n; j++) for (let i = 0; i < n; i++, q++) { const x = x0 + i * step, z = z0 + j * step, r2 = x * x + z * z, calm = r2 < 14400 ? lerp(.42, 1, smooth(80, 120, sqrt(r2))) : 1; wx[q] = x + ((noise2(x * .038 + o0, z * .038) - .5) * 7.5 + (noise2(x * .12, z * .12 + o1) - .5) * 2.8) * calm; wz[q] = z + ((noise2(x * .038, z * .038 + o2) - .5) * 7.5 + (noise2(x * .12 + o3, z * .12) - .5) * 2.8) * calm; }
   for (let ri = 0; ri < roads.length; ri++) for (let r = roads[ri], k = 0; k < r.pts.length - 1; k++) {
@@ -142,9 +147,9 @@ export function* evalGrid(W, x0, z0, step, n) {
   for (let q = 0; q < N; q++) sure[q] = 255 * smooth(1.5, 5, lat2[q] - abs(lat[q])); // tracks fade where two roads would argue over them
   for (let j = 0, q = 0; j < n; j++) { for (let i = 0; i < n; i++, q++) {
     const x = x0 + i * step, z = z0 + j * step, e = q * CH, r0 = hypot(x, z); let db = REACH, bb = null; for (const b of basins) { const px = wx[q] - b.x, pz = wz[q] - b.z, r2 = px * px + pz * pz, lim = b.rMax + REACH; if (r2 > lim * lim) continue; const v = sqrt(r2) - basinR(b, datan2(pz, px)); if (v < db) { db = v; bb = b; } }
-    const h = clamp(.5 + .5 * (rd[q] - db) / 5); let D = min(REACH, lerp(rd[q], db, h) - 5 * h * (1 - h)); const main = biomeWeights(W, L, x, z), open = smooth(0, 2, D);
-    let Y = db <= .5 ? 0 : ry[q] * smooth(.5, 9, db) * (1 - smooth(18, 54, rd[q])), pool = 0;
-    if (bb && bb.kind === 'lake' && db < 0) pool = smooth(-3, -6.5, db + (noise2(x * .16, z * .16) - .5) * 3);
+    const h = clamp(.5 + .5 * (rd[q] - db) / 5); let D = min(REACH, lerp(rd[q], db, h) - 5 * h * (1 - h)), cut = 1e9; if (dug.length) { cut = cutD(dug, x, z); if (cut < D) D = cut; } const main = biomeWeights(W, L, x, z), open = smooth(0, 2, D);
+    let Y = db <= .5 ? 0 : ry[q] * smooth(.5, 9, db) * (1 - smooth(18, 54, rd[q])) * (cut < 14 ? smooth(.5, 14, cut) : 1), pool = 0;
+    if (bb && bb.kind === 'lake' && db < 0) pool = smooth(-3, -6.5, db + (noise2(x * .16, z * .16) - .5) * 3) * smooth(0, 3, cut);
     // near home the walls bow down towards the sun and along each vista
     let V = 1; if (r0 > 40 && r0 < 420) { const near = 1 - smooth(300, 420, r0), qa = abs(wrapA(datan2(z, x) - W.sunA)); V *= 1 - .50 * (1 - smooth(.25, 1.1, qa)) * smooth(40, 62, r0) * near; for (const v of W.vistas) { const l = hypot(v.x, v.z), t = clamp((x * v.x + z * v.z) / (l * l), 0, 1.05); V *= lerp(1, lerp(.40, 1, smooth(9, 36, hypot(x - v.x * t, z - v.z * t))), near); } }
     const big = noise2(x * .017 + o1, z * .017 + o0), n9 = noise2(x * .0093 + o2, z * .0093 + o1), n2 = noise2(x * .024 + o3, z * .024 + o0), n6 = noise2(x * .063 + o0, z * .063 + o2), rim = r0 < 200 ? 7.2 * smooth(0, 12, D) * (1 - smooth(125, 200, r0)) * max(.62, V) : 0, foot = smooth(-2.6, .5, D), bump = noise2(x * .23 + 9, z * .23) - .5;
