@@ -13,7 +13,7 @@ import { createPeople } from './peoplerender.js';
 
 const V = () => new THREE.Vector3(), clamp = (v, a, b) => v < a ? a : v > b ? b : v, wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), PI = Math.PI;
 const PACK = 10, LAG = .12, CHARGE = 7; // numbers per body in a network pack, seconds clients render behind, type index of a charge
-const MASS = { runner: 1, rifleman: 1, sapper: 1.2, marksman: 1, grenadier: 1.1, heavy: 1.8, dredge: 400, gunship: 90, aagun: 900, technical: 40, armcar: 80, apc: 120, tank: 300 };
+const MASS = { runner: 1, rifleman: 1, sapper: 1.2, marksman: 1, grenadier: 1.1, heavy: 1.8, dredge: 400, gunship: 90, aagun: 900, fieldgun: 900, technical: 40, armcar: 80, apc: 120, tank: 300 };
 
 export function createEnemies(G) {
   const C = G.cfg, list = [], ids = new Map(), nav = createNav(G), M = createModels(G), rig = createRig(G, { height: nav.height }); M.ground = nav.height;

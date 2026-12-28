@@ -129,6 +129,16 @@ It has little armour. Once you have researched it, the bigger camps and the citi
 
 From about the fourteenth assault he sends Shrike gunships, but only once you have researched something that reaches them: anti-air guns or the Heron missile. A Shrike circles, fires its nose gun, and gives you a second's warning before a string of rockets. Some bring five men and put them down near your walls. It goes home after a minute and a quarter. Anti-air guns take rifle rounds and ignore everything on the ground.
 
+### Artillery
+
+Artillery (tier 5, Workshop) unlocks two buildings: the howitzer, and the gun that protects you from theirs.
+
+**Yours.** A howitzer costs 60 steel, 40 concrete, 30 gears, 6 motors and 10 circuits, and takes howitzer shells (3 steel, 4 coal, 2 copper plates and a circuit, made in an assembler). Open the map (M), press Artillery, pick a spot inside the dashed circle and press Fire. Every howitzer in range puts three shells there, up to 480 m away. They land close together when somebody can see the spot (a player within 190 m, a radio tower, or a recon sweep) and wide when nobody can. Your own shells hurt you too. A camp you shell from far off has fewer men in it when you get there, but never none.
+
+**Theirs.** From about the twelfth assault, once you have artillery yourself, the bigger camps within 460 m bring field guns and shell your site every couple of minutes, closer to the mark each time. The map shows roughly where the gun is, and the circle shrinks with every salvo. Shell it back, fly there, or walk in and wreck it. It stays quiet for a quarter of an hour.
+
+**Stopping the shells.** The shell interceptor is a radar-aimed Gatling gun that shoots shells and mortar rounds out of the air within 46 m of it. It needs 80 kW and a lot of rifle rounds. One on its own stops a bit over half, so build a few with their circles overlapping. The tracking radar (tier 4, Air support) finds their gun from the first shot, sounds the siren while the shells are still on the way up, and makes every interceptor better.
+
 ## Defending the base
 
 Attackers walk round to a gap if there is one, so walls decide where the fight happens. Gates open for you and not for them. Razor wire slows them down, sandbags are low enough to shoot over, and a firing step lets you shoot over a full wall. Mines go off once. Hold the left button and drag to lay a line. H puts back everything lost in an assault.
@@ -204,7 +214,7 @@ python3 -m http.server 8000
 | B | Build |
 | E | Open, load, repair. Hold it to take everything, or to dig ore by hand |
 | T | Tech tree |
-| M | Map, waypoint and your file |
+| M | Map, waypoint, artillery and your file |
 | L | Blueprints |
 | P | Production |
 | Ctrl+C, Ctrl+X, Ctrl+V | Copy, cut and paste buildings |
@@ -259,6 +269,7 @@ Reading the controller directly needs a browser with WebHID: Chrome, Edge or Ope
 - `js/command.js` is the general on the other side: patrols, reports, convoys and how much of it there is. `js/convoys.js` draws and drives the trucks, `js/squads.js` runs each fireteam.
 - `js/vehicles.js` drives everything with an engine, theirs and yours. `js/vehiclemodels.js` builds the models.
 - `js/air.js` flies helicopters, yours and theirs, and works the anti-air guns. `js/airmodels.js` builds them.
+- `js/arty.js` is artillery, both ways: orders from the map, shells in flight (the host says where each lands, every screen draws it), their batteries and how well you know where they are, and the interceptors.
 - `js/night.js` decides when it gets dark and draws the torches, the laser and the mortar's ring. `js/ui-bench.js` is the gun workbench, with `js/gunstudio.js` drawing the gun on it, and `js/ui-ops.js` draws the lock-on box and the marks over guards.
 - `js/ledger.js` keeps the books behind the production screen, `js/ui-factory.js` draws it and the rules on arms and splitters, `js/drones.js` flies the builder drones.
 - `js/plans.js` is blueprints. `js/worldmap.js` draws the map.

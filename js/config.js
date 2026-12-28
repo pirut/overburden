@@ -36,6 +36,7 @@ export const ITEMS = {
   fuel:         { name: 'Fuel',          shape: 'can',   color: 0xb33a22, hud: '#f0714f' },
   rail:         { name: 'Rail',          shape: 'rail',  color: 0x7d8790, hud: '#aab4bd' },
   cshell:       { name: 'Cannon shell',  shape: 'tube',  color: 0xb08a3a, hud: '#e0b75c' },
+  heshell:      { name: 'Howitzer shell', shape: 'tube', color: 0x59644a, hud: '#b8c88a' },
   motor:        { name: 'Motor',         shape: 'motor', color: 0x5f7f86, hud: '#86b4bd' },
   board:        { name: 'Control board', shape: 'board', color: 0x9a2f2f, hud: '#e06a62' },
   cpu:          { name: 'Processor',     shape: 'chip',  color: 0x2a4f9a, hud: '#7fa6ff' },
@@ -54,7 +55,7 @@ export const ITEMS = {
   x_house:      { name: 'Flat-pack ministry', shape: 'box', color: 0xcfc8b4, hud: '#efe7cf' },
   intel:        { name: 'Intel',         shape: 'board', color: 0xc9a86a, hud: '#f0cf7a' }, // never made: camps, veterans and Dredges carry it
 };
-export const AMMO_PER_BOX = { rounds: 20, shells: 6, rockets: 1, cshell: 1 }; // bullets in one crafted item
+export const AMMO_PER_BOX = { rounds: 20, shells: 6, rockets: 1, cshell: 1, heshell: 1 }; // bullets in one crafted item
 
 export const RECIPES = {
   // furnace: picked automatically from what arrives
@@ -77,6 +78,7 @@ export const RECIPES = {
   sci_blue:     { at: 'assembler', in: { circuit: 2, steel: 1, rounds: 1 },       out: { sci_blue: 1 }, time: 5, tech: 'motors' },
   rail:         { at: 'assembler', in: { steel: 1, concrete: 1 },                 out: { rail: 2 },    time: 1.5, tech: 'railway' },
   cshell:       { at: 'assembler', in: { steel: 2, coal: 1, copper_plate: 1 },    out: { cshell: 1 },  time: 3, tech: 'atgun' },
+  heshell:      { at: 'assembler', in: { steel: 3, coal: 4, copper_plate: 2, circuit: 1 }, out: { heshell: 1 }, time: 6, tech: 'howitzer' },
   sci_purple:   { at: 'assembler', in: { motor: 1, plastic: 2, concrete: 2 },     out: { sci_purple: 1 }, time: 7, tech: 'halls' },
   board:        { at: 'assembler', in: { circuit: 2, plastic: 2, wire: 3 },       out: { board: 1 },   time: 4, tech: 'electrolysis' },
   sci_yellow:   { at: 'assembler', in: { board: 2, aluminium: 2 },                out: { sci_yellow: 1 }, time: 8, tech: 'electrolysis' },
@@ -171,12 +173,18 @@ export const BUILDINGS = {
                ammo: 'cshell', ammoCap: 8, range: 62, dmg: 460, splash: 2.6, rof: .42, turn: 1.3, desc: 'Fires cannon shells. Looks for vehicles first, then for whatever is biggest.' },
   flak:      { name: 'Anti-air gun',  size: [2, 2], hp: 480, cost: { steel: 16, gear: 14, motor: 4, circuit: 8 }, cat: 'defence', height: 2.6, solid: true, tech: 'flak',
                ammo: 'rounds', ammoCap: 12, range: 105, dmg: 19, rof: 5.5, turn: 2.6, desc: 'Shells that burst next to whatever flies. Ignores everything on the ground. Takes rifle rounds.' },
+  howitzer:  { name: 'Howitzer',      size: [3, 3], hp: 900, cost: { steel: 60, concrete: 40, gear: 30, motor: 6, circuit: 10 }, cat: 'defence', height: 2.6, solid: true, tech: 'howitzer',
+               ammo: 'heshell', ammoCap: 12, range: 480, minRange: 60, dmg: 520, rof: .16, turn: .5, desc: 'Fires where you tell it to, up to 480 m away. Open the map, press Artillery and pick a spot. Takes howitzer shells.' },
+  cram:      { name: 'Shell interceptor', size: [2, 2], hp: 520, cost: { steel: 30, gear: 24, motor: 8, circuit: 24 }, power: 80, cat: 'defence', height: 2.8, solid: true, tech: 'howitzer',
+               ammo: 'rounds', ammoCap: 24, range: 46, reachUp: 230, window: 3.1, rof: 60, turn: 5.5, hit: [.6, .78], desc: 'Shoots shells and mortar rounds out of the air before they land within 46 m of it. Not every one of them. Takes rifle rounds, a lot of them, and power.' },
   tesla:     { name: 'Arc tower',     size: [2, 2], hp: 480, cost: { steel: 8, wire: 20, circuit: 8 }, power: 60, cat: 'defence', height: 5.2, solid: true, tech: 'arc',
                range: 15, dmg: 55, chain: 4, rof: 1.1, desc: 'Chains lightning through packs. Runs on power alone.' },
   transmitter: { name: 'Transmitter', size: [5, 5], hp: 9000, cost: { steel: 200, concrete: 400, motor: 40, board: 40 }, power: 10000, cat: 'operation', height: 3.4, solid: true, tech: 'broadcast', single: true, reach: 42, frail: 2.2,
                desc: 'Tells the whole country he has resigned. Goes up in five stages from parts you belt or carry into it, then needs 10,000 kW to speak.' },
   radio:     { name: 'Radio tower',   size: [2, 2], hp: 360, cost: { iron_plate: 16, gear: 4, circuit: 4 }, power: 20, cat: 'operation', height: 2.6, solid: true,
                desc: 'Carries squad radio 190 m each way and passes it on to towers up to 380 m off. Silent without power.' },
+  cbradar:   { name: 'Tracking radar',   size: [2, 2], hp: 360, cost: { steel: 12, circuit: 20, copper_plate: 30, motor: 2 }, power: 60, cat: 'operation', height: 3.4, solid: true, tech: 'cbradar',
+               desc: 'Follows a shell back to the gun that fired it and puts that on your map. Sounds the siren while there is still time to move. Shell interceptors hit more often with one running. One is enough.' },
   motorpool: { name: 'Motor pool',    size: [5, 5], hp: 700, cost: { iron_plate: 60, steel: 10, gear: 20, circuit: 6 }, power: 40, cat: 'operation', height: .25, tech: 'motorpool',
                desc: 'Builds your vehicles from what you carry. Park beside it to repair and rearm.' },
   helipad:   { name: 'Helipad',       size: [5, 5], hp: 700, cost: { concrete: 40, steel: 20, circuit: 10 }, power: 40, cat: 'operation', height: .25, tech: 'heli',
@@ -270,6 +278,8 @@ export const ENEMIES = {
                desc: 'A gunship. It circles, and warns you once before the rockets. Anti-air guns and Herons reach it, and so do bullets, slowly.' },
   aagun:     { name: 'Anti-air gun', hp: 520, speed: 0, dmg: 24, rate: .15, range: 122, radius: 1.5, height: 2.2, budget: 30, score: 600, scrap: 20, targets: 'player', from: 99, vehicle: true, shot: 6,
                desc: 'Stands in the bigger camps once you fly. Go round it, or go in on foot and take it apart.' },
+  fieldgun:  { name: 'Field gun', hp: 620, speed: 0, dmg: 0, rate: 1, range: 1, radius: 1.7, height: 2.1, budget: 30, score: 900, scrap: 26, targets: 'player', from: 99, vehicle: true, intel: 3,
+               desc: 'Shells your site from a camp far away. Shoot back with a howitzer, or go there and stop it.' },
 };
 
 export const WAVES = {
@@ -282,13 +292,20 @@ export const WAVES = {
   signature: s => 1 + Math.min(0.8, s / 14000),              // s = kW demand: bigger factory, bigger assault
 };
 
+// Artillery (arty.js). spread: metres round the spot, when somebody can see it land and when nobody can. Yours, then theirs.
+export const ARTY = {
+  salvo: 3, splash: 11, spread: [6, 15], eyes: 190, each: .07, most: .6, heal: 900, // shells an order; how much of an empty-looking camp a shell takes away, at most, and seconds until it is whole again
+  theirs: { from: 12, late: 26, range: 460, most: 2, hp: 1000, back: 900, first: [70, 80], every: [105, 75], shells: 4, gap: 1.4, dmg: 190, splash: 5.5, spread: [14, 9, 6], sure: [170, 95, 45, 0], // sure: how well you know where the gun is after each salvo
+    wants: { turret: 4, mortar: 5, cannon: 5, howitzer: 9, cram: 4, cbradar: 6, flak: 4, generator: 7, turbine: 9, assembler: 6, hall: 9, refinery: 8, furnace: 4, lab: 7, drill: 4, warehouse: 4, terminal: 6, station: 5, solar: 2, dronehub: 5, motorpool: 4, helipad: 5, transmitter: 8 } },
+};
+
 // Vehicles, theirs and yours. armour = how much of each kind of hit gets through; weak = the same for an engine deck hit from behind.
 export const VEHICLES = {
   most: 4, // how many of yours at once
   armour: {
     technical: { bullet: 1, heavy: 1.3, blast: 1.3 }, armcar: { bullet: .16, heavy: .8, blast: 1.1 }, apc: { bullet: .12, heavy: .55, blast: 1 },
     tank: { bullet: 0, heavy: .1, blast: .85, weak: { bullet: .4, heavy: 1.1, blast: 1.8 } },
-    gunship: { bullet: .34, heavy: .9, blast: 1.15, flak: 1, weak: { bullet: .75, heavy: 1.5, blast: 1.15, flak: 1 } }, aagun: { bullet: .55, heavy: 1.2, blast: 1.3 }, heli: { bullet: .4, heavy: .9, blast: 1.3, flak: 1 },
+    gunship: { bullet: .34, heavy: .9, blast: 1.15, flak: 1, weak: { bullet: .75, heavy: 1.5, blast: 1.15, flak: 1 } }, aagun: { bullet: .55, heavy: 1.2, blast: 1.3 }, fieldgun: { bullet: .4, heavy: 1.1, blast: 1.3 }, heli: { bullet: .4, heavy: .9, blast: 1.3, flak: 1 },
   },
   shield: { armcar: .22, tank: .05, heli: .55 }, // what your own armour lets through of bullets meant for you
   drive: { technical: { accel: 5, brake: 11, turn: 1.1, radius: 6 }, armcar: { accel: 5.2, brake: 12, turn: 1, radius: 6.4, top: 17 }, apc: { accel: 3, brake: 9, turn: .8, radius: 8 }, tank: { accel: 3.4, brake: 10, turn: .85, radius: 5, pivot: true, top: 11.5 },
@@ -368,6 +385,9 @@ export const TECH = {
   quiet: { name: 'Quiet work', branch: 'heavy', tier: 3, cost: { sci_red: 200, sci_green: 150 }, req: ['gunsmith'], short: 'Suppressors, and night vision for everybody', desc: 'It gets dark after every second assault. They see half as far then. With goggles, you do not.' },
   stork: { name: 'Stork 60 field mortar', branch: 'heavy', tier: 4, cost: { sci_red: 350, sci_green: 350, sci_blue: 150 }, req: ['quiet'], unlock: { weapon: 'stork' }, short: 'A mortar you carry, over hills and into camps', desc: 'Throws a rocket 190 metres over whatever is in the way. It delivers.' },
   heron: { name: 'Heron guided missile', branch: 'heavy', tier: 6, cost: { sci_red: 700, sci_green: 700, sci_blue: 600, sci_purple: 400 }, req: ['stork', 'electrolysis'], unlock: { weapon: 'heron' }, short: 'Locks on to anything with an engine and hits it from above', desc: 'Patient, then sudden. One is usually enough for an armoured car. A tank gets two.' },
+  howitzer: { name: 'Artillery', branch: 'heavy', tier: 5, cost: { sci_red: 500, sci_green: 500, sci_blue: 400, sci_purple: 150 }, req: ['stork'], unlock: { building: ['howitzer', 'cram'] }, short: 'Unlocks howitzers, and a gun that shoots shells down', desc: 'It reaches 480 metres and it does not care what is in between. They have the same idea, so the second gun is for their shells.' },
+  charges: { name: 'Longer charges', branch: 'heavy', tier: 7, cost: { sci_red: 900, sci_green: 900, sci_blue: 800, sci_purple: 600, sci_yellow: 300 }, req: ['howitzer'], fx: { artyRange: 1.45, artyRof: 1.4 }, short: 'Howitzers reach 45% further and load 40% faster', desc: 'More of the bit that burns. The neighbours have been written to.' },
+  firecontrol: { name: 'Fire direction', branch: 'heavy', tier: 9, cost: { sci_red: 1600, sci_green: 1600, sci_blue: 1600, sci_purple: 1300, sci_yellow: 1100, sci_white: 300 }, req: ['charges'], fx: { artySpread: .5, artyAuto: 1 }, short: 'Half the spread, and howitzers answer enemy guns by themselves', desc: 'A room with a table, a map and a man who never raises his voice.' },
   seeker: { name: 'Second seeker', branch: 'heavy', tier: 8, cost: { sci_red: 1200, sci_green: 1200, sci_blue: 1200, sci_purple: 900, sci_yellow: 700, sci_white: 100 }, req: ['heron'], fx: { lock: .5, missileDmg: 1.5 }, short: 'Herons lock twice as fast and do 50% more', desc: 'The first seeker finds it. The second one checks its work.' },
 
   ballistic1: { name: 'Hardened rounds', branch: 'ammo', tier: 1, cost: { sci_red: 30 }, fx: { bulletDmg: 1.2 }, short: '+20% bullet damage', desc: 'Turrets fire the same rounds, so they gain too.' },
@@ -404,6 +424,7 @@ export const TECH = {
   masonryx: { name: 'Fortress programme', branch: 'defence', tier: 10, cost: { sci_red: 2200, sci_green: 2200, sci_blue: 2200, sci_purple: 1800, sci_yellow: 1600, sci_white: 700 }, req: ['storm'], fx: { buildHp: 1.12 }, repeat: 1.3, short: '+12% building health, as often as you like', desc: 'There is always another layer. Each one costs more than the last.' },
 
   spotters: { name: 'Spotters', branch: 'sky', tier: 3, cost: { sci_red: 200, sci_green: 150 }, fx: { sweepTime: 1.6 }, short: 'Recon sweeps last 60% longer', desc: 'A man with a kite and a camera. He is very committed.' },
+  cbradar: { name: 'Tracking radar', branch: 'sky', tier: 4, cost: { sci_red: 350, sci_green: 350, sci_blue: 150 }, req: ['spotters'], unlock: { building: 'cbradar' }, short: 'Unlocks a radar that finds the gun behind a shell', desc: 'It watches the shell go up and works out the rest. Very good at sums, very loud about it.' },
   favours: { name: 'Favours owed', branch: 'sky', tier: 5, cost: { sci_red: 500, sci_green: 500, sci_blue: 400, sci_purple: 150 }, req: ['spotters'], fx: { streak: .75 }, short: 'Air support charges 25% sooner', desc: 'Recon, Hammerfall and Overwatch. Somebody up there has read your file and liked it.' },
   hammer2: { name: 'Heavier weather', branch: 'sky', tier: 6, cost: { sci_red: 700, sci_green: 700, sci_blue: 600, sci_purple: 400 }, req: ['favours'], fx: { hammerDmg: 1.6 }, short: 'Hammerfall does 60% more damage', desc: 'The satellite has been told to stop pulling its punches.' },
   loiter: { name: 'Long lunch', branch: 'sky', tier: 7, cost: { sci_red: 900, sci_green: 900, sci_blue: 800, sci_purple: 600, sci_yellow: 300 }, req: ['hammer2'], fx: { gunTime: 1.6 }, short: 'Overwatch stays 60% longer', desc: 'The crew have found somewhere to refuel and asked us not to ask.' },
@@ -501,7 +522,7 @@ export const TECH = {
   broadcast: { name: 'The transmitter', branch: 'operation', tier: 10, path: 1, cost: { sci_red: 2200, sci_green: 2200, sci_blue: 2200, sci_purple: 1800, sci_yellow: 1600, sci_white: 700 }, req: ['defectors', 'lightsout', 'reactors', 'railway', 'overclock', 'coolant'], unlock: { building: 'transmitter' }, short: 'Unlocks the building that wins this', desc: 'Announces his resignation to the whole country. He finds out when everybody else does.' },
 };
 for (const t of Object.values(TECH)) { t.col = t.tier - 1; t.row = BRANCHES.findIndex(b => b[0] === t.branch); }
-export const MODS0 = { bulletDmg: 1, buildHp: 1, beltSpeed: 1, turretRof: 1, playerHp: 1, regen: 1, drillRate: 1, blast: 1, grenades: 0, craftSpeed: 1, autoRepair: 0,
+export const MODS0 = { artyRange: 1, artyRof: 1, artySpread: 1, artyAuto: 0, bulletDmg: 1, buildHp: 1, beltSpeed: 1, turretRof: 1, playerHp: 1, regen: 1, drillRate: 1, blast: 1, grenades: 0, craftSpeed: 1, autoRepair: 0,
   recoil: 1, crit: 1, reload: 1, adsTime: 1, mag: 1, pierce: 0, tac: 1, lifesteal: 0, secondWind: 0, regenDelay: 1, respawn: 1, productivity: 0, reveal: 0, grip: 1, genPower: 1, intel: 1, vehSpeed: 1, vehHp: 1, cannon: 1, vehReload: 1,
   ap: 1, rof: 1, rocketDmg: 1, rocketSpeed: 1, reserve: 1, moveSpeed: 1, nadeRegen: 1, streak: 1, sweepTime: 1, hammerDmg: 1, hammerShells: 1, gunTime: 1, turretRange: 1, tesla: 1, teslaChain: 0, vehMost: 0,
   truckLoad: 1, truckSpeed: 1, wagons: 0, stationSpeed: 1, trainSpeed: 1, trainHp: 1, wagonLoad: 1, survey: 0, oreYield: 0, pumpRate: 1, armSpeed: 1, refineSpeed: 1, hallSpeed: 1, draw: 1, burn: 1, turbinePower: 1, labSpeed: 1, labFree: 0,

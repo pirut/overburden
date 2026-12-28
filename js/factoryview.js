@@ -17,7 +17,7 @@ import { buildItem } from './itemmodels.js';
 
 const PI = Math.PI, HP = PI / 2, clamp = THREE.MathUtils.clamp, lerp = THREE.MathUtils.lerp, smooth = x => x * x * (3 - 2 * x);
 const OFF = 0, GOOD = 1, LOW = 2, BAD = 3; // status light codes
-const FAR = { core: 60, belt: 15, beltL: 15, beltR: 15, splitter: 17, tunnel: 17, inserter: 19, chest: 19, pole: 24, wallcore: 22, wallarm: 22, bastcore: 22, bastarm: 22, bagcore: 20, bagarm: 20, razcore: 18, razarm: 18, locker: 18, lamp: 24, radio: 34, motorpool: 40, pump: 34, refinery: 40, hall: 46, turbine: 36, pylon: 40, warehouse: 34, terminal: 48, depot: 46, station: 52, cannon: 30, solar: 30, dronehub: 34, workbench: 22, flak: 30, helipad: 40 }; // metres at which the light model takes over (default 26)
+const FAR = { core: 60, belt: 15, beltL: 15, beltR: 15, splitter: 17, tunnel: 17, inserter: 19, chest: 19, pole: 24, wallcore: 22, wallarm: 22, bastcore: 22, bastarm: 22, bagcore: 20, bagarm: 20, razcore: 18, razarm: 18, locker: 18, lamp: 24, radio: 34, motorpool: 40, pump: 34, refinery: 40, hall: 46, turbine: 36, pylon: 40, warehouse: 34, terminal: 48, depot: 46, station: 52, cannon: 30, howitzer: 60, cbradar: 40, cram: 32, solar: 30, dronehub: 34, workbench: 22, flak: 30, helipad: 40 }; // metres at which the light model takes over (default 26)
 const HOLO = new THREE.Color(.42, .80, 1), LINE = new THREE.Color(.16, .60, 1), BADC = new THREE.Color(1, .13, .06);
 
 // ---- shaders ----------------------------------------------------------------------------------------------
@@ -213,6 +213,7 @@ export function createFactoryview(G) {
     terminal(v, e, a, dt) { v.ph = wrap(v.ph + dt * v.sp * .5); a[0] = Math.sin(v.ph) * 1.5; a[1] = Math.sin(v.ph * 1.7) * 1.2; a[2] = -.9 - Math.sin(v.ph * 3.1) * .9; },
     station(v, e, a, dt) { v.ph = wrap(v.ph + dt * (G.rails?.busy?.(e) ? 1.5 : 0)); a[0] = Math.sin(v.ph) * 2.2; }, depot() {}, pylon() {}, solar() {},
     cannon(v, e, a) { gunPose(v, e, a); a[2] = v.gs ? v.gs.recoil * .5 : 0; },
+    howitzer(v, e, a) { gunPose(v, e, a); a[2] = v.gs ? Math.min(1, v.gs.recoil * 1.6) ** 2 * .75 : 0; }, cram(v, e, a, dt) { gunPose(v, e, a); a[3] = v.gs ? v.gs.spin : 0; v.heat = v.gs?.heat ?? 0; }, cbradar(v, e, a, dt) { v.ph = wrap(v.ph + dt * 1.5 * v.pw); a[0] = v.ph; },
     flak(v, e, a) { gunPose(v, e, a); a[2] = v.gs ? v.gs.recoil * .16 : 0; },
     core(v, e, a, dt) { a[0] = Math.sin(clock * .13) * 1.1 + .6; v.ph = wrap(v.ph + dt * .9); a[1] = v.ph; },
   };
@@ -438,7 +439,7 @@ export function createFactoryview(G) {
     const N = 96, hi = new THREE.WebGLRenderTarget(N * 3, N * 3, { type: THREE.HalfFloatType, samples: 4 }), lo = new THREE.WebGLRenderTarget(N, N, { depthBuffer: false }); const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: { t: { value: hi.texture } }, depthTest: false, depthWrite: false, blending: THREE.NoBlending, vertexShader: 'void main() { gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: `uniform sampler2D t; void main() { vec4 s = vec4(0.); ivec2 b = ivec2(gl_FragCoord.xy) * 3; for (int y = 0; y < 3; y++) for (int x = 0; x < 3; x++) { vec4 c = texelFetch(t, b + ivec2(x, y), 0); c.rgb = max(c.rgb, 0.); c.rgb = c.rgb * (2.51 * c.rgb + .03) / (c.rgb * (2.43 * c.rgb + .59) + .14); s += vec4(min(c.rgb, 1.) * min(c.a, 1.), min(c.a, 1.)); } vec3 c = s.rgb / max(s.a, 1e-4); c = mix(c * 12.92, 1.055 * pow(c, vec3(1. / 2.4)) - .055, step(.0031308, c)); gl_FragColor = vec4(c, s.a / 9.); }` })), qs = new THREE.Scene(), qc = new THREE.Camera(); q.frustumCulled = false; qs.add(q);
     const cv = document.createElement('canvas'); cv.width = cv.height = N; return studio = { sc, cam, hi, lo, qs, qc, cv, N, px: new Uint8Array(N * N * 4) };
   }
-  const POSES = { inserter: [.75, 0, 0, .02], turret: [-.35, .12, 0, 0], mortar: [-.3, .5, 0, 0], assembler: [.15, .1, .1, 0], drill: [0, .12, 0, 0], locker: [1.1, 0, 0, 0], core: [.6, 0, 0, 0], terminal: [.4, .3, -.6, 0], hall: [.6, 0, 0, 0], cannon: [-.4, .08, 0, 0], flak: [-.4, .6, 0, 0], pump: [.12, .6, 0, 0], station: [.5, 0, 0, 0] };
+  const POSES = { inserter: [.75, 0, 0, .02], turret: [-.35, .12, 0, 0], mortar: [-.3, .5, 0, 0], assembler: [.15, .1, .1, 0], drill: [0, .12, 0, 0], locker: [1.1, 0, 0, 0], core: [.6, 0, 0, 0], terminal: [.4, .3, -.6, 0], hall: [.6, 0, 0, 0], cannon: [-.4, .08, 0, 0], flak: [-.4, .6, 0, 0], howitzer: [-.5, .5, 0, 0], cram: [-.45, .45, 0, .3], cbradar: [-.5, 0, 0, 0], pump: [.12, .6, 0, 0], station: [.5, 0, 0, 0] };
   function icon(type) {
     if (icons[type] !== undefined) return icons[type]; const b = G.cfg.BUILDINGS[type], item = b ? null : G.cfg.ITEMS[type]; if (!item && !b) return ''; let url = '';
     try {
@@ -475,7 +476,7 @@ export function createFactoryview(G) {
   let lastTopo = -1;
   function count() { let calls = 0, tris = 0; root.traverse(m => { if (!m.isMesh || !m.visible) return; const n = m.castShadow ? null : m.isInstancedMesh ? m.count : 1; if (n === 0) return; calls++; }); for (const k in T) for (const p of [T[k].near, T[k].dist, T[k].cast]) if (p?.n) tris += p.n * p.src.index.count / 3; for (const k in IT) for (const p of [IT[k].near, IT[k].far]) tris += p.n * p.src.index.count / 3; stats.calls = calls; stats.tris = tris; return stats; }
   let flagged = null, flagT = 0; function flag(e) { flagged = e; flagT = 12; }
-  function preload() { for (const k of ['core', 'belt', 'beltL', 'beltR', 'splitter', 'tunnel', 'inserter', 'chest', 'drill', 'furnace', 'assembler', 'generator', 'pole', 'lab', 'labglass', 'wallcore', 'wallarm', 'bastcore', 'bastarm', 'bagcore', 'bagarm', 'razcore', 'razarm', 'gate', 'step', 'mine', 'turret', 'mortar', 'tesla', 'locker', 'lamp', 'transmitter', 'radio', 'motorpool', 'pump', 'refinery', 'hall', 'turbine', 'pylon', 'warehouse', 'terminal', 'depot', 'station', 'cannon', 'solar', 'dronehub', 'workbench', 'flak', 'helipad']) kind(k); for (const id of itemIds) itemKind(id); }
+  function preload() { for (const k of ['core', 'belt', 'beltL', 'beltR', 'splitter', 'tunnel', 'inserter', 'chest', 'drill', 'furnace', 'assembler', 'generator', 'pole', 'lab', 'labglass', 'wallcore', 'wallarm', 'bastcore', 'bastarm', 'bagcore', 'bagarm', 'razcore', 'razarm', 'gate', 'step', 'mine', 'turret', 'mortar', 'tesla', 'locker', 'lamp', 'transmitter', 'radio', 'motorpool', 'pump', 'refinery', 'hall', 'turbine', 'pylon', 'warehouse', 'terminal', 'depot', 'station', 'cannon', 'solar', 'dronehub', 'workbench', 'flak', 'helipad', 'howitzer', 'cram', 'cbradar']) kind(k); for (const id of itemIds) itemKind(id); }
   preload();
   return { update, icon, flag, stats, count, preload, setNight: v => { forced = v; }, root };
 }

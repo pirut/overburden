@@ -100,6 +100,8 @@ const LINES = {
   v_tank: 'He has sent a tank. Explosives for the front, anything you like for the engine at the back, and do not stand still.',
   v_tankdown: 'One tank fewer. The ministry of defence has asked whether we kept the receipt.',
   v_gunship: 'Helicopter. He was supposed to have sold those. Anti-air guns and Herons reach it, and so does a rifle, if you have the time.',
+  a_first: 'Those are shells. He has a gun in one of the camps and it can reach us. Every salvo tells us a little more about where it is.', a_found: 'That is the gun. It is on your map. Shell it back, fly there or walk in, but make it stop.', a_down: 'Their gun has stopped. They will find another one eventually. They always do.',
+  a_mine: 'You have built a howitzer. Officially it is a very long telescope. Open the map and point it at something.', a_blind: 'Nobody can see where those are landing. Put somebody near, or a radio tower, and they will land closer together.', a_catch: 'You are shooting down artillery shells with a machine gun. I have written that down twice.',
   v_aagun: 'That gun points up. Somebody told them about your helicopter. Take it on foot, or go round.',
   v_mineheli: 'Your Pelican is on the pad. Four seats, room for one crate, and very little armour. It is a delivery van with ambition.',
   v_minedown: 'You are going down. Try to do it slowly.', v_theirsdown: 'That one is not going back to the shop.', airwarn: 'Anti-air ahead of you. Go round it, or land and walk.',
@@ -187,7 +189,7 @@ export function createStory(G) {
   let heir = null; // whoever took over, announced once you decide to stay
   function fall() { const old = name(); st = { n: st.n + 1, stability: 100 }; announce(old, name()); }
   function announce(old, next) { G.orders?.again();
-    queue = []; t = 0; gap = 0; for (const id of ['v_technical', 'v_armcar', 'v_apc', 'v_tank', 'v_tankdown', 'v_mine', 'v_minetank', 'v_mineheli', 'v_minedown', 'v_theirsdown', 'v_gunship', 'v_aagun', 'airwarn', 'g1', 'g2', 'g3', 'g4', 's_crackdown', 'c_crackdown', 's_night', 'c_night', 's_guard', 'c_guard', 's_blockade', 'c_blockade', 's_broom', 'c_broom', 's_armour', 'c_armour', 'low50', 'floor', 'air', 'air50', 'air15', 'weak', 'offair']) delete said[id]; S.say('won', .4); heir = next;
+    queue = []; t = 0; gap = 0; for (const id of ['v_technical', 'v_armcar', 'v_apc', 'v_tank', 'v_tankdown', 'v_mine', 'v_minetank', 'v_mineheli', 'v_minedown', 'v_theirsdown', 'v_gunship', 'v_aagun', 'airwarn', 'a_first', 'a_found', 'a_down', 'a_mine', 'a_blind', 'a_catch', 'g1', 'g2', 'g3', 'g4', 's_crackdown', 'c_crackdown', 's_night', 'c_night', 's_guard', 'c_guard', 's_blockade', 'c_blockade', 's_broom', 'c_broom', 's_armour', 'c_armour', 'low50', 'floor', 'air', 'air50', 'air15', 'weak', 'offair']) delete said[id]; S.say('won', .4); heir = next;
     G.bus.emit('story:fall', { regime: old, next }); G.bus.emit('medal', { name: 'Regime change' });
   }
 
@@ -201,7 +203,7 @@ export function createStory(G) {
   on('gun:take', ({ id }) => S.say(`gun_${id}`, 2)); on('biome', () => S.say('climate', 3));
   on('wave:warn', ({ wave, set }) => { if (set) { S.say(`s_${set}`); return; } if (wave === 1) S.say('warn1'); if (wave === 4) S.say('army'); if (wave % G.cfg.WAVES.bossEvery === 0) S.say('dredge'); });
   on('command:level', ({ level }) => S.say(`g${level}`, 3)); on('enemy:backup', () => S.say('c_help', .5)); on('convoy:go', ({ seen }) => { if (seen) S.say('c_convoy', 1); });
-  on('enemy:spawn', ({ enemy: e }) => { if (e?.vehicle && G.state.mode === 'play') S.say(`v_${e.type}`, 2.5); }); on('enemy:kill', ({ enemy: e }) => { if (e?.type === 'tank') S.say('v_tankdown', 2); }); on('veh:ready', ({ kind }) => S.say(kind === 'tank' ? 'v_minetank' : kind === 'heli' ? 'v_mineheli' : 'v_mine', 1)); on('air:down', ({ mine }) => S.say(mine ? 'v_minedown' : 'v_theirsdown', mine ? 0 : 2)); on('air:warn', () => S.say('airwarn', 0));
+  on('enemy:spawn', ({ enemy: e }) => { if (e?.vehicle && G.state.mode === 'play') S.say(`v_${e.type}`, 2.5); }); on('enemy:kill', ({ enemy: e }) => { if (e?.type === 'tank') S.say('v_tankdown', 2); }); on('veh:ready', ({ kind }) => S.say(kind === 'tank' ? 'v_minetank' : kind === 'heli' ? 'v_mineheli' : 'v_mine', 1)); on('air:down', ({ mine }) => S.say(mine ? 'v_minedown' : 'v_theirsdown', mine ? 0 : 2)); on('air:warn', () => S.say('airwarn', 0)); on('arty:warn', () => S.say('a_first', 1)); on('arty:found', () => S.say('a_found', 2)); on('arty:down', () => S.say('a_down', 2)); on('arty:catch', () => S.say('a_catch', 3)); on('place', ({ ent, silent }) => { if (ent?.type === 'howitzer' && !silent) S.say('a_mine', 2); }); on('arty:order', ({ x, z }) => { if (!G.arty.can(x, z).seen) S.say('a_blind', 6); });
   on('set:clear', ({ id, grip }) => { S.say(`c_${id}`, 4); S.shake(grip ?? 5); });
   on('wave:clear', ({ wave, set }) => { if (!set) S.say({ 1: 'clear1', 2: 'clear2', 5: 'clear5' }[wave], 4); S.shake(1.2 + Math.min(1.8, wave * .12)); });
   on('night', ({ on: dark }) => { if (dark) S.say('night', 6); });

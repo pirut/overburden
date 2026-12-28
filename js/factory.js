@@ -11,7 +11,7 @@ import { createMachines, accepts, suits, give } from './machines.js';
 import { createPower } from './power.js';
 
 const STEP = 1 / 30, BUCKETS = 30, BUCKET_TICKS = 60; // rates look back 30 × 2 s
-const MOVERS = new Set(['belt', 'splitter', 'tunnel']), SINKS = new Set(['core', 'chest', 'warehouse', 'dronehub', 'furnace', 'assembler', 'refinery', 'hall', 'generator', 'turbine', 'lab', 'turret', 'mortar', 'cannon', 'flak', 'terminal', 'depot', 'station', 'locker', 'transmitter']), STORES = new Set(['core', 'chest', 'warehouse', 'dronehub']);
+const MOVERS = new Set(['belt', 'splitter', 'tunnel']), SINKS = new Set(['core', 'chest', 'warehouse', 'dronehub', 'furnace', 'assembler', 'refinery', 'hall', 'generator', 'turbine', 'lab', 'turret', 'mortar', 'cannon', 'flak', 'howitzer', 'cram', 'terminal', 'depot', 'station', 'locker', 'transmitter']), STORES = new Set(['core', 'chest', 'warehouse', 'dronehub']);
 const MAKERS = new Set(['drill', 'pump', 'furnace', 'assembler', 'refinery', 'hall', 'depot', 'station']), DIGS = new Set(['drill', 'pump']);
 const OK = Object.freeze({ ok: true, reason: '' });
 

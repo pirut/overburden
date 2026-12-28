@@ -130,6 +130,7 @@ const GLYPH = {
   guns: f('M2 8h20v3.500h-8l-1.500 3H9.500L8 20H3.500L5 13H2z'), ammo: f(round(4) + round(10) + round(16)), asset: f(hole(3.200, 12, 4.500) + 'M6 9h12l1.500 7h-3L16 13v10h-3v-6h-2v6H8V13l-.5 3h-3z'), factory: f('M2 22V11l6 4v-4l6 4v-4l2 1.300V2h4v20zM5 17h3v2.500H5zM10.500 17h3v2.500h-3z'),
   copy: f('M3 3h12v3H6v11H3zM8 8h13v13H8zM10.500 10.500v8h8v-8z'), cut: f(hole(3.600, 6, 18) + hole(3.600, 18, 18)) + l('M8 15.500 17.500 2.500M16 15.500 6.500 2.500', 2.400), paste: f('M9 1.500h6V4h4.500v18h-15V4H9zM7 6.500v13h10v-13z') + f('M9.500 9.500h5V12h-5zM9.500 14h5v2.500h-5z'), plan: f('M2 3h20v18H2zM4.500 5.500v13h15v-13z') + f('M6.500 7.500h6v4h-6zM14 7.500h3.500v9H14zM6.500 13h6v3.500h-6z'),
   heli: f('M11 5.500h2v2.200h2.500q4.500.5 5.500 5.800l-1 2.500h-9.500l-2-4L2.500 10.500l-.5-3h1.500l1.200 1.500 6.300-.3zM15.500 9.500v3.500h4q-.8-3-4-3.500z') + l('M3 4.500h18M10 19h10M12.500 16v3M17.500 16v3', 1.700),
+  fieldgun: f(hole(3.400, 9, 17) + 'M10.500 11.500 22 4l1.200 1.900-10.700 8.200z') + l('M7 17 1.500 21.500', 2.200),
   aagun: f('M10 12h4l3 7H7zM5 19.500h14v2H5z') + l('M10.500 13L17 3.500M13.500 14.500L20 5M6 13a6.500 6.500 0 0 1 3.500-4', 2),
   technical: f('M1 13h9V9h5l3 4h5v4.500H1zM12 10.300v2.700h4.300l-1.800-2.700z') + f(hole(2.300, 6, 18) + hole(2.300, 18, 18)) + l('M4 13V8.500M1.500 7.500h9', 2), armcar: f('M2 12 5 7.500h12l5 4.500v4H2zM8 9v2.500h3V9zM13 9v2.500h4L16 9z') + f('M7 3.500h5V7H7z') + l('M12 5h8', 2) + f(hole(2.600, 6.500, 17.500) + hole(2.600, 17.500, 17.500)), apc: f('M1 14 3 8.500h16l4 4V16H1z') + f('M7 4h7v4H7z') + l('M14 5.800h8', 2) + f(hole(2, 4.500, 18) + hole(2, 9.500, 18) + hole(2, 14.500, 18) + hole(2, 19.500, 18)), tank: f('M4 13h16l2.500 3.500L20 21H4l-2.500-4.500zM5.500 15.500v2.500h13v-2.500z') + f('M6 7.500h9l2 4.500H5z') + l('M15 9h8.500', 2.200), motor: f('M4 13h16l2.500 3.500L20 21H4l-2.500-4.500zM5.500 15.500v2.500h13v-2.500z') + f('M6 7.500h9l2 4.500H5z') + l('M15 9h8.500', 2.200),
   truck: f('M1 5h13v12H1zM15 9h4.500l3.500 4v4h-8zM17 10.800v2.400h3.800l-1.900-2.400z') + f(hole(2.700, 6, 18.500) + hole(2.700, 18.500, 18.500)), eye: f('M12 4.500q7 0 11 7.500-4 7.500-11 7.500T1 12q4-7.500 11-7.500zM12 7.500a4.500 4.500 0 1 0 0 9 4.500 4.500 0 0 0 0-9z') + f(hole(2.200, 12, 12)),
@@ -154,7 +155,7 @@ const GLYPH = {
   board: f('M2 4h20v16H2zM5 7v5h6V7zM14 7v3h5V7zM14 12.500V17h5v-4.500zM5 14.500V17h6v-2.500z'),
   cpu: f('M5 5h14v14H5zM8.500 8.500v7h7v-7z') + l('M8 1.500V5M12 1.500V5M16 1.500V5M8 19v3.500M12 19v3.500M16 19v3.500M1.500 8H5M1.500 12H5M1.500 16H5M19 8h3.500M19 12h3.500M19 16h3.500', 1.700),
   frame: f('M2 6 8 2h14v14l-6 6H2zM4.500 8.500v11h9v-11zM9 4.500 6.500 6.200h8.300l2.300-1.700zM16 8.200v10.300l3.500-3.500V5.700z'),
-  i_rail: f('M7 2h10v3.500h-3.500v11H18V21H6v-4.500h4.500v-11H7z'), cshell: f('M9 9q0-5 3-8 3 3 3 8zM8.500 10.200h7V20h-7zM7.500 20.800h9V23h-9z'),
+  i_rail: f('M7 2h10v3.500h-3.500v11H18V21H6v-4.500h4.500v-11H7z'), heshell: f('M7.500 9q0-5.500 4.500-8.500 4.500 3 4.500 8.500zM7 10h10v10.500H7zM6 21.300h12V23.500H6z'), cshell: f('M9 9q0-5 3-8 3 3 3 8zM8.500 10.200h7V20h-7zM7.500 20.800h9V23h-9z'),
   x_rifle: f('M1 9h13V7.500h9V10h-7l-1 2h-3l1 4H9.500L8 12.500 4 17H1z') + f('M2 19h20v2.500H2z'), x_radio: f('M3 9h18v12H3zM6 12v2h5v-2zM6 16v2h5v-2zM16 12.500a2.800 2.800 0 1 0 0 5.600 2.800 2.800 0 0 0 0-5.600z') + l('M6 9 15 1.500', 1.800),
   x_gen: f('M2 6h20v13H2zM12.500 8 8 13.500h3L10 17l5-5.500h-3.200z') + f('M4 20h4v2H4zM16 20h4v2h-4zM4 3h7v2H4z'), x_press: f(hole(3.700, 7, 8) + hole(3.700, 17, 8)) + f('M3 13.500h18V16H3zM5 17h14v5H5zM8 18.500v1.200h8v-1.200z'),
   x_ballot: f('M2 10h6V2h8v8h6v12H2zM10 4v7h4V4zM6 13.500V15h12v-1.500z'), x_house: f('M12 2 22 9v2H2V9zM4 12.500h3V19H4zM10.500 12.500h3V19h-3zM17 12.500h3V19h-3zM2 20h20v2.500H2z'),
@@ -197,7 +198,7 @@ export function icon(G, type) {
   const b = G.cfg.BUILDINGS[type]; return b ? `<span class="ic flat">${glyph(type === 'core' ? 'core' : b.cat)}</span>` : `<span class="ic flat">${item(G, type)}</span>`;
 }
 export const foe = type => type === 'gunship' ? 'heli' : hasGlyph(type) && type in ROLES ? type : 'soldier';
-const ROLES = { runner: 1, rifleman: 1, sapper: 1, marksman: 1, grenadier: 1, heavy: 1, dredge: 1, technical: 1, armcar: 1, apc: 1, tank: 1, heli: 1, aagun: 1 };
+const ROLES = { runner: 1, rifleman: 1, sapper: 1, marksman: 1, grenadier: 1, heavy: 1, dredge: 1, technical: 1, armcar: 1, apc: 1, tank: 1, heli: 1, aagun: 1, fieldgun: 1 };
 // Clipboard with a fallback for pages that may not use the async API.
 export async function copy(s) {
   try { await navigator.clipboard.writeText(s); return true; } catch { /* try the old way */ }

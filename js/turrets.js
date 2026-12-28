@@ -8,8 +8,8 @@
 //   targetOf(ent) the enemy it is aiming at, or null
 import * as THREE from 'three';
 import { GUN as GUNS_ } from './buildingmodels.js';
-import { CANNON, FLAK } from './bigmodels.js';
-const GUN = { ...GUNS_, cannon: { ...CANNON, side: 0 }, flak: FLAK };
+import { CANNON, FLAK, HOWITZER, CRAM } from './bigmodels.js';
+const GUN = { ...GUNS_, cannon: { ...CANNON, side: 0 }, flak: FLAK, howitzer: { ...HOWITZER, side: 0 }, cram: { ...CRAM, side: 0 } };
 
 const PI = Math.PI, clamp = THREE.MathUtils.clamp, angle = a => { a = (a + PI) % (PI * 2); return a < 0 ? a + PI : a - PI; };
 const TALL = 2.3;            // buildings lower than this never block a turret: it fires over them
@@ -119,7 +119,7 @@ export function createTurrets(G) {
     const sat = ent.sat ?? 1; if (sat < .1) { s.target = null; ent.targetId = null; s.charge += -s.charge * Math.min(1, dt * 3); return; } think(ent, s, dt); s.cool -= dt * sat; const e = s.target, want = alive(e) ? .55 + .45 * (1 - clamp(s.cool * ent.def.rof, 0, 1)) : .22; s.charge += (want - s.charge) * Math.min(1, dt * 6);
     if (alive(e) && s.cool <= 0 && flat(ent, e) < ent.def.range * (G.mods.turretRange ?? 1) + e.radius) { shootTesla(ent, s); s.cool = 1 / ent.def.rof; }
   }
-  const RUN = { turret: gun, mortar, cannon, tesla, flak }, TYPES = Object.keys(RUN);
+  const RUN = { turret: gun, mortar, cannon, tesla, flak, howitzer: (e, s, dt) => G.arty.gun(e, s, dt), cram: (e, s, dt) => G.arty.catch(e, s, dt) }, TYPES = Object.keys(RUN);
 
   G.bus.on('remove', ({ ent, turned }) => { if (!turned) S.delete(ent?.id); });
   return {
@@ -127,7 +127,7 @@ export function createTurrets(G) {
     reset() { S.clear(); },
     update(dt) {
       if (dt <= 0) return; tick++;
-      for (const ty of TYPES) for (const ent of G.factory.byType(ty)) { const s = of(ent); s.recoil = Math.max(0, s.recoil - dt * (ty === 'turret' ? 13 : ty === 'mortar' ? 1.1 : ty === 'cannon' ? 2.2 : ty === 'flak' ? 11 : 6)); s.spinV *= Math.exp(-dt * 2.4); s.spin = (s.spin + s.spinV * dt) % (PI * 2); if (ent.hp > 0) RUN[ty](ent, s, dt); }
+      for (const ty of TYPES) for (const ent of G.factory.byType(ty)) { const s = of(ent); s.recoil = Math.max(0, s.recoil - dt * (ty === 'turret' ? 13 : ty === 'mortar' ? 1.1 : ty === 'cannon' ? 2.2 : ty === 'flak' ? 11 : ty === 'howitzer' ? 1.3 : 6)); s.spinV *= Math.exp(-dt * 2.4); s.spin = (s.spin + s.spinV * dt) % (PI * 2); if (ent.hp > 0) RUN[ty](ent, s, dt); }
       if (tick % 300 === 0) for (const id of S.keys()) if (!G.factory.entities.has(id)) S.delete(id);
     },
   };

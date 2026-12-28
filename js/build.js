@@ -157,9 +157,10 @@ export function createBuild(G) {
         const Z = G.finale; if (Z.stage >= G.cfg.FINALE.stages.length) return Z.on ? [Z.why(), null] : ['Go on the air', () => G.ui.open('air')];
         const L = Object.keys(Z.need()).filter(k => Z.wants(k) && G.packs.me.count(k) > 0); return L.length ? [`Load ${L.map(name).join(' and ')}`, () => { for (const k of L) if (F.insertByHand(e, k, 1e5)) G.bus.emit('hand:load', { ent: e, item: k, n: 1 }); }] : [Z.why(), null];
       }
-      case 'turret': case 'mortar': case 'cannon': case 'flak': case 'generator': case 'turbine': {
+      case 'turret': case 'mortar': case 'cannon': case 'flak': case 'howitzer': case 'cram': case 'generator': case 'turbine': {
         const id = e.def.ammo ?? e.def.fuel ?? 'coal', per = G.cfg.AMMO_PER_BOX[id] ?? 1, have = e.def.ammo ? Math.ceil(e.ammo / per) : e.inv[id] ?? 0, cap = e.def.ammoCap ?? 50;
-        if (!F.accepts(e, id)) return [`Full: ${have}/${cap} ${name(id)}`, null]; if (!(G.packs.me.count(id) >= 1)) return [`You carry no ${name(id)}`, null];
+        if (e.type === 'howitzer' && e.ammo > 0 && !(G.packs.me.count(id) >= 1)) return ['Pick a target on the map', () => G.ui.open('map', 'arty')];
+        if (!F.accepts(e, id)) return e.type === 'howitzer' ? ['Pick a target on the map', () => G.ui.open('map', 'arty')] : [`Full: ${have}/${cap} ${name(id)}`, null]; if (!(G.packs.me.count(id) >= 1)) return [`You carry no ${name(id)}`, null];
         return [`Load ${name(id)} (${have}/${cap})`, () => { const n = F.insertByHand(e, id, 99); if (n) G.bus.emit('hand:load', { ent: e, item: id, n: +n || 1 }); }];
       }
     }

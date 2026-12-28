@@ -75,6 +75,7 @@ const BLAST = {
   frag:     { fire: 3,  heat: 0.95, dust: 30, col: 16, tall: 1.2, clods: 44, sparks: 22, rock: 10, metal: 2,  trail: 1, smoke: 8, ember: 3,  light: 20, lc: 0xffb068, scorch: .55, dark: .35 },
   charge:   { fire: 5,  heat: 1.05, dust: 28, col: 10, tall: .9,  clods: 34, sparks: 24, rock: 10, metal: 4,  trail: 1, smoke: 8, ember: 5,  light: 26, lc: 0xffa257, scorch: .60, dark: .6 },
   orbital:  { fire: 11, heat: 1.35, dust: 38, col: 20, tall: 2.6, clods: 56, sparks: 24, rock: 14, metal: 0,  trail: 5, smoke: 10, ember: 20, light: 34, lc: 0xffc58a, scorch: .85, dark: .55 },
+  arty:     { fire: 5, heat: 1.2, dust: 40, col: 28, tall: 2.3, clods: 70, sparks: 20, rock: 20, metal: 0,  trail: 5, smoke: 14, ember: 6, light: 30, lc: 0xffb070, scorch: .9, dark: .85 },
   boss:     { fire: 26, heat: 1.35, dust: 44, col: 14, tall: 1.8, clods: 30, sparks: 90, rock: 4,  metal: 30, trail: 9, smoke: 14, ember: 40, light: 30, lc: 0xff9a55, scorch: .9,  dark: 1, oil: 1 },
 };
 
@@ -208,6 +209,11 @@ export function createFx(G) {
     },
 
     // One round in four (three for the enemy) carries a tracer; the others are a breath of disturbed air you only catch against something dark.
+    // A gun shooting at the sky: fat red-hot rounds you can follow all the way up, each going off by itself past the target.
+    stream(p, e) {
+      const L = p.distanceTo(e); if (L < 3) return; d.copy(e).sub(p).divideScalar(L); const s = Math.min(L * .3, 1.4), T = L / 430; lines.add(now, p.x + d.x * s, p.y + d.y * s, p.z + d.z * s, e.x, e.y, e.z, T + .03, 17, 3.1, .55, .11 + Math.min(.15, L * .0013), 0, 430, 8);
+      if (R() < .5) { flash.add(now + T, e.x, e.y, e.z, 0, 1, 0, .09, 7, 4.4, 2.2, rnd(.5, 1.1), 2); if (R() < .4) puff(now + T, e.x, e.y, e.z, rnd(-.5, .5), rnd(-.2, .5), rnd(-.5, .5), rnd(.8, 1.4), .2, rnd(.7, 1.2), [.36, .35, .34], .4, 2, .1, 0, thin()); }
+    },
     tracer(p, e, kind = 'player') {
       const L = p.distanceTo(e); if (L < 3) return; d.copy(e).sub(p).divideScalar(L); const s = Math.min(L * .3, 1.6), x = p.x + d.x * s, y = p.y + d.y * s, z = p.z + d.z * s;
       if (kind === 'heavy') { lines.add(now, x, y, z, e.x, e.y, e.z, L / 520 + .03, 4.6, 3.3, 1.7, .020, 0, 520, 5); lines.add(now, x, y, z, e.x, e.y, e.z, .8, .30, 0, 0, .022, 2); return; } // .50: a short trail of vapour

@@ -125,7 +125,7 @@ export function knee(hx, hy, hz, fx, fy, fz, L1, L2, qx, qy, qz) {
   K.x = hx + dx * a + ux * l * h; K.y = hy + dy * a + uy * l * h; K.z = hz + dz * a + uz * l * h; K.ex = hx + dx * e; K.ey = hy + dy * e; K.ez = hz + dz * e;
 }
 
-export const TYPES = [...ROLES, 'dredge', null, 'technical', 'armcar', 'apc', 'tank', 'gunship', 'aagun']; // 7 marks a planted charge in a network pack
+export const TYPES = [...ROLES, 'dredge', null, 'technical', 'armcar', 'apc', 'tank', 'gunship', 'aagun', 'fieldgun']; // 7 marks a planted charge in a network pack
 // Animation states shared by AI, network and rig. Soldiers use the first block, the Dredge the second (both fit 4 bits).
 export const ACTS = { MOVE: 0, RELOAD: 1, THROW: 2, PLANT: 3, SAW: 4, MORTAR: 5, VAULT: 6, STAGGER: 7, SLIDE: 8, DOWN: 9, GETUP: 10, SIGNAL: 11, TALK: 12, SQUAT: 13, MOUNT: 14, DEPLOY: 15 };
 export const BOSS = { MOVE: 0, WIND: 1, ACT: 2, REST: 3, STAGGER: 7, RISE: 6, VENTS: 9, FIRE: 10, HATCH: 11 };

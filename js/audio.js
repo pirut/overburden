@@ -53,7 +53,7 @@ const HEFT = { sidekick: 1.18, wasp: 1.1, kestrel: 1, brute: .9, longbow: .84, h
 const MACHINES = [['belt', 'belt_loop', 3, .3], ['drill', 'drill_loop', 6, .62], ['furnace', 'furnace_loop', 5, .55], ['assembler', 'assembler_loop', 6, .6], ['generator', 'generator_loop', 6, .7], ['inserter', 'arm_loop', 3, .4], ['lab', 'lab_loop', 5, .6], ['tesla', 'tesla_loop', 5, .6], ['core', 'core_loop', 9, 1], ['pump', 'drill_loop', 8, .5], ['refinery', 'furnace_loop', 9, .9], ['hall', 'assembler_loop', 10, 1.1], ['turbine', 'generator_loop', 14, 1.5]]; // type, loop, reference metres, level of one unit beside you
 const STRIDE = { runner: 1.5, rifleman: 1.35, sapper: 1.3, marksman: 1.35, grenadier: 1.25, heavy: 1.15, dredge: 3.4 };
 const FIRE = { runner: ['foe_smg', 1], rifleman: ['foe_rifle', 1], sapper: ['foe_smg', .86], marksman: ['foe_marksman', 1], grenadier: ['foe_mortar', 1], heavy: ['foe_lmg', 1], dredge: ['dredge_fire', 1] };
-const BLAST = { rocket: ['exp_rocket', 6], grenade: ['exp_grenade', 6.5], shell: ['exp_shell', 4], enemy: ['exp_enemy', 3], boss: ['exp_orbital', 9], orbital: ['exp_orbital', 7], building: ['exp_building', 4], charge: ['exp_shell', 3.5], breach: ['exp_shell', 3.5], mine: ['exp_grenade', 5] };
+const BLAST = { rocket: ['exp_rocket', 6], grenade: ['exp_grenade', 6.5], shell: ['exp_shell', 4], enemy: ['exp_enemy', 3], boss: ['exp_orbital', 9], orbital: ['exp_orbital', 7], building: ['exp_building', 4], charge: ['exp_shell', 3.5], breach: ['exp_shell', 3.5], arty: ['exp_arty', 9], mine: ['exp_grenade', 5] };
 const PENTA = [1, 1.1892, 1.3348, 1.4983, 1.7818, 2, 2.3784]; // D F G A C D F over the sample's D
 
 export function createAudio(G, { ctx: given = null, test = /[?&]test\b/.test(globalThis.location?.search ?? '') } = {}) {
@@ -255,10 +255,11 @@ export function createAudio(G, { ctx: given = null, test = /[?&]test\b/.test(glo
   on('core:hurt', ({ hp }) => { const c = G.factory?.core; if (c) play('ent_hurt', { pos: entPos(c), pitch: .6, vol: 1.3 }); const f = c ? (hp ?? c.hp) / c.maxHp : 1; if (every('core', f < .3 ? 5 : 10)) play('radio_core', { pitch: f < .3 ? 1.06 : 1 }); });
   on('core:die', () => { coreDead = true; play('die_boss', { pitch: .9 }); score.set('over', { sting: 'over' }); });
   on('train:horn', ({ t }) => { const c = t.list[t.st === 'back' ? t.list.length - 1 : 0]; play('train_horn', { pos: { x: c.x, y: c.y + 3, z: c.z } }); });
-  on('turret:shot', ({ ent, type, pos }) => { const k = type ?? ent?.type; if (k === 'cannon' || k === 'flak') return; play(k === 'mortar' ? 'mortar' : k === 'tesla' ? 'tesla' : 'turret', { pos: pos ?? (ent && entPos(ent)) }); });
+  on('turret:shot', ({ ent, type, pos }) => { const k = type ?? ent?.type; if (k === 'cannon' || k === 'flak' || k === 'howitzer' || k === 'cram') return; play(k === 'mortar' ? 'mortar' : k === 'tesla' ? 'tesla' : 'turret', { pos: pos ?? (ent && entPos(ent)) }); });
   on('turret:empty', ({ ent }) => { if (ent) play('turret_empty', { pos: entPos(ent) }); if (every('empty', 14)) later(.35, 'radio_empty'); });
   on('build:toggle', ({ on: open }) => play(open ? 'build_on' : 'build_off')); on('build:deny', () => play('deny')); on('recipe:set', () => { if (playing()) play('recipe'); }); on('supply', () => play('shell_in', { vol: .6, pitch: .9 }));
 
+  on('arty:warn', ({ x, z }) => { if (every('siren', 5)) play('arty_siren', { pos: { x, y: 6, z } }); }); on('arty:found', () => play('ping'));
   on('wave:warn', () => { play('radio_warn'); }); on('wave:start', d => { boss = !!d.boss; play(boss ? 'radio_boss' : 'radio_start'); }); on('wave:clear', () => { boss = false; later(.5, 'radio_clear'); score.set('build', { sting: 'clear' }); });
   on('view', ({ view }) => play(view === 'tactical' ? 'view_tac' : 'view_fps')); on('mode', ({ mode }) => { if (mode === 'infil') { coreDead = boss = brown = wasDead = false; play('dive'); } else if (mode === 'menu') coreDead = boss = false; });
   on('explosion', ({ pos, radius = 5, kind }) => {
