@@ -52,7 +52,7 @@ export function createPlayer(G) {
       if (P.hp <= 0) die(src);
     },
     respawn(pos) {
-      P.pos.copy(pos ?? home(tmp)); P.vel.set(0, 0, 0); P.hp = P.maxHp; P.alive = true; P.respawnIn = deadT = 0; safe = PROTECT; clearMotion(); face();
+      const back = pos ? null : G.palace?.rally?.(tmp); P.pos.copy(pos ?? back ?? home(tmp)); if (back) G.palace.refill(); P.vel.set(0, 0, 0); P.hp = P.maxHp; P.alive = true; P.respawnIn = deadT = 0; safe = PROTECT; clearMotion(); face();
       G.bus.emit('player:spawn', { pos: P.pos });
     },
     reset() {

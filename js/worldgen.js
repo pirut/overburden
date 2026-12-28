@@ -47,13 +47,13 @@ export const TIERS = {
 // ---------------------------------------------------------------- the world object: seeded constants and memoised lattices
 // Three to five of the eight neighbours, unevenly: never all on one side, never a perfect cross.
 function pickGates(rnd) { for (;;) { const g = [], n = rnd() < .36 ? 3 : rnd() < .88 ? 4 : 5; while (g.length < n) { const k = rnd() * 8 | 0; if (!g.includes(k)) g.push(k); } g.sort((a, b) => a - b); const gaps = g.map((k, i) => (g[(i + 1) % n] - k + 8) % 8); if (Math.max(...gaps) > 4 || gaps.filter(v => v === 1).length > n - 3 || gaps.every(v => v === 2)) continue; return g; } }
-export function makeWorld(seed, salt = 0, gen = 4) { // gen 1: worlds saved before roads learned to wander; 2: before the factory needed the room; 3: before anybody lived here
+export function makeWorld(seed, salt = 0, gen = 4, cap = null, busy = []) { // gen 1: worlds saved before roads learned to wander; 2: before the factory needed the room; 3: before anybody lived here
   const s = mix(seed, salt * 7919), rnd = seeded(s), W = { seed: seed >>> 0, salt, s, gen, nodes: new Map(), sunA: rnd() * TAU, off: [rnd() * 250, rnd() * 250, rnd() * 250, rnd() * 250], sites: new Map(), regions: new Map(), edges: new Map(), cuts: [], start: rnd() * 6 | 0, dirI: rnd() < .5 ? 1 : 5, dirJ: rnd() < .5 ? 2 : 4, strike: rnd() * TAU };
   const n = 3 + (rnd() * 3 | 0), ring = [0, 1, 2, 3, 4, 5, 6, 7]; // which of the eight neighbours get a gate into home
   const gates = gen > 1 ? pickGates(rnd) : n === 5 ? (() => { const a = rnd() * 2 | 0, g = [a, a + 2, a + 4, a + 6]; g.push((g[rnd() * 4 | 0] + 1) % 8); return g; })() : n === 4 ? (() => { const a = rnd() * 2 | 0; return [a, a + 2, a + 4, a + 6]; })() : (() => { const a = rnd() * 8 | 0; return [a, a + 3, a + 5].map(v => v % 8); })();
   W.gateDirs = gates.sort((a, b) => a - b); W.ringLink = ring.map(k => { if (gates.includes(k)) return -1; for (let d = 1; d < 8; d++) { const a = gates.includes((k + d) % 8), b = gates.includes((k + 8 - d) % 8); if (a || b) return a && (!b || mix(s, k) & 1) ? (k + 1) % 8 : (k + 7) % 8; } return 0; });
   W.vistas = []; for (const k of [0, 2, 4, 6, 1, 3, 5, 7].sort((a, b) => mix(s, a + 50) - mix(s, b + 50))) { if (W.vistas.length >= 3) break; const [i, j] = RING[k], r = region(W, i, j), a = datan2(r.z, r.x); if (r.kind === 'lake' || W.vistas.some(v => abs(wrapA(v.a - a)) < .7)) continue; r.tall ??= TALL[(W.vistas.length + (s >>> 5)) % 3]; r.place = 0; W.vistas.push({ a, x: r.x, z: r.z, r }); }
-  return W;
+  W.cap = null; seatOf(W, cap, busy); return W;
 }
 export const RING = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]]; // clockwise from east; +z is south
 export const WINDS = ['East', 'South-east', 'South', 'South-west', 'West', 'North-west', 'North', 'North-east'];
@@ -83,7 +83,7 @@ export function region(W, i, j) {
   if (home) { if (W.gen > 2) blob(g, rnd, 84 + 8 * rnd(), .09, 80, 97); else blob(g, rnd, 60 + 8 * rnd(), .115, 56, 75); } else blob(g, rnd, u < .2 ? 42 + 14 * rnd() : u < .36 ? 19 + 6 * rnd() : 26 + 16 * rnd(), .14, 15, 70);
   g.biome = biomeWeights(W, siteList(W, g.x, g.z, g.x, g.z), g.x, g.z);
   const q = rnd(); g.kind = home ? 'home' : q < .10 && g.r > 22 ? 'lake' : q < .72 ? 'camp' : q < .86 ? 'works' : 'wild'; if (!home && max(abs(i), abs(j)) === 1 && g.kind !== 'lake') g.kind = 'camp'; g.tall = !home && g.r > 24 && g.kind !== 'lake' && rnd() < .12 ? TALL[rnd() * 3 | 0] : null; g.place = !home && !g.tall && g.r > 21 && g.kind !== 'lake' && rnd() < .72 ? 1 : 0; // place = a spot worth finding, of the biome's own kind
-  if (W.gen > 3 && !home) settle(W, g);
+  if (W.gen > 3 && !home) settle(W, g); if (W.cap && W.cap[0] === i && W.cap[1] === j) crown(W, g);
   if (W.regions.size > 3000) W.regions.clear(); W.regions.set(k, g); return g;
 }
 // Where people live. g.town: 1 town, 2 city. g.lake: built round a lake of its own. A town is close to home, a lake town and two more come
@@ -97,6 +97,20 @@ function settle(W, g) {
   if (!kind) return; g.kind = 'town'; g.town = kind; g.lake = kind === 1 && lake && wet ? 1 : 0; g.tall = null; g.place = 0; g.level = clamp(kind === 2 ? g.level + 1 : g.level, 1, 5); const q = seeded(h); blob(g, q, kind === 2 ? 78 + 8 * q() : g.lake ? 62 + 6 * q() : 56 + 8 * q(), kind === 2 ? .07 : .09, 44, 94);
   const L = g.lake ? LAKES : TOWNS, n = W.s % L.length; g.name = L[mod(n + g.i + g.j * (g.lake ? 4 : 6), L.length)];
 }
+// The capital: one region about a kilometre out, whatever the dice said about it, with the palace on its square. A saved game that never
+// had one gets it too, away from everything its player has built (busy: [x, z]). Two roads through it and at most one more, so that
+// there is a side without any for the palace.
+export const CAPITAL = 'Vantopol';
+function seatOf(W, cap, busy) {
+  const cells = []; for (let n = 4; n < 7; n++) { const c = []; for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) if (max(abs(i), abs(j)) === n && abs(i) + abs(j) <= n + 2) c.push([i, j]); c.sort((a, b) => hash2(W.s ^ 0x3caf, a[0], a[1]) - hash2(W.s ^ 0x3caf, b[0], b[1])); cells.push(...c); }
+  for (const c of Array.isArray(cap) ? [cap] : cells) { const x = c[0] * REGION, z = c[1] * REGION; if (!cap && busy.some(b => abs(b[0] - x) < 400 && abs(b[1] - z) < 400)) continue; W.regions.delete(ikey(c[0], c[1])); W.nodes.clear(); W.edges.clear(); W.cap = [c[0], c[1]]; if (cap || roomy(W, c)) return; W.regions.delete(ikey(c[0], c[1])); W.nodes.clear(); W.edges.clear(); W.cap = null; }
+}
+// Nothing may drive through the president's house: 100 m behind the road and 45 to either side
+function roomy(W, c) {
+  const g = region(W, c[0], c[1]), n = node(W, c[0], c[1]); if (n.forks.size > 1) return false; const l = hypot(g.x - n.x, g.z - n.z), ux = (g.x - n.x) / l, uz = (g.z - n.z) / l;
+  return edgesOf(W, c[0], c[1]).every(e => e.pts.every(([x, z]) => { const a = (x - n.x) * ux + (z - n.z) * uz, b = (x - n.x) * -uz + (z - n.z) * ux; return !(a > 9 && a < 100 && abs(b) < 45); }));
+}
+function crown(W, g) { g.kind = 'town'; g.town = 2; g.capital = 1; g.lake = 0; g.tall = null; g.place = 0; g.level = 5; g.name = CAPITAL; g.x = g.i * REGION + (g.x - g.i * REGION) * .4; g.z = g.j * REGION + (g.z - g.j * REGION) * .4; blob(g, seeded(hash2(W.s ^ 0x1ca9, g.i, g.j)), 91, .045, 85, 94); }
 // The lake of a lake town: on the far side of the basin from the road, reaching almost to it. {x, z, r}
 export function lakeOf(W, g) { if (g.lk) return g.lk; const n = node(W, g.i, g.j), dx = g.x - n.x, dz = g.z - n.z, l = hypot(dx, dz) || 1, r = g.r * .60; const d = 17 + r; return g.lk = { x: n.x + dx / l * d, z: n.z + dz / l * d, r }; }
 // Where region (i,j) sends its road towards home.
@@ -108,8 +122,8 @@ function spline(P, step = 5) { const o = []; for (let i = 0; i < P.length - 1; i
 export function node(W, i, j) {
   const k = ikey(i, j); let o = W.nodes.get(k); if (o) return o; const g = region(W, i, j), near = i || j ? [[1, 0], [-1, 0], [0, 1], [0, -1]] : W.gateDirs.map(d => RING[d]); if (max(abs(i), abs(j)) === 1 && abs(i) + abs(j) === 2) near.push([-i, -j]); const rnd = seeded(hash2(W.s ^ 0x4b1d, i, j)), R = (a, b) => a + (b - a) * rnd();
   const L = near.filter(([a, b]) => linked(W, [i, j], [i + a, j + b])).map(([a, b]) => { const q = region(W, i + a, j + b), l = hypot(q.x - g.x, q.z - g.z) || 1; return { k: ikey(i + a, j + b), x: (q.x - g.x) / l, z: (q.z - g.z) / l }; }); let A = L[0], B = null, bs = 2; for (const p of L) for (const q of L) if (p.k < q.k) { const s = p.x * q.x + p.z * q.z + rnd() * .5; if (s < bs) { bs = s; A = p; B = q; } }
-  let tx = A ? A.x - (B?.x ?? 0) : 1, tz = A ? A.z - (B?.z ?? 0) : 0; const tl = hypot(tx, tz) || 1, w = R(-.22, .22); tx /= tl; tz /= tl; [tx, tz] = [tx * dcos(w) - tz * dsin(w), tx * dsin(w) + tz * dcos(w)]; let side = rnd() < .5 ? 1 : -1; const bend = B ? (A.x + B.x) * -tz + (A.z + B.z) * tx : 0; if (abs(bend) > .35) side = Math.sign(bend); // the inside of the bend
-  const off = side * (g.home ? R(23, 30) : g.kind === 'lake' ? g.rMax + 2 : g.lake ? g.r * R(.30, .40) : g.town ? g.r * R(.26, .34) : g.r * R(.05, .4)); o = { x: g.x - tz * off, z: g.z + tx * off, tx, tz, main: [A?.k, B?.k], forks: new Map() }; for (const p of L) if (p !== A && p !== B) { let s = (p.x * tx + p.z * tz > (rnd() - .5) * .5 ? 1 : -1) * R(g.home ? 20 : 12, g.home ? 46 : 26); const far = g.home ? 30 : 16; for (const v of o.forks.values()) if (abs(v - s) < far) s = v + (v > 0 ? 1 : -1) * far * (abs(v) > far * 1.4 ? -3 : 1); o.forks.set(p.k, s); }
+  let tx = A ? A.x - (B?.x ?? 0) : 1, tz = A ? A.z - (B?.z ?? 0) : 0; const tl = hypot(tx, tz) || 1, w = R(-.22, .22); tx /= tl; tz /= tl; [tx, tz] = [tx * dcos(w) - tz * dsin(w), tx * dsin(w) + tz * dcos(w)]; let side = rnd() < .5 ? 1 : -1; const bend = B ? (A.x + B.x) * -tz + (A.z + B.z) * tx : 0; if (abs(bend) > .35) side = Math.sign(bend); /* the inside of the bend */ if (g.capital) for (const p of L) if (p !== A && p !== B) side = p.x * -tz + p.z * tx > 0 ? 1 : -1;
+  const off = side * (g.home ? R(23, 30) : g.kind === 'lake' ? g.rMax + 2 : g.lake ? g.r * R(.30, .40) : g.capital ? g.r * .36 : g.town ? g.r * R(.26, .34) : g.r * R(.05, .4)); o = { x: g.x - tz * off, z: g.z + tx * off, tx, tz, main: [A?.k, B?.k], forks: new Map() }; for (const p of L) if (p !== A && p !== B) { let s = (p.x * tx + p.z * tz > (rnd() - .5) * .5 ? 1 : -1) * R(g.home ? 20 : 12, g.home ? 46 : 26); const far = g.home ? 30 : 16; for (const v of o.forks.values()) if (abs(v - s) < far) s = v + (v > 0 ? 1 : -1) * far * (abs(v) > far * 1.4 ? -3 : 1); o.forks.set(p.k, s); }
   if (W.nodes.size > 3000) W.nodes.clear(); W.nodes.set(k, o); return o;
 }
 // How a road leaves a node towards a point: from where, and in which direction.

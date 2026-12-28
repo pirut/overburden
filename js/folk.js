@@ -64,7 +64,7 @@ export function createFolk(G) {
   const near = (x, z, r) => town && hypot(town.x - x, town.z - z) < r; const alarm = s => { hush = max(hush, now() + s); was = now(); };
   G.bus.on('shot', d => { if (town && near(G.player.pos.x, G.player.pos.z, 95) && (d.loud ?? 60) > 22) alarm(CALM); }); G.bus.on('explosion', ({ pos }) => { if (pos && near(pos.x, pos.z, 95)) alarm(CALM); }); G.bus.on('arty:warn', ({ x, z }) => { if (near(x, z, 90)) alarm(CALM); });
   return {
-    list, get line() { return line; }, get town() { return town; }, get scared() { return hush > now(); }, spots, doors, alarm, reset() { leave(); hush = 0; saidAt = -9; told.clear(); calmed = false; },
+    dress() { if (!clothes) dressUp(); }, list, get line() { return line; }, get town() { return town; }, get scared() { return hush > now(); }, spots, doors, alarm, reset() { leave(); hush = 0; saidAt = -9; told.clear(); calmed = false; },
     paint(people, rig, frustum, lod, dt) { if (!town) return; const cam = G.camera.position; for (const e of list) { if (e.mode === 'in' || !e.outfit) continue; ball.center.copy(b.set(e.pos.x, e.pos.y + .9, e.pos.z)); ball.radius = 1.5; const d2 = cam.distanceToSquared(e.pos); if (d2 > 120 * 120) continue; e.vis = frustum.intersectsSphere(ball); e.late += dt; e.skip = (e.skip + 1) % 6; if (e.vis || d2 < 400 ? d2 < 900 || e.skip % 2 === 0 : e.skip === 0) { rig.pose(e, e.late); e.late = 0; } if (e.vis || d2 < 500) people.put(e, lod(d2)); } },
     update(dt) {
       if (S.mode !== 'play' || dt <= 0) { if (S.mode === 'menu' && town) leave(); return; }

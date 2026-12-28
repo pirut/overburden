@@ -113,12 +113,12 @@ export function createWaves(G) {
       FIN = null; queue = []; elapsed = 0; if (won) { spent = false; plan = null; beat = new Set(); S.phase = 'build'; S.timer = 150; W.remaining = 0; preview(); G.bus.emit('phase', { phase: 'build' }); }
     }, get last() { return !!FIN; }, beaten: id => beat.has(id), get sets() { return [...beat]; }, set sets(v) { beat = new Set(Array.isArray(v) ? v : []); }, get hard() { return hard(); },
     callEarly() {
-      if (G.auth === false || S.mode !== 'play' || S.phase !== 'build' || G.enemies.ready === false) return false; const bonus = Math.round(Math.max(0, S.timer) * C.earlyBonus / 10) * 10; if (bonus > 0) G.streaks.add?.(bonus, 'Called early', 'bonus'); start(); return true;
+      if (G.auth === false || S.mode !== 'play' || S.phase !== 'build' || G.palace?.active || G.enemies.ready === false) return false; const bonus = Math.round(Math.max(0, S.timer) * C.earlyBonus / 10) * 10; if (bonus > 0) G.streaks.add?.(bonus, 'Called early', 'bonus'); start(); return true;
     },
     update(dt) {
       if (G.auth === false || dt <= 0) return;
       if (S.phase === 'build') {
-        if ((replan -= dt) <= 0) { replan = 3; preview(); } S.timer -= dt;
+        if ((replan -= dt) <= 0) { replan = 3; preview(); } if (G.palace?.active) { S.timer = Math.max(S.timer, 60); return; } S.timer -= dt; // everybody he has left is standing in front of his house
         if (!warned && S.timer <= 20) { warned = true; for (const i of plan.gates) { const g = gatesOf()[i]; if (g) G.enemies.nav?.prepare?.(g.x, g.z, 40); } G.bus.emit('wave:warn', { wave: W.next.wave, timer: Math.max(0, S.timer), boss: W.next.boss, name: W.next.name, set: W.next.set, mood: setOf(plan)?.mood }); }
         if (S.timer <= 0 && G.enemies.ready !== false) start(); return; // nobody marches before his body has loaded
       }

@@ -44,7 +44,7 @@ export function createTowns(G) {
     load(d) { free.clear(); runs = []; for (const t of Array.isArray(d?.free) ? d.free : []) if (t && typeof t.id === 'string' && Number.isFinite(t.x) && Number.isFinite(t.z)) free.set(t.id, { ...t, name: String(t.name ?? 'The town').slice(0, 30), t: max(5, +t.t || 60) }); seen = !!d?.seen; first = d?.first !== false; },
     update(dt) {
       if (S.mode !== 'play') return; if (G.auth) { for (const t of free.values()) if ((t.t -= dt) <= 0) { t.t = EVERY; give(t); } if (runs.length) runs = runs.filter(r => drive(r, dt)); }
-      if ((look -= dt) > 0) return; look = 1; const w = G.enemies?.upstairs?.where?.(G.player); if (w?.h && w.f === 2) say('t_roof', 2); if (seen && G.enemies.list.some(e => e.up?.perch && !e.dead && e.sq?.alert && e.td < 70)) say('t_up', 1);
+      if ((look -= dt) > 0) return; look = 1; const w = G.enemies?.upstairs?.where?.(G.player); if (w?.h && !w.h.palace && w.f === 2) say('t_roof', 2); if (seen && G.enemies.list.some(e => e.up?.perch && !e.dead && e.sq?.alert && e.td < 70)) say('t_up', 1);
       if (!seen) { const p = G.player?.pos, c = p && (G.world.camps ?? []).find(q => q.town && !q.cleared && hypot(q.x - p.x, q.z - p.z) < 85); if (c) { seen = true; say('t_see', .5); } }
     },
   };

@@ -4,10 +4,10 @@ import { createFactoryPanels } from './ui-factory.js';
 import { createBench } from './ui-bench.js';
 import { el, svg, glyph, gun, item, icon, key, text, html, show, cls, css, attr, tr, num, N, S, O, clamp } from './ui-kit.js';
 
-// The road to a win in six steps, wherever it needs showing.
+// The road to a win in seven steps, wherever it needs showing.
 export function createPlan(G, c = '') {
-  const items = ['camp', 'road', 'grip', 'guard', 'mast', 'air'].map((id, i) => { const n = el('b', 'pn', String(i + 1)), t = el('span', 'pt'), s = el('span', 'ps'), e = el('li', '', n, el('div', '', t, s)); return { e, n, t, s }; }), box = el('ol', `plan ${c}`, ...items.map(q => q.e));
-  return { el: box, update() { const P = G.finale?.plan; show(box, !!P); if (P) P.forEach((p, i) => { const q = items[i]; html(q.n, p.done ? glyph('check') : String(i + 1)); text(q.t, p.text); text(q.s, p.note ?? ''); show(q.s, p.note); cls(q.e, 'done', p.done); cls(q.e, 'now', p.now); }); } };
+  const items = ['camp', 'road', 'grip', 'guard', 'mast', 'air', 'palace'].map((id, i) => { const n = el('b', 'pn', String(i + 1)), t = el('span', 'pt'), s = el('span', 'ps'), e = el('li', '', n, el('div', '', t, s)); return { e, n, t, s }; }), box = el('ol', `plan ${c}`, ...items.map(q => q.e));
+  return { el: box, update() { const P = G.finale?.plan; show(box, !!P); if (P) items.forEach((q, i) => { const p = P[i]; show(q.e, !!p); if (!p) return; html(q.n, p.done ? glyph('check') : String(i + 1)); text(q.t, p.text); text(q.s, p.note ?? ''); show(q.s, p.note); cls(q.e, 'done', p.done); cls(q.e, 'now', p.now); }); } };
 }
 
 export function createPanels(G, U) {
@@ -65,7 +65,7 @@ export function createPanels(G, U) {
   const aText = el('p'), aFacts = el('dl', 'stats'), aGo = btn('btn main', () => { if (G.finale.start()) U.close(); }, 'Go on the air'), aNot = btn('btn', () => U.close(), 'Not yet'), aWhy = el('p', 'note2'), airEl = el('section', 'side air', el('header', '', el('h2', '', 'Go on the air'), closer()), aText, aFacts, aWhy, el('div', 'line', aGo, aNot)); aGo.dataset.focus = '';
   const air = { el: airEl, open() { air.update(); }, update() {
     const A = G.finale, r = G.story.regime, grip = Math.ceil(r.stability), why = A.why(), short = Math.max(0, C.BUILDINGS.transmitter.power - N(A.spare)), left = Math.round(A.left);
-    text(aText, `The country hears that ${r.short.replace(/^The /, 'the ')} has resigned, and starts to believe it. Everyone he has left comes to stop you, and they keep coming until it is over. Hold until he reaches 0%.`);
+    text(aText, `The country hears that ${r.short.replace(/^The /, 'the ')} has resigned, and starts to believe it. Everyone he has left comes to stop you, and they keep coming until it is over. ${G.finale.hold() ? `Hold until he reaches ${G.finale.hold()}%. After that somebody has to go and see him.` : 'Hold until he reaches 0%.'}`);
     const rows = [['His grip now', `${grip}%`], ['Time on the air', `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`], ['Spare power', `${Math.max(0, Math.round(N(A.spare)))} of ${C.BUILDINGS.transmitter.power} kW`]]; const sig = JSON.stringify(rows); if (aFacts._s2 !== sig) { aFacts._s2 = sig; aFacts.replaceChildren(...rows.map(([k, v]) => el('div', '', el('dt', '', k), el('dd', '', v)))); }
     text(aWhy, why || (short > 5 ? 'You are short of power. The broadcast slows down, and so does everything else. Add generators first.' : grip > C.FINALE.floor ? `Holding assaults and clearing camps still brings him down, to ${C.FINALE.floor}% at the lowest. That makes this shorter.` : 'He is as weak as he will get. This is the moment.')); cls(aWhy, 'bad', !!why || short > 5); aGo.disabled = !!why; } };
 

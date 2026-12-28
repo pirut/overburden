@@ -559,6 +559,7 @@ export const COMMAND = {
 
 // The way out. Holding assaults and clearing camps loosens the regime's grip down to `floor`; the transmitter does the rest.
 export const FINALE = {
+  hold: 5,                              // percent he keeps however long you talk: for the rest you have to go and see him
   floor: 25, rally: 20,                 // percent he keeps for as long as nobody has told the country
   perPercent: 20,            // seconds on the air for every percent he has left
   stages: [                  // parts it has to be fed, one stage after another

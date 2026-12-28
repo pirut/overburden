@@ -22,6 +22,26 @@ export const OPEN = (() => {
 })();
 // Blocks: the roofs are flat. z of the doors on the street and of the stairheads above them, and how high the roof is.
 const flat = (hw, hd, h, doors) => ({ solids: [[0, 0, hw, hd, -.4, h + .06], [hw - .15, 0, .15, hd, h, h + .64], [.15 - hw, 0, .15, hd, h, h + .64], [0, hd - .15, hw, .15, h, h + .64], [0, .15 - hd, hw, .15, h, h + .64], ...doors.map(z => [-1, z, 1.6, 1.35, h, h + 2.2])], flat: { y: h + .06, doors, hw, hd } });
+// The president's house. Same bargain as OPEN: these numbers are the walls you see and the walls that stop you. x is the front, the ground
+// floor lies F1 above the square and the floor with his office F2. Wings and pavilions are solid. Boxes: [x0, x1, z0, z1, y0, y1].
+export const PALACE = (() => {
+  const F1 = 2.4, F2 = 8.2, H = 13.6, both = L => [...L, ...L.map(([a, b, c, d, e, f]) => [a, b, -d, -c, e, f])], walls = [], steps = [], N = 17;
+  walls.push(...both([[8.6, 9, 1.7, 10.8, F1, 7.9], [-8.6, 8.6, 10.4, 10.8, F1, H], [1.6, 1.9, 1, 10.4, F2, H]]), [-9, -8.6, -10.8, 10.8, F1, H], [8.6, 9, -1.7, 1.7, 6.6, 7.9], [1.6, 1.9, -1, 1, 10.9, H], [8.6, 9, -.9, .9, 11, H]);
+  for (const [a, b, w] of [[.9, 3.25], [3.25, 4.75, 1], [4.75, 6.85], [6.85, 8.35, 1], [8.35, 10.8]]) walls.push(...both(w ? [[8.6, 9, a, b, F2, 9.05], [8.6, 9, a, b, 11.8, H]] : [[8.6, 9, a, b, F2, H]]));
+  const slabs = [[-9, 9, -10.8, 10.8, -.4, F1], [9, 15.6, -13.4, 13.4, -.4, F1], [-.1, 8.6, -10.4, 10.4, 7.9, F2], [-8.6, -.1, 5.8, 10.4, 7.9, F2], [-8.6, -.1, -10.4, -5.8, 7.9, F2], [9, 12, -5, 5, 7.9, F2], [-9, 9, -10.8, 10.8, H, 14.1], [-8.6, -4.2, -5.8, 5.8, F1, 5.8]];
+  for (let i = 0; i < 11; i++) steps.push([15.6 + .38 * i, 15.6 + .38 * (i + 1), -13.4, 13.4, -.4, F1 - .2 * (i + 1)]); for (let i = 0; i < N; i++) steps.push([2.2 - .4 * i, 2.6 - .4 * i, -2.2, 2.2, F1, F1 + .2 * (i + 1)]);
+  for (const s of [-1, 1]) for (let i = 0; i < 12; i++) { const h = 5.8 + .2 * (i + 1), z = [3.2 * s, 5.6 * s].sort((a, b) => a - b); steps.push([-4.2 + .35 * i, -3.85 + .35 * i, ...z, h - .34, h]); }
+  const rails = [[-.16, -.06, -3.15, 3.15, F2, 9.2], ...both([[-8.6, -.1, 5.72, 5.82, F2, 9.2], [-4.32, -4.22, 2.25, 3.15, 5.8, 6.8], [9, 12, 4.9, 5, F2, 9.2]]), [11.9, 12, -5, 5, F2, 9.2]];
+  const things = [...both([[4.4, 5.4, 4.2, 6.8, F1, 3.5], [-3, -2.2, 8.9, 10.2, F1, 2.9]]), [4.4, 6.5, 6.9, 7.8, F2, 9], [4.2, 6, -8.8, -4.8, F2, 8.98], [6.9, 7.8, -3.6, -1.7, F2, 8.7], [1.9, 2.35, 3, 6, F2, 10.4]];
+  const mass = both([[-9, 9, 10.8, 37, -.4, 14.1], [-10, 13, 24.5, 37.5, -.4, 16.4]]); mass.push([9, 16, -12.4, 12.4, H, 16]);
+  const pillars = [-5, -.5, 4.2].flatMap(x => [-7.3, 7.3].map(z => [x, z, .42, F1, 7.9])), columns = [2.2, 5.2, 8.2, 11.2].flatMap(z => [-z, z]).map(z => [14.4, z, .8, F1, H]), busts = [[7.6, 3.2, .36, F1, 4.3], [7.6, -3.2, .36, F1, 4.3]];
+  const box = ([a, b, c, d, y0, y1], stand) => [(a + b) / 2, (c + d) / 2, (b - a) / 2, (d - c) / 2, y0, y1, stand], solids = [...[...walls, ...rails].map(b => box(b, 0)), ...[...slabs, ...steps, ...things, ...mass].map(b => box(b, 1)), ...[...pillars, ...columns, ...busts].map(q => post(...q)), post(-1, 0, 9.3, 14.1, 23.4), post(-1, 0, 7.8, 23.4, 32)];
+  // Who stands where: at the windows and on the balcony while you are outside; in the hall, on the stairs and above them; with him.
+  return { F1, F2, H, walls, slabs, steps, rails, things, mass, pillars, columns, busts, solids, hw: 9, hd: 10.8, door: [8.8, 0], desk: [5.4, 7.4], him: [5.4, 8.7, F2],
+    windows: [[7.8, 4, F2, 0], [7.8, -7.6, F2, 0], [11.2, 3.2, F2, 0], [7.8, -4, F2, 0], [7.8, 7.6, F2, 0], [11.2, -3.2, F2, 0]],
+    hall: [[3.7, 5.4, F1, 0], [3.7, -5.4, F1, 0], [-1.7, 8.2, F1, 0], [-1.7, -8.2, F1, 0], [-6.2, 7.4, F1, 0], [-6.2, -7.4, F1, 0], [-6.4, 1.5, 5.8, 0], [-6.4, -1.5, 5.8, 0], [-2.6, 6.7, F2, 3], [-2.6, -6.7, F2, 1], [-6.6, 6.7, F2, 3], [-6.6, -6.7, F2, 1]], office: [[4.9, -3, F2, 1], [3, 5, F2, 3], [7.5, 5.2, F2, 3]],
+    way: s => [[4, 0, F1], [2.9, 0, F1], [-4.9, 0, 5.8], [-6.3, 1.5 * s, 5.8], [-6.2, 4.4 * s, 5.8], [-4.7, 4.4 * s, 5.8], [.5, 4.4 * s, F2], [.8, .6 * s, F2], [2.9, 0, F2]] };
+})();
 export const PROPS = {
   truck: { rad: 5.6, solids: [[-.2, 0, 4.7, 2.6, 0, 3.7], [2.8, -1.1, 1.1, 1.1, 3.4, 5.1]] }, container: { rad: 3.4, solids: [[0, 0, 3.05, 1.22, 0, 2.65, 1]] }, crate: { rad: .8, solids: [[0, 0, .52, .52, 0, .82, 1]] }, 
   reel: { rad: 1.3, solids: [[0, 0, 1.18, .58, 0, 2.4]] }, reelflat: { rad: 1.3, solids: [[0, 0, 1.05, 1.05, 0, 1.1, 1]] }, pipe: { rad: 3.6, solids: [[-2.4, 0, 1.2, .72, -1, 1.12, 1], [0, 0, 1.2, .72, -1, 1.06, 1], [2.4, 0, 1.2, .72, -1, 1, 1]] }, mast: { rad: 1.2, solids: [[0, 0, .75, .75, 0, .62, 1], [0, 0, .32, .32, .6, 12.5]] },
@@ -91,6 +111,8 @@ export const PROPS = {
   car_a: { src: 'town', rad: 2.1, solids: [[0, 0, 2, .78, 0, .95, 1], [-.3, 0, .8, .68, .9, 1.45, 1]] }, car_b: { src: 'town', rad: 2.1, solids: [[0, 0, 2, .78, 0, .95, 1], [-.3, 0, .8, .68, .9, 1.45, 1]] }, car_c: { src: 'town', rad: 2.1, solids: [[0, 0, 2, .78, 0, .95, 1], [-.3, 0, .8, .68, .9, 1.45, 1]] },
   bus_stop: { src: 'town', rad: 2.2, solids: [[-.7, 0, .07, 1.85, 0, 2.3], [-.4, 0, .22, 1.5, 0, .53, 1]] }, picket: { src: 'town', rad: 1.9, thin: 1, surf: 'wood', solids: [[-.02, 0, .07, 1.8, 0, 1.05]] }, bins: { src: 'town', rad: 1.5, solids: [[0, 0, .55, 1.45, 0, 1.2, 1]] }, pave: { src: 'town', rad: 0, far: 190, solids: [] }, kerb: { src: 'town', rad: 0, far: 150, solids: [] },
   pier: { src: 'town', rad: 6, far: 300, surf: 'wood', solids: [[0, 0, 1.12, 6, .1, .3, 1]] }, boat: { src: 'town', rad: 2, surf: 'wood', solids: [[0, 0, 2.1, .7, -.1, .5, 1]] }, boat_b: { src: 'town', rad: 2, surf: 'wood', solids: [[0, 0, 2.1, .7, -.1, .5, 1]] }, fish_rack: { src: 'town', rad: 2, thin: 1, surf: 'wood', solids: [[0, 0, .5, 1.95, 0, 1.4]] }, fish_net: { src: 'town', rad: 2, thin: 1, surf: 'soft', solids: [[0, 0, .08, 2, 0, 2]] },
+  palace: { src: 'town', big: 1, plan: [11.5, 38], rad: 39, far: 1500, surf: 'rock', solids: PALACE.solids, palace: PALACE }, palace_shut: { src: 'town', rad: .1, far: 420, surf: 'wood', solids: [[0, 0, .16, 1.7, 0, 4.2]] }, palace_ajar: { src: 'town', rad: .1, far: 420, solids: [] },
+  railing: { src: 'town', rad: 2, far: 320, thin: 1, solids: [[0, 0, .06, 2, 0, 2.5]] }, standard: { src: 'town', rad: .6, far: 420, solids: [post(0, 0, .3, 0, 1), post(0, 0, .1, 1, 9)] },
   town_sign: { rad: .9, surf: 'wood', solids: [[0, 0, .08, 1.35, .9, 2.6]] },
   // --- advertising (billboards.js hangs the pictures). Faces +X and -X, 8 x 4 m with its middle 5.4 m up; the poster 1.3 x 1.95 at 1.75
   billboard: { rad: 3.4, solids: [...[-2.5, 2.5].map(z => post(0, z, .2, -2.4, 3.4)), [0, 0, .24, 4.1, 3.3, 7.5]] }, poster: { rad: .9, surf: 'wood', solids: [[0, 0, .08, .78, .45, 2.95]] },

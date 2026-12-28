@@ -7,12 +7,12 @@ import * as THREE from 'three';
 import { textures, need, layerData, touch, rng, S, L } from './biomeprops-tex.js';
 import { BKit } from './buildingmodels.js';
 
-export const KIND = { SOLID: 0, LEAF: 1, STONE: 2, FAR: 3, LAMP: 4, PAINT: 5, WINDOW: 6 }, COVER = { none: 0, snow: 1, moss: 2, sand: 3, ash: 4, local: 5, drift: 6 }; // local = whatever falls here: uPLocal = [cover, how much]; drift = that too, but moss is kept off it
+export const KIND = { SOLID: 0, LEAF: 1, STONE: 2, FAR: 3, LAMP: 4, PAINT: 5, WINDOW: 6, ROOM: 7 }, COVER = { none: 0, snow: 1, moss: 2, sand: 3, ash: 4, local: 5, drift: 6 }; // local = whatever falls here: uPLocal = [cover, how much]; drift = that too, but moss is kept off it
 // Cells of L.parts as [u0, v0, u1, v1]
 const pc = (i, j, w = 1, h = 1) => [i / 4 + .004, j / 4 + .004, (i + w) / 4 - .004, (j + h) / 4 - .004];
 export const PART = { glass: pc(0, 0, 2), headlamp: pc(2, 0), tail: pc(3, 0), grille: pc(0, 1, 2), radio: pc(2, 1), map: pc(3, 1), logend: pc(0, 2), tyre: pc(1, 2), roller: pc(2, 2), black: pc(3, 2), lamp: pc(0, 3), marks: pc(1, 3) };
 // Drive these once a frame (biomeprops.js: updateProps). wet darkens and glosses everything, for rain.
-export const propUniforms = { uPTime: { value: 0 }, uPWind: { value: new THREE.Vector3(.8, .6, .4) }, uPWet: { value: 0 }, uPGlow: { value: 1 }, uPNight: { value: 0 }, uPLocal: { value: new THREE.Vector2(2, .5) } };
+export const propUniforms = { uPTime: { value: 0 }, uPWind: { value: new THREE.Vector3(.8, .6, .4) }, uPWet: { value: 0 }, uPGlow: { value: 1 }, uPNight: { value: 0 }, uPLocal: { value: new THREE.Vector2(2, .5) }, uPSeat: { value: new THREE.Vector2(1, 0) } }; // seat: cos and sin of the way the palace faces, for the lamps inside it
 const hook = { uniforms: {}, head: '', sun: '1.' };
 // The world may shade props by its own baked terrain shadow: head = GLSL declarations, sun = expression of (vec3 vWPos, vec3 wn). Call before the first draw.
 export function setPropSun(o) { Object.assign(hook, o); }
@@ -43,13 +43,14 @@ const VS = /* glsl */`
 `;
 const POSE = 'mat4 pim = PROP_IM; vec3 rp = position, rn = normal; propPose(rp, rn, pim); vPUv = uv; vFx = aFx; vSf = aSurf; vTint = aTint * aTint; vWNor = mat3(modelMatrix) * mat3(pim) * rn; vWPos = (modelMatrix * pim * vec4(rp, 1.)).xyz; vRel = vWPos - (modelMatrix * pim * vec4(0., 0., 0., 1.)).xyz + vPSeed * 7.;';
 const FS = /* glsl */`
-  precision highp sampler2DArray; uniform sampler2DArray uPTex, uPNrm; uniform float uPWet, uPGlow, uPNight; uniform vec2 uPLocal; varying vec4 vFx, vSf; varying vec3 vTint, vWNor, vWPos, vRel; varying vec2 vPUv; varying float vPSeed;
+  const vec4 LAMPS[9] = vec4[](vec4(-1.2, 10.7, 0., 1.7), vec4(5.6, 7.0, 0., .75), vec4(3.4, 6.4, 7.6, .8), vec4(3.4, 6.4, -7.6, .8), vec4(-5., 6.2, 8.4, .7), vec4(-5., 6.2, -8.4, .7), vec4(-6.8, 7.6, 0., .5), vec4(5.2, 12.2, 6., 1.25), vec4(5.2, 12.2, -5.5, 1.1));
+  precision highp sampler2DArray; uniform sampler2DArray uPTex, uPNrm; uniform float uPWet, uPGlow, uPNight; uniform vec2 uPLocal, uPSeat; varying vec4 vFx, vSf; varying vec3 vTint, vWNor, vWPos, vRel; varying vec2 vPUv; varying float vPSeed;
   float gRo, gMe, gAo; vec3 gBump, gEm; bool gLeaf; int gK;
   // Near: a crisp edge. Further off, where needles are finer than a pixel, the threshold is scattered so a spray thins out instead of clogging into a solid leaf.
   void propCut(vec4 t, vec2 dx, vec2 dy, float far) { float mip = .5 * log2(max(dot(dx, dx), dot(dy, dy)) * 262144.), n = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))); if (t.a * (1. + max(0., mip) * .07) < mix(.5, .16 + n * .72, smoothstep(.4, 2.2, mip) * far)) discard; }
 `;
 const ALBEDO = /* glsl */`
-  { gK = int(mod(vFx.w, 8.) + .5); int cov = int(vFx.w / 8. + .02); float ly = floor(vFx.z + .5); vec2 dx = dFdx(vPUv), dy = dFdy(vPUv); vec3 rx = dFdx(vRel), ry = dFdy(vRel), wn = normalize(vWNor); gLeaf = gK == 1 || gK == 3; if (!gl_FrontFacing && !gLeaf) wn = -wn;
+  { gK = int(mod(vFx.w, 8.) + .5); int cov = int(vFx.w / 8. + .02); float ly = floor(vFx.z + .5); vec2 dx = dFdx(vPUv), dy = dFdy(vPUv); vec3 rx = dFdx(vRel), ry = dFdy(vRel), wn = normalize(vWNor); bool room = gK == 7; if (room) gK = 0; gLeaf = gK == 1 || gK == 3; if (!gl_FrontFacing && !gLeaf) wn = -wn;
     vec4 t, m; gBump = vec3(0.); gEm = vec3(0.);
     if (gK == 2) {
       vec3 w = pow(abs(wn), vec3(5.)); w /= w.x + w.y + w.z; float q = vPUv.x; vec3 p = vRel * q; rx *= q; ry *= q; vec2 a = p.zy, b = p.xz, c = p.xy;
@@ -57,6 +58,7 @@ const ALBEDO = /* glsl */`
       vec4 na = textureGrad(uPNrm, vec3(a, ly), rx.zy, ry.zy), nb = textureGrad(uPNrm, vec3(b, ly), rx.xz, ry.xz), nc = textureGrad(uPNrm, vec3(c, ly), rx.xy, ry.xy); m = na * w.x + nb * w.y + nc * w.z;
       vec4 big = textureGrad(uPNrm, vec3(c * .13 + a.x * .11, ly), rx.xy * .13, ry.xy * .13); t.rgb *= .72 + big.a * .56; na = na * 2. - 1.; nb = nb * 2. - 1.; nc = nc * 2. - 1.; gBump = vec3(nb.x * w.y + nc.x * w.z, na.y * w.x + nc.y * w.z, na.x * w.x + nb.y * w.y) * 1.1;
     } else { t = textureGrad(uPTex, vec3(vPUv, ly), dx, dy); m = textureGrad(uPNrm, vec3(vPUv, ly), dx, dy); if (gLeaf) propCut(t, dx, dy, gK == 1 ? 1. : .45); gBump = vec3(m.xy * 2. - 1., 0.) * (ly == ${L.setts}. ? .55 : 1.15); if (ly == ${L.setts}.) t.rgb = mix(t.rgb, vec3(.30, .285, .255), .34); }
+    if (room && ly == ${L.cloth}.) { t.rgb = mix(t.rgb, textureLod(uPTex, vec3(vPUv, ly), 9.).rgb, .78); gBump *= .4; } // somebody paints this house every year
     vec3 col = t.rgb * vTint; gRo = clamp(vSf.y * (.55 + m.z * .7), .04, 1.); gMe = 0.; gAo = vSf.w * (gLeaf ? 1. : .55 + .45 * smoothstep(.0, .6, m.a));
     if (gK == 5) { float hold = smoothstep(vSf.x - .09, vSf.x + .09, t.a); vec3 pt = vTint * (.72 + .5 * t.a) * (.9 + .2 * m.a); col = mix(t.rgb * .85, pt, hold); col *= 1. - .35 * smoothstep(.16, .0, abs(t.a - vSf.x + .06)) * step(.02, vSf.x); gRo = mix(.9, vSf.y * (.8 + .4 * (1. - t.a)), hold); }
     else if (gK == 0) { gMe = vSf.x; if (ly == ${L.plaster}.) { float gone = smoothstep(1.2, 1.7, t.r / max(t.b, .01)) * (1. - smoothstep(.57, .70, texture(uPNrm, vec3(vec2(vRel.x + vRel.z + vPSeed * 7., vRel.y) * .061, ${L.rock}.)).a)); col = mix(col, vTint * vec3(.62, .605, .565), gone); gBump *= 1. - gone; 
@@ -75,6 +77,9 @@ const ALBEDO = /* glsl */`
       col = mix(col, cc, k); gRo = mix(gRo, cov == 1 ? .72 : .97, k); gMe *= 1. - k; gBump *= 1. - k * (cov == 1 ? .75 : .35); gAo = mix(gAo, max(gAo, .8), k * .6);
     }
     float wet = uPWet * (gLeaf ? .5 : 1.); col *= 1. - .42 * wet * smoothstep(-.4, .6, wn.y + .3); gRo = mix(gRo, gRo * .38, wet * smoothstep(-.1, .8, wn.y + (m.a - .5) * .4));
+    if (room) { // indoors in the palace, by its own lamps: the hall has its set and the office has another. Nothing here lights the outside of a wall
+      vec3 q = vRel - vPSeed * 7., n = vec3(wn.x * uPSeat.x - wn.z * uPSeat.y, wn.y, wn.x * uPSeat.y + wn.z * uPSeat.x), p = vec3(q.x * uPSeat.x - q.z * uPSeat.y, q.y, q.x * uPSeat.y + q.z * uPSeat.x);
+      if (abs(p.x) < 8.93 && abs(p.z) < 10.7) { bool off = p.y > 8.05 && p.x > 1.76; float s = off ? .10 : .07; for (int i = 0; i < 9; i++) { if (off != (i > 6)) continue; vec3 l = LAMPS[i].xyz - p; float d2 = dot(l, l); s += LAMPS[i].w * (.35 + .65 * max(0., dot(n, l) / sqrt(d2 + .01))) / (1. + d2 * .055); } gEm = col * vec3(1.12, .90, .64) * s; gAo *= .45; } }
     diffuseColor.rgb *= col; }`;
 const NORMAL = /* glsl */`
   { if (gLeaf) normal *= faceDirection; else if (gK == 2) normal = normalize(normal + (viewMatrix * vec4(gBump, 0.)).xyz); else {

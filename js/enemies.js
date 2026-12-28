@@ -276,7 +276,7 @@ export function createEnemies(G) {
         e.late += dt; e.skip = (e.skip + 1) % 6; if (e.vis && (d2 < 2000 * zoom || !e.soldier) ? true : e.vis ? e.skip % 2 === 0 : e.skip % 3 === 0) { // half rate beyond 45 m, a third when out of sight
           if (e.vehicle) ; else if (!e.soldier) M.poseDredge(e, e.late); else if (e.st !== A.DOWN) rig.pose(e, e.late); e.late = 0; } if (e.vehicle) { G.vehicles.pose(e, dt); continue; } if (e.vis && d2 < 320 * 320 * zoom) e.soldier ? draw(e, lodAt(d2 / zoom)) : M.put(e.k, e.P, false); extras(e);
       }
-      G.folk?.paint?.(people, rig, frustum, d => lodAt(d / zoom), dt);
+      G.folk?.paint?.(people, rig, frustum, d => lodAt(d / zoom), dt); G.palace?.paint?.(people, rig, frustum, d => lodAt(d / zoom), dt);
       shells(); fallen(dt); revealT = Math.max(0, revealT - dt); revealK += ((revealT > 0 ? 1 : 0) - revealK) * Math.min(1, dt * 4); M.end(revealK > .01 ? revealK : 0); people.end(revealK > .01 ? revealK : 0); ms = performance.now() - t0;
     },
   };

@@ -13,7 +13,8 @@ This is a long campaign, meant for dozens of hours, and it takes a very big fact
 3. Research along the marked road in the tech tree (T): 123 projects in 14 branches and 10 tiers, and 23 of them lead to the transmitter. The last tier has programmes you can repeat for as long as you like.
 4. Go out for what home does not have. Oil and bauxite are only found away from the base.
 5. Beat the six assaults he plans himself. The Presidential Guard comes last.
-6. Build the transmitter in five stages, give it 10 MW, and go on the air. Hold it until his grip reaches 0%.
+6. Build the transmitter in five stages, give it 10 MW, and go on the air. Hold it until his grip is down to 5%.
+7. He hears that he has resigned and disagrees. Go to the capital, take the palace, and let him sign.
 
 After that you can stop, or stay on and deal with whoever takes over. There are four difficulty levels.
 
@@ -167,6 +168,18 @@ A free town has people in it. They cross the square, stand at the stalls, talk t
 
 New games have towns. A saved game keeps the map it started with.
 
+### The capital
+
+Vantopol is about a kilometre from home and marked on the map from the start. Games saved before there was a capital get one too, somewhere you have built nothing. It is a city with a square twice the usual size, a statue to match, and the palace at the far end of it.
+
+The doors stay shut until the broadcast is over. After that nobody attacks your base any more, because everyone he has left is standing in front of his house.
+
+1. **The square.** Three lots of the Presidential Guard come out of the wings, with an armoured car and then a tank, and there are rifles at the windows and on the balcony. Get hit and you come back at the edge of the square, not at home, with a few boxes of ammunition. If everybody leaves, they take it back, and you go on from the lot you had reached.
+2. **The hall.** When the last of them is down the front doors go. The hall has men behind the pillars, on the stairs and along the gallery. Some of them come for you if you wait too long.
+3. **The office.** Up the stairs and through the door over the entrance. Three guards, and him. Press E at the desk.
+
+In co-op there are more of them, and any player can hand him the pen. When he has signed, the next one takes over, better armed, and the palace is his.
+
 ## Billboards, sponsors and support
 
 Billboards stand along the roads and round the home base, and notice boards where a road comes in. They advertise things nobody can buy: Fizk, Korv boots, the president. All of that art is painted in code by `js/adart.js`.
@@ -282,6 +295,7 @@ Reading the controller directly needs a browser with WebHID: Chrome, Edge or Ope
 - `js/story.js` holds the briefing, the radio lines and the regimes.
 - `js/townplan.js` lays out a town (streets, square, houses, lake front), `js/biomeprops-town.js` holds the models (each house also has a simple version for further away) and `js/towns.js` is what happens when one is freed. `js/statuedata.js` is the president in bronze.
 - `js/upstairs.js` is how the enemy uses floors, windows and roofs, `js/stairs.js` is the stairs of the flats and `js/folk.js` is the people who live in a free town.
+- `js/palace.js` is the last battle. The capital itself comes from `js/worldgen.js` (where) and `js/townplan.js` (how), the palace from `PALACE` in `js/propdefs.js` (walls, floors, stairs and posts) and `js/biomeprops-palace.js` (what it looks like).
 - `js/billboards.js` decides what hangs where, `js/adart.js` paints it and `js/adworker.js` keeps the painting out of the way.
 - `data/people.bin` holds the character models.
 

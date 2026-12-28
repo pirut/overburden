@@ -3,7 +3,7 @@
 // Everything here is invented: the country, the office, the people.
 //
 //   G.story.regime      { name, short, stability 0..100, n }   n counts governments, starting at 1
-//   G.story.shake(n)    a blow to its grip, which stops at FINALE.floor    drain(n) from the transmitter, true at zero    fall() the next one
+//   G.story.shake(n)    a blow to its grip, which stops at FINALE.floor    drain(n) from the transmitter, true at the floor it is given    fall() the next one
 //   G.story.say(id)     put a line on the radio (each id plays once per run unless it is a list)
 //   serialize() / load()   host decides in co-op; net.js replicates `state()` and calls `apply()`
 // Events: story:fall {regime, next} when a government gives up.
@@ -17,7 +17,7 @@ export const BRIEF = {
     'You will land alone, with a knife and at best a pistol, because anything larger would have needed a form. Every other gun you build yourself. Hold your ground until President for Life Orlo Vant is no longer either of those things.',
     'The budget committee approved the invasion but not the ammunition, so you have been issued a factory.',
     'On paper you are in exports. Fill six orders, each bigger than the last, and the country will quietly stop being his. That takes thousands of crates, so it takes a very large factory, and more than one hole in the ground.',
-    'Then build a transmitter the size of the problem and announce that he has resigned. He will find out when everybody else does.',
+    'Then build a transmitter the size of the problem and announce that he has resigned. He will find out when everybody else does. If he takes it badly, the palace is at the end of the longest road.',
   ],
   small: 'Your landing core is legally an embassy. If it falls, we have never heard of you.',
 };
@@ -147,7 +147,13 @@ const LINES = {
   up: 'It is up. Give it power and start whenever you like. Everyone he has left will come to object.',
   air: 'You are on the air. He is watching himself resign on television. He looks surprised.',
   air50: 'The navy has stopped answering. They are landlocked, but still.',
-  air15: 'The palace gates are open and the staff are leaving with the furniture. Nearly there.',
+  air15: 'The palace staff are leaving with the furniture. He is staying with the chair. Nearly there.',
+  heard: 'He has heard that he has resigned, and says he has not. He is in the palace in Vantopol with everyone who still salutes. Somebody will have to go and ask him.',
+  p_near: 'That is the capital. The statue is bigger here and so is the garrison. There is a rifle in every window he could find a rifle for.',
+  p_lot: 'More of them. He is sending out the people who carry his umbrella.',
+  p_doors: 'The front doors are open. We did not have a key, so we used the other thing. His office is up the stairs.',
+  p_him: 'That is him, behind the desk. He is unarmed. He has a pen. Let him use it.',
+  p_away: 'You have left the square, and they have taken it back. They are very tidy about it.',
   weak: 'The picture is going. It needs more power, or fewer machines asking for it.',
   offair: 'We have lost the transmitter. Viewers are being shown a programme about geese. Build it again.',
   mastlost: 'That was the transmitter. Some of it can be saved. Most of it is in the next field.',
@@ -178,7 +184,7 @@ export function createStory(G) {
       if (before > 50 && st.stability <= 50) S.say('low50', 6); if (before > floor && st.stability <= floor && floor <= G.cfg.FINALE.floor) S.say('floor', 7);
     },
     // On the air: straight down, no floor. True when there is nothing left.
-    drain(amount) { const before = st.stability; st.stability = Math.max(0, before - amount); if (before > 50 && st.stability <= 50) S.say('air50'); if (before > 15 && st.stability <= 15) S.say('air15'); return st.stability <= 0; },
+    drain(amount, floor = 0) { const before = st.stability; st.stability = Math.max(Math.min(floor, before), before - amount); if (before > 50 && st.stability <= 50) S.say('air50'); if (before > 15 && st.stability <= 15) S.say('air15'); return st.stability <= floor; },
     fall, rally(to) { if (G.auth && st.stability < to) st.stability = to; }, // off the air: some of them change their minds back
     state: () => ({ ...st }),
     apply(o) { if (!o) return; if (o.n > st.n) announce(name(), REGIMES[(o.n - 1) % REGIMES.length]); st = { n: Math.max(1, o.n | 0), stability: Math.min(100, Math.max(0, +o.stability || 0)) }; },
@@ -215,7 +221,7 @@ export function createStory(G) {
   on('player:die', () => S.say('died', .8));
   on('core:hurt', () => { if (G.time.now - hurtAt > 60) S.say('core'); hurtAt = G.time.now; });
   on('power:low', () => S.say('power', 1)); on('research:done', ({ id }) => { if (LINES[id]) S.say(id, 1.5); else S.say('research', 2); });
-  on('finale:stage', ({ stage }) => { if (stage >= 3) S.say('up', 1); }); on('finale:start', () => { queue = []; S.say('air', 1.5); }); on('finale:off', ({ why }) => { if (why === 'lost') S.say('offair', 1); });
+  on('finale:stage', ({ stage }) => { if (stage >= 3) S.say('up', 1); }); on('finale:start', () => { queue = []; S.say('air', 1.5); }); on('finale:off', ({ why }) => { if (why === 'lost') S.say('offair', 1); if (why === 'heard') { queue = []; S.say('heard', 1.5); } }); on('palace:stage', ({ stage, n }) => { S.say(['', '', n > 1 ? 'p_lot' : 'p_near', 'p_doors', 'p_him'][stage], .5); });
   on('streak:ready', ({ id }) => { if (id === 'hammer') S.say('hammer'); }); on('streak:use', ({ id }) => { if (id === 'gunship') S.say('gunship'); });
   return S;
 }

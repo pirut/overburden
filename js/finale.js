@@ -4,7 +4,7 @@
 //   G.finale.ent           the transmitter, or null          G.finale.on     true while on the air
 //   G.finale.stage 0..5    5 = finished                      G.finale.parts  [{item, have, n}] of the current stage
 //   G.finale.why()         why it cannot go on the air yet, '' when it can      G.finale.start()
-//   G.finale.left          seconds of broadcast still needed at full power      G.finale.plan   the six steps to a win
+//   G.finale.left          seconds of broadcast still needed at full power      G.finale.plan   the seven steps to a win
 //   state()/apply()        co-op: the host decides            serialize()/load()  saves
 // Events: finale:stage {stage}, finale:start, finale:off {why}, win {regime, stats}
 import * as THREE from 'three';
@@ -64,13 +64,16 @@ export function createFinale(G) {
   const spare = e => { const n = e?.net; return n ? n.cap - n.dem : 0; };
   function why() {
     const e = ent(), S = G.state; if (!e) return 'There is no transmitter'; if (stage < END) return lacks && !(acc > 0) ? `${C.stages[stage].name}: waiting for ${ITEMS[lacks].name.toLowerCase()}` : `Going up: ${C.stages[stage].name.toLowerCase()} ${Math.floor(done() * 100)}%`;
-    if (on) return 'On the air'; if (!G.waves.beaten('guard')) return 'First beat the Presidential Guard'; if (S.phase === 'assault') return 'Not while an assault is on'; if (!e.net) return 'Needs a power pole within 5 tiles'; return '';
+    if (on) return 'On the air'; if (G.palace?.active) return 'He has heard. Go and see him'; if (!G.waves.beaten('guard')) return 'First beat the Presidential Guard'; if (S.phase === 'assault') return 'Not while an assault is on'; if (!e.net) return 'Needs a power pole within 5 tiles'; return '';
   }
   function start() {
     if (G.auth === false) { G.net.request('air', {}); return true; } if (G.state.mode !== 'play' || why()) return false;
     on = true; order = 0; weak = 0; seenPct = 101; G.enemies.nav?.bump?.(); G.waves.finale(true); G.bus.emit('finale:start', { left: F.left }); return true;
   }
   function off(reason) { if (!on) return; on = false; const e = ent(); if (e) e.want = false; G.enemies.nav?.bump?.(); G.waves.finale(false); G.story.rally?.(C.rally); G.bus.emit('finale:off', { why: reason }); }
+  // As far as talking takes him. The rest of the way is to his front door (palace.js), in a world that has one.
+  const hold = () => G.palace?.where ? C.hold : 0;
+  function heard() { on = false; const e = ent(); if (e) e.want = false; G.enemies.nav?.bump?.(); G.waves.finale(false); G.palace.begin(); G.bus.emit('finale:off', { why: 'heard' }); }
   function win() {
     const regime = G.story.regime, S = G.state; on = false; won++; const e = ent(); if (e) e.want = false; const stats = { regime: { name: regime.name, short: regime.short, n: regime.n }, time: S.time, wave: S.wave, deaths, camps: S.camps | 0, kills: S.kills, tech: G.research.done.size, aired };
     G.enemies.truce?.(true); G.waves.finale(false, true); G.streaks?.add?.(C.bonus, `${regime.short} resigned`, 'wave'); G.story.fall(); S.pressure = 1; S.won = won; G.bus.emit('win', { stats }); aired = 0; G.save?.write?.();
@@ -79,8 +82,8 @@ export function createFinale(G) {
   const F = {
     root, get ent() { return ent(); }, get on() { return on; }, get stage() { return stage; }, get done() { return done(); }, get won() { return won; }, get lacks() { return lacks; }, get deaths() { return deaths; },
     get parts() { const q = need(); return Object.keys(q).map(k => ({ item: k, have: min(q[k], parts[k] ?? 0), n: q[k] })); },
-    get left() { return (G.story?.regime?.stability ?? 100) * C.perPercent * (G.mods.air ?? 1); }, get spare() { return spare(ent()); }, get weak() { return on && (ent()?.sat ?? 1) < .95; },
-    why, start, off, look, wants, put, need, height: Y[3] + 5.5,
+    get left() { return max(0, (G.story?.regime?.stability ?? 100) - hold()) * C.perPercent * (G.mods.air ?? 1); }, get spare() { return spare(ent()); }, get weak() { return on && (ent()?.sat ?? 1) < .95; },
+    why, start, off, win, look, hold, wants, put, need, height: Y[3] + 5.5,
     status() { const e = ent(); if (!e) return ''; if (on) return (e.sat ?? 1) < .95 ? `On the air at ${Math.round((e.sat ?? 0) * 100)}% power` : 'On the air'; return why() || (spare(e) < e.def.power * .95 ? `Ready, but short of ${Math.ceil((e.def.power - spare(e)) / 10) * 10} kW` : 'Ready to broadcast'); },
     // The road to a win, for the research screen and the pause menu.
     get plan() {
@@ -89,9 +92,10 @@ export function createFinale(G) {
         ['road', 'Research your way to a transmitter', D.has('broadcast'), `${n} of ${road.length} projects`],
         ['camp', 'Ship six export orders', !!Q?.done, ship ? `${ship.name}: ${Math.floor(Q.frac * 100)}% (${Q.n + 1} of ${G.cfg.ORDERS.length})` : ''],
         ['grip', `Loosen ${(st?.short ?? 'his').replace(/^The /, 'the ')}’s grip`, grip <= C.floor, `${grip}%. ${Q?.done ? `Down to ${C.floor}%` : `Stops at ${Q?.floor}% until this order ships`}`],
-        ['guard', 'Beat the Presidential Guard', G.waves.beaten('guard'), G.waves.next?.set === 'guard' ? 'They are next' : 'They come after the last order'],
-        ['mast', 'Build the transmitter', stage >= END && !!e, e && stage < END ? `${C.stages[stage].name} ${Math.floor(done() * 100)}%, stage ${stage + 1} of ${END}` : ''],
-        ['air', 'Stay on the air until 0%', false, on ? `${grip}% left` : ''],
+        ['guard', 'Beat the Presidential Guard', G.waves.beaten('guard') || !!G.palace?.active, G.waves.next?.set === 'guard' ? 'They are next' : 'They come after the last order'],
+        ['mast', 'Build the transmitter', stage >= END && !!e || !!G.palace?.active, e && stage < END ? `${C.stages[stage].name} ${Math.floor(done() * 100)}%, stage ${stage + 1} of ${END}` : ''],
+        ['air', `Stay on the air until ${hold()}%`, !!G.palace?.active, on ? `${grip}% left` : ''],
+        ...(hold() ? [['palace', `Take the palace in ${G.palace.where.name}`, false, G.palace.active ? ['', 'Everybody he has left is there', 'The square', 'Inside', 'He has a pen'][G.palace.stage] : 'He will want to hear it in person']] : []),
       ]; let cur = false; return steps.map(([id, text, ok, note]) => { const now = !ok && !cur; if (now) cur = true; return { id, text, done: ok, now, note: ok ? '' : note }; });
     },
     state: () => ({ stage, parts, on: on ? 1 : 0, won, lacks }), apply(d) { if (!d) return; if (d.on && !on) seenPct = 101; stage = clamp(d.stage | 0, 0, END); parts = d.parts ?? {}; on = !!d.on; won = d.won | 0; lacks = d.lacks in ITEMS ? d.lacks : ''; },
@@ -101,7 +105,7 @@ export function createFinale(G) {
       look(dt); if (G.state.mode !== 'play' || dt <= 0) return; const e = ent(), S = G.story;
       if (on) {
         if (G.auth === false) return; if (!e) { off('lost'); return; } e.want = true; e.active = e.sat > .02; aired += dt; const k = e.sat >= .95 ? 1 : max(0, e.sat); // short of power, it goes slower
-        if (k < .9) { weak += dt; if (weak > 5 && weak - dt <= 5) S.say('weak'); } else weak = 0; if (S.drain(dt * k / C.perPercent / (G.mods.air ?? 1))) win();
+        if (k < .9) { weak += dt; if (weak > 5 && weak - dt <= 5) S.say('weak'); } else weak = 0; if (S.drain(dt * k / C.perPercent / (G.mods.air ?? 1), hold())) { if (hold()) heard(); else win(); }
       } else if (e) { e.want = false; e.active = stage < END && acc > 0; if (stage < END && G.auth !== false) build(dt); }
     },
   };

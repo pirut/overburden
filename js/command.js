@@ -196,7 +196,7 @@ export function createCommand(G) {
     pack: () => ({ l: level, f: round(M.thick * 100) / 100, n: round(hear), c: fed.length, k: known.map(k => ({ x: round(k.x), z: round(k.z), type: k.type })), m: movers().map(g => ({ ...g, x: round(g.x), z: round(g.z), a: round(g.a * 100) / 100 })), t: G.convoys.pack(), w: M.lessons }), sync(d) { shadow = d; G.convoys.sync(d?.t); },
     serialize: () => ({ level, file: round(file * 10) / 10, told, known: known.map(k => ({ ...k, at: round(k.at - S.time) })) }), load(d) { if (!d) return; level = clamp(d.level | 0, 0, C.levels.length - 1); file = +d.file || 0; told = { ...d.told }; known = (d.known ?? []).map(k => ({ ...k, at: k.at + S.time })); },
     reset() { level = file = 0; groups = []; known = []; since = new Map(); shadow = null; fed = []; lone = []; hear = 150; t = slow = helpT = away = 0; raidT = 60; huntT = 90; patrolT = 5; convoyT = 40; told = {}; by = { player: 0, turret: 0, mine: 0 }; G.convoys?.reset(); },
-    update(dt) { if (dt <= 0 || S.mode !== 'play' || G.auth === false || G.enemies.ready === false) return; t += dt; if (t < .25) return; const d = t; t = 0; if (!G.finale?.on) think(d); },
+    update(dt) { if (dt <= 0 || S.mode !== 'play' || G.auth === false || G.enemies.ready === false) return; t += dt; if (t < .25) return; const d = t; t = 0; if (!G.finale?.on && !G.palace?.active) think(d); },
   };
   M.reset(); return M;
 }

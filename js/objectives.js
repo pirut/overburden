@@ -130,6 +130,7 @@ export function createObjectives(G) {
   ];
   const AGAIN = ['parts', 'grip', 'guard', 'watts', 'air', 'mast']; // to do over with every new government
   const HOLD = { id: 'hold', text: 'Protect the transmitter', hint: () => Z().weak ? 'It is short of power, so the broadcast is slow. Repair the generators.' : `${Math.ceil(grip())}% left. Hold E on it to repair it. If it falls, you have to build it again.`, marker: () => at(Z().ent, 4), done: () => false };
+  const PAL = { id: 'palace', get text() { return G.palace.text; }, hint: () => G.palace.hint, marker: () => { const g = G.palace.goal; return g ? mark.set(g.x, g.y, g.z) : null; }, done: () => false };
   const endless = () => wave(Math.max(20, (Math.floor(held() / 5) + 1) * 5));
   // While attackers are at the door the lesson waits.
   const DEFEND = { id: 'defend', text: 'Defend the embassy', hint: () => 'Use your walls as cover. Stop anyone who gets to your buildings first.', marker: core, done: () => false };
@@ -137,7 +138,7 @@ export function createObjectives(G) {
   // Things that can't wait for their turn: an assault with no gun standing, or one already at the door.
   const GUN = STEPS.find(s => s.id === 'turret');
   function urgent() {
-    if (Z()?.on) return HOLD; if (i >= STEPS.length) return null; const id = STEPS[i].id, S = G.state; if (S.phase === 'assault') return id === 'wave1' ? null : DEFEND;
+    if (Z()?.on) return HOLD; if (G.palace?.active) return PAL; if (i >= STEPS.length) return null; const id = STEPS[i].id, S = G.state; if (S.phase === 'assault') return id === 'wave1' ? null : DEFEND;
     return id !== 'turret' && !seen.turret && !skipped.turret && held() === 0 && S.timer > 0 && S.timer < 80 ? GUN : null;
   }
 
