@@ -11,6 +11,7 @@ import { makeProps, makeScatter } from './props.js';
 import { makeYard, isYard } from './yard.js';
 import { makeFlora, makeGrass, describe } from './flora.js';
 import { makeMap } from './worldmap.js';
+import { PROPS } from './propdefs.js';
 import { LOOKS } from './biomes.js';
 const kit = await import('./biomeprops.js').catch(e => { console.error('[world] biomeprops', e); return null; });
 
@@ -40,9 +41,11 @@ export function createWorld(G) {
   // What a convoy delivers: a level, a camp back in a place that was cleared, or a camp where there was none.
   G.bus.on('camp:clear', () => setTimeout(poseAll)); G.bus.on('camp:supplied', () => setTimeout(poseAll)); G.bus.on('camp:supplied', ({ id, level = 1, how }) => { if (!id || !st) return; if (how === 'found') st.founded.add(id); if (how !== 'grow') { st.cleared.delete(id); G.enemies?.squads?.cleared.delete(id); } st.lv.set(id, level); growT = 0; });
   // The tents and towers themselves go up while nobody is close enough to watch it happen.
-  let growT = 3, growing = null; function grow(dt) {
-    if (growing) { const t0 = performance.now(); while (performance.now() - t0 < 1.2) { let r; try { r = growing.it.next(); } catch (e) { console.error('[world] grow', e); growing = null; return; } if (r.done) { const g = growing; growing = null; if (g.st !== st) return; ground.changes++; const c = r.value.camp; if (!c) { st.founded.delete(g.id); return; } G.enemies?.nav?.forget?.(c.x, c.z, c.r * 1.5 + 12); map.redraw(c.x, c.z, c.r * 1.5 + 10); if (c.level !== g.from) G.bus.emit('camp:grow', { id: c.id, level: c.level, pos: { x: c.x, z: c.z } }); return; } } return; }
-    if ((growT -= dt) > 0 || G.state.mode !== 'play') return; growT = 1.5; for (const c of st.C.values()) { const k = c.camp, id = 'c' + c.g.id; if (!k && !st.founded.has(id) || st.cleared.has(id) || k && st.levelOf(c.g) === k.level || G.enemies?.squads?.camps.has(id)) continue; const x = k?.x ?? c.g.x, z = k?.z ?? c.g.z; if ((G.players?.list ?? []).some(p => hypot(p.pos.x - x, p.pos.z - z) < 125)) continue; growing = { st, id, from: k?.level ?? 0, it: st.regrow(c.g) }; return; }
+  let growT = 3, growing = null; const strikeAt = new Map(); // a free town takes the garrison's tents down after a little while
+  G.bus.on('camp:clear', ({ id }) => strikeAt.set(id, G.time.now + 18));
+  function grow(dt) {
+    if (growing) { const t0 = performance.now(); while (performance.now() - t0 < 1.2) { let r; try { r = growing.it.next(); } catch (e) { console.error('[world] grow', e); growing = null; return; } if (r.done) { const g = growing; growing = null; if (g.st !== st) return; ground.changes++; const c = r.value.camp; if (!c) { st.founded.delete(g.id); return; } G.enemies?.nav?.forget?.(c.x, c.z, c.r * 1.5 + 12); map.redraw(c.x, c.z, c.r * 1.5 + 10); poseAll(); if (g.strike) { const cam = G.camera.position; g.strike.forEach((p, i) => { if (i % 2 === 0 && hypot(p.x - cam.x, p.z - cam.z) < 130) G.fx?.dust?.({ x: p.x, y: p.y + .3, z: p.z }, 1.6); }); } if (c.level !== g.from) G.bus.emit('camp:grow', { id: c.id, level: c.level, pos: { x: c.x, z: c.z } }); return; } } return; }
+    if ((growT -= dt) > 0 || G.state.mode !== 'play') return; growT = 1.5; for (const c of st.C.values()) { const k = c.camp, id = 'c' + c.g.id; if (c.g.town && k && st.cleared.has(id) && !c.struck) { if (G.time.now < (strikeAt.get(id) ?? 0)) continue; growing = { st, id, from: k.level, it: st.regrow(c.g), strike: c.props.filter(p => p.tent) }; return; } if (!k && !st.founded.has(id) || st.cleared.has(id) || k && st.levelOf(c.g) === k.level && !c.struck || G.enemies?.squads?.camps.has(id)) continue; const x = k?.x ?? c.g.x, z = k?.z ?? c.g.z; if ((G.players?.list ?? []).some(p => hypot(p.pos.x - x, p.pos.z - z) < 125)) continue; growing = { st, id, from: k?.level ?? 0, it: st.regrow(c.g) }; return; }
   }
 
   // ---------------------------------------------------------------- what is drawn
@@ -133,7 +136,10 @@ export function createWorld(G) {
     biomeAt: (x, z, out) => st ? biomeAt(st.W, x, z, out ?? {}) : here,
     isBlocked: (x, z) => st ? (st.cellMask(floor(x), floor(z)) & 1) === 1 : false, isBuildable: (gx, gz) => st ? (st.cellMask(gx, gz) & 2) === 2 : false,
     oreAt: (gx, gz) => { const c = st?.oreCell(gx, gz); return c && c.left > 0 ? c : null; }, takeOre,
-    patchesNear(x, z, r, out = []) { if (st) scanRegions(x, z, r, c => { for (const p of c.patches) if (hypot(p.x - x, p.z - z) < r) out.push(p); }); return out; }, campsNear(x, z, r, out = []) { if (st) scanRegions(x, z, r, c => { if (c.camp && hypot(c.camp.x - x, c.camp.z - z) < r) out.push(c.camp); }); return out; }, landmarksNear(x, z, r, out = []) { if (st) scanRegions(x, z, r, c => { for (const p of c.landmarks) if (hypot(p.x - x, p.z - z) < r) out.push(p); }); return out; },
+    patchesNear(x, z, r, out = []) { if (st) scanRegions(x, z, r, c => { for (const p of c.patches) if (hypot(p.x - x, p.z - z) < r) out.push(p); }); return out; }, houses(x, z, r, out = []) { // the ones with something above the ground floor: open houses, and flats with a door to the roof
+      if (st) scanRegions(x, z, r, c => { if (!c.g?.town) return; c.houses ??= c.props.filter(p => PROPS[p.k]?.open || PROPS[p.k]?.flat).map((p, i) => ({ id: c.g.id + ':' + i, k: p.k, x: p.x, y: p.y ?? 0, z: p.z, rot: p.rot, C: Math.cos(p.rot), S: Math.sin(p.rot), open: !!PROPS[p.k].open, flat: PROPS[p.k].flat })); for (const h of c.houses) if (hypot(h.x - x, h.z - z) < r) out.push(h); }); return out; },
+    townAt(x, z, r = 40) { let b = null; if (st) scanRegions(x, z, r, c => { if (c.g?.town && (!b || hypot(c.g.x - x, c.g.z - z) < hypot(b.g.x - x, b.g.z - z))) b = c; }); return b; },
+    campsNear(x, z, r, out = []) { if (st) scanRegions(x, z, r, c => { if (c.camp && hypot(c.camp.x - x, c.camp.z - z) < r) out.push(c.camp); }); return out; }, landmarksNear(x, z, r, out = []) { if (st) scanRegions(x, z, r, c => { for (const p of c.landmarks) if (hypot(p.x - x, p.z - z) < r) out.push(p); }); return out; },
     mapCanvas: map.canvas, get mapVersion() { return map.version; }, explored: map.explored, mapFinish: map.finish, minimap: () => map.canvas(0, 0, 600, 512), serialize, load,
 // The listening post: puts every camp still standing within r metres of home on the map.
     survey(r, x, z) { if (x !== undefined) { if (st) map.reveal(x, z, r); return; } if (st) for (const c of api.campsNear(0, 0, r)) if (!st.cleared.has(c.id)) map.reveal(c.x, c.z, 30); },

@@ -16,7 +16,7 @@ import { createNet } from './net.js';
 import { createApp } from './app.js';
 
 const Q = new URLSearchParams(location.search), only = Q.get('only')?.split(','), stubbed = Q.get('stub')?.split(',') ?? [], testing = Q.has('test');
-const MODULES = ['audio', 'world', 'fx', 'post', 'player', 'weapons', 'factory', 'ledger', 'build', 'factoryview', 'turrets', 'enemies', 'avatars', 'orders', 'waves', 'objectives', 'attract', 'finale', 'rebuild', 'plans', 'drones', 'night', 'defences', 'radio', 'voice', 'convoys', 'air', 'arty', 'vehicles', 'command', 'freight', 'rails', 'land', 'ui', 'story', 'towns', 'billboards'];
+const MODULES = ['audio', 'world', 'fx', 'post', 'player', 'weapons', 'factory', 'ledger', 'build', 'factoryview', 'turrets', 'enemies', 'avatars', 'orders', 'waves', 'objectives', 'attract', 'finale', 'rebuild', 'plans', 'drones', 'night', 'defences', 'radio', 'voice', 'convoys', 'air', 'arty', 'vehicles', 'command', 'freight', 'rails', 'land', 'ui', 'story', 'towns', 'stairs', 'folk', 'billboards'];
 const progress = (f, text) => dispatchEvent(new CustomEvent('boot', { detail: { f, text } }));
 
 async function boot() {
@@ -46,7 +46,7 @@ async function boot() {
   G.players.init(); await G.save.init();
   const setMode = mode => { const prev = G.state.mode; if (prev === mode) return; G.state.mode = mode; G.bus.emit('mode', { mode, prev }); };
   G.setMode = setMode;
-  const resetAll = () => { for (const k of ['combat', 'research', 'streaks', 'director', 'world', 'fx', 'packs', 'factory', 'ledger', 'build', 'turrets', 'enemies', 'orders', 'waves', 'weapons', 'player', 'objectives', 'story', 'finale', 'rebuild', 'plans', 'drones', 'night', 'radio', 'air', 'arty', 'vehicles', 'command', 'freight', 'rails', 'land', 'towns']) G[k].reset?.(); Object.assign(G.state, { phase: 'build', wave: 0, timer: cfg.WAVES.first, kills: 0, myKills: 0, weakKills: 0, score: 0, streakScore: 0, rank: 1, time: 0, pressure: 1, camps: 0, result: null, diff: G.settings.diff in cfg.DIFFS ? G.settings.diff : 'regular' }); G.state.timer = Math.round(cfg.WAVES.first * cfg.DIFFS[G.state.diff].gap); G.arms.reset(); };
+  const resetAll = () => { for (const k of ['combat', 'research', 'streaks', 'director', 'world', 'fx', 'packs', 'factory', 'ledger', 'build', 'turrets', 'enemies', 'orders', 'waves', 'weapons', 'player', 'objectives', 'story', 'finale', 'rebuild', 'plans', 'drones', 'night', 'radio', 'air', 'arty', 'vehicles', 'command', 'freight', 'rails', 'land', 'towns', 'stairs', 'folk']) G[k].reset?.(); Object.assign(G.state, { phase: 'build', wave: 0, timer: cfg.WAVES.first, kills: 0, myKills: 0, weakKills: 0, score: 0, streakScore: 0, rank: 1, time: 0, pressure: 1, camps: 0, result: null, diff: G.settings.diff in cfg.DIFFS ? G.settings.diff : 'regular' }); G.state.timer = Math.round(cfg.WAVES.first * cfg.DIFFS[G.state.diff].gap); G.arms.reset(); };
   G.resetAll = resetAll;
   // Start a run. data = a save from G.save.read(), or nothing for a new game.
   // prepare = extra setup for a joined co-op match.
@@ -80,7 +80,7 @@ async function boot() {
 
   const I = G.input;
   // One system that throws must not take the rest of the frame with it: the fault goes in the console, everything else carries on.
-  const FIRST = ['player', 'weapons', 'build', 'packs', 'factory', 'turrets', 'waves', 'enemies', 'combat', 'supply', 'arms', 'streaks', 'research', 'objectives', 'story', 'finale', 'rebuild', 'plans', 'drones', 'ledger', 'night', 'defences', 'radio', 'command', 'orders', 'freight', 'rails', 'land', 'convoys', 'air', 'arty', 'vehicles', 'attract', 'world', 'factoryview', 'avatars', 'towns', 'billboards', 'fx'], faults = G.faults = new Map();
+  const FIRST = ['player', 'weapons', 'build', 'packs', 'factory', 'turrets', 'waves', 'enemies', 'combat', 'supply', 'arms', 'streaks', 'research', 'objectives', 'story', 'finale', 'rebuild', 'plans', 'drones', 'ledger', 'night', 'defences', 'radio', 'command', 'orders', 'freight', 'rails', 'land', 'convoys', 'air', 'arty', 'vehicles', 'attract', 'world', 'factoryview', 'avatars', 'towns', 'stairs', 'folk', 'billboards', 'fx'], faults = G.faults = new Map();
   const each = (id, fn, a, b) => { const m = G[id]; if (!m?.[fn]) return; try { m[fn](a, b); } catch (e) { const n = (faults.get(id) ?? 0) + 1; faults.set(id, n); if (n < 4 || n % 1000 === 0) console.error(`[${id}] ${fn} (${n})`, e?.stack ?? e); } };
   G.sim = dt => { // one simulation step of scaled time
     const t = G.time, play = G.state.mode === 'play', live = play || G.state.mode === 'menu' || G.state.mode === 'infil' || G.state.mode === 'over'; t.dt = dt; if (live) t.now += dt; if (play) G.state.time += dt;

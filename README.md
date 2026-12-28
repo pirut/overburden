@@ -159,7 +159,11 @@ The game saves by itself every couple of minutes while it is quiet, after every 
 
 The country has places people live in: towns with a square and a town hall, cities with streets and blocks of flats, and lake towns with piers and houses on stilts. Each has a name, a sign on the way in, paved streets, shops, cafés, gardens, parked cars and a garrison in the square under a statue of the president. Some houses stand open and can be fought through, by both sides.
 
+The open houses have two floors and a roof, with stairs all the way up. The blocks of flats have a street door: press E to take the stairs, and you come out on the roof a moment later. From up there you see the whole square. So do they. Part of the garrison stands at windows and on roofs, and if you settle in upstairs, up to three men come up the same stairs after you while the others look for a spot they can shoot from. Leave, and they follow you down.
+
 Clear the garrison and the town is free. The statue comes down, the president loses more of his grip than for a camp, and every five minutes the town gives you what it makes: one kind of goods from a town, three from a city, fuel or oil from the lakes, and more of it as the campaign goes on. The goods lie in a crate in the square until somebody fetches them. Build a truck depot or a rail station in town, send it somewhere, and the town's own truck loads that instead, so your trucks or your train bring it home. If a convoy brings soldiers back, all of that stops until they are cleared out again, and what is in the crate is theirs. Towns are red on the map until they are free, then green.
+
+A free town has people in it. They cross the square, stand at the stalls, talk to each other, go in and out of their houses, and say something to you when you walk past. When shooting starts they run indoors and come out again once it has been quiet for a while. Bullets do not hit them.
 
 New games have towns. A saved game keeps the map it started with.
 
@@ -277,6 +281,7 @@ Reading the controller directly needs a browser with WebHID: Chrome, Edge or Ope
 - `js/voice.js` runs voice chat and `js/radio.js` works out where the radio reaches.
 - `js/story.js` holds the briefing, the radio lines and the regimes.
 - `js/townplan.js` lays out a town (streets, square, houses, lake front), `js/biomeprops-town.js` holds the models (each house also has a simple version for further away) and `js/towns.js` is what happens when one is freed. `js/statuedata.js` is the president in bronze.
+- `js/upstairs.js` is how the enemy uses floors, windows and roofs, `js/stairs.js` is the stairs of the flats and `js/folk.js` is the people who live in a free town.
 - `js/billboards.js` decides what hangs where, `js/adart.js` paints it and `js/adworker.js` keeps the painting out of the way.
 - `data/people.bin` holds the character models.
 

@@ -33,7 +33,7 @@ export function createTowns(G) {
   }
   G.bus.on('camp:clear', ({ id, pos }) => {
     const c = pos && camp(id, pos.x, pos.z); if (!c?.town) return; const t = { id, name: c.name, town: c.town, lake: c.lake, x: c.x, z: c.z, t: EVERY, crate: null }; free.set(id, t); G.fx?.dust?.({ x: c.x + 2, y: .4, z: c.z }, 5); G.audio?.play?.('explosion', { pos: { x: c.x, y: 1, z: c.z }, vol: .25 });
-    G.bus.emit('town:free', { id, name: t.name, city: t.town === 2, gives: makes(t) }); say(t.town === 2 ? 't_city' : 't_free', 5); if (G.auth) { G.story?.shake?.(t.town === 2 ? 5 : 2.4); t.t = 12; }
+    G.bus.emit('town:free', { id, name: t.name, city: t.town === 2, gives: makes(t) }); say(t.town === 2 ? 't_city' : 't_free', 5); say('t_out', 26); if (G.auth) { G.story?.shake?.(t.town === 2 ? 5 : 2.4); t.t = 12; }
   });
   G.bus.on('town:gift', ({ id, crate }) => { const t = free.get(id); if (t && crate) t.crate = crate; });
   G.bus.on('camp:supplied', ({ id }) => { const t = free.get(id); if (!t) return; const e = get(t.crate); if (G.auth && e?.type === 'chest') F().dropEnt(e.id, false, true); free.delete(id); G.bus.emit('town:lost', { id, name: t.name }); say('t_lost', 2); });
@@ -44,7 +44,8 @@ export function createTowns(G) {
     load(d) { free.clear(); runs = []; for (const t of Array.isArray(d?.free) ? d.free : []) if (t && typeof t.id === 'string' && Number.isFinite(t.x) && Number.isFinite(t.z)) free.set(t.id, { ...t, name: String(t.name ?? 'The town').slice(0, 30), t: max(5, +t.t || 60) }); seen = !!d?.seen; first = d?.first !== false; },
     update(dt) {
       if (S.mode !== 'play') return; if (G.auth) { for (const t of free.values()) if ((t.t -= dt) <= 0) { t.t = EVERY; give(t); } if (runs.length) runs = runs.filter(r => drive(r, dt)); }
-      if (!seen && (look -= dt) <= 0) { look = 1; const p = G.player?.pos, c = p && (G.world.camps ?? []).find(q => q.town && !q.cleared && hypot(q.x - p.x, q.z - p.z) < 85); if (c) { seen = true; say('t_see', .5); } }
+      if ((look -= dt) > 0) return; look = 1; const w = G.enemies?.upstairs?.where?.(G.player); if (w?.h && w.f === 2) say('t_roof', 2); if (seen && G.enemies.list.some(e => e.up?.perch && !e.dead && e.sq?.alert && e.td < 70)) say('t_up', 1);
+      if (!seen) { const p = G.player?.pos, c = p && (G.world.camps ?? []).find(q => q.town && !q.cleared && hypot(q.x - p.x, q.z - p.z) < 85); if (c) { seen = true; say('t_see', .5); } }
     },
   };
 }

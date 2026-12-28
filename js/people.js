@@ -128,7 +128,7 @@ function patch(sh, uniforms) {
       #undef RE_Direct
       #define RE_Direct RE_Direct_People`)
     .replace('#include <color_fragment>', `
-      gM = int(vMat.x + .5); gA = mA[gM]; gB = mB[gM]; gMap = texture(uMaps, vec3(vAt, vMat.z)); gMap = mix(gMap, vec4(.5, .5, .82, .5), smoothstep(30., 42., vViewPosition.z)); gWv = texture(uWeave, vec3(vFab / gA.y, gA.x)); gSkin = gM < 2 ? 1. : 0.; gAO = .28 + .72 * gMap.b; vec4 grit = texture(uPrint, vec3(vFab * (gM < 3 ? .9 : 2.3), 2.)); vec3 base = vC0; float rough = gB.x + (gWv.a - .5) * .35, wear = gMap.a;
+      gM = int(vMat.x + .5); gA = mA[gM]; gB = mB[gM]; gMap = texture(uMaps, vec3(vAt, vMat.z)); gMap = mix(gMap, vec4(.5, .5, .82, .5), smoothstep(30., 42., vViewPosition.z)); gWv = texture(uWeave, vec3(vFab / gA.y, gA.x)); gSkin = gM < 2 ? 1. : 0.; gAO = .28 + .72 * gMap.b; if (gM > 3 && gM < 12 && vCol.a < .02) { gMap.b = max(gMap.b, .86); gAO = max(gAO, .86); } vec4 grit = texture(uPrint, vec3(vFab * (gM < 3 ? .9 : 2.3), 2.)); vec3 base = vC0; float rough = gB.x + (gWv.a - .5) * .35, wear = gMap.a;
       if (gM == 0) { gHead = texture(uHeads, vec3(vFab, vMat.w)); base = gHead.rgb; rough = vCol.a + (gHead.a - .5) * -.5; }
       else if (gM == 1) { base = vC0 * pow(vCol.rgb / .84, vec3(2.2)); rough = vCol.a; }
       else if (gM == 2) { gHead = texture(uHeads, vec3(vFab, vMat.w)); base = gHead.rgb; gAO = mix(gAO, 1., .3); rough = .05; }
@@ -161,20 +161,22 @@ const CAMO = { // ground, blotches, flecks, dark strokes; then gear, helmet cove
   steppe: [0x807a58, 0x625e40, 0xa39a74, 0x413d2d, 0x6b654b], slate: [0x5d6661, 0x434c4a, 0x7d857d, 0x2a302f, 0x4b504a], ash: [0x4a4a48, 0x34343a, 0x6a6762, 0x1f1f21, 0x3c3b38],
 };
 const WARD = {
-  shirt: [[0x7a2a22, 0x26201f, 0x8c8272, 0xb9ab8e], [0x2f4a5c, 0x1b232b, 0x8a8f8c, 0xb8b2a2], [0x45583a, 0x22281c, 0x8f8a63, 0xb7ac84], [0x6e4a2c, 0x2b211a, 0xa88f66, 0xc9b790], [0x4b4f55, 0x24262a, 0x85888c, 0xb2b2ae]], jacket: [0x4d4f38, 0x5a4a36, 0x38424b, 0x2f3130, 0x6a5b41, 0x43392f, 0x54584f],
+  shirt: [[0x7a2a22, 0x26201f, 0x8c8272, 0xb9ab8e], [0x2f4a5c, 0x1b232b, 0x8a8f8c, 0xb8b2a2], [0x45583a, 0x22281c, 0x8f8a63, 0xb7ac84], [0x6e4a2c, 0x2b211a, 0xa88f66, 0xc9b790], [0x4b4f55, 0x24262a, 0x85888c, 0xb2b2ae]], check: [[0x8a2f28, 0x2a2426, 0xb8aa92, 0xd8ccb0], [0x3a5f7c, 0x1f2a36, 0x9aa4a8, 0xd2ccbc], [0x4f7048, 0x24301f, 0xa8a478, 0xd4c8a0], [0x9a6a34, 0x33271c, 0xc4a878, 0xe0d2ae], [0x6a4a6a, 0x2a2230, 0x9a8a98, 0xcfc4c4]], coat: [0x7e322b, 0x2f4d68, 0x9a8a66, 0x46624c, 0x5e4a5c, 0xa89a80, 0x3a3f46, 0x8a5f34], hat: [0x7a2f2a, 0x2c3f58, 0x8c7a5a, 0x3c4a3c, 0x33343a, 0xa08c6c],
+  jacket: [0x4d4f38, 0x5a4a36, 0x38424b, 0x2f3130, 0x6a5b41, 0x43392f, 0x54584f],
   denim: [0x2d3d55, 0x39495e, 0x242b36, 0x4d5c6e], trousers: [0x5a5440, 0x3f4236, 0x6e6148, 0x35373a, 0x4a4032], knit: [0x26282b, 0x4a3a2c, 0x39443a, 0x5b2e28, 0x54534d], cap: [0x3a3f33, 0x2b2f38, 0x5e5141, 0x4a2a26, 0x2a2a2a], gear: [0x5a503c, 0x424334, 0x2e2e2c, 0x6b5f4a], cloth: [0x6a2f26, 0x3a4a3a, 0x7a6a4a, 0x2f3a48, 0x4a4a48], shoe: [0x5b4129, 0x3b3029, 0x6f5638, 0x2a2624], trainer: [0x55585a, 0x2c2e32, 0x6a6258, 0x39444f], inner: [0x55554f, 0x8b867a, 0x2f3338, 0x5b4a3f], hair: { black: 0x211b17, dark: 0x3a2a1f, brown: 0x553c29, light: 0x7a5d3d, red: 0x6a3a20, grey: 0x77726c, salt: 0x57524c },
 };
 const hash = (...a) => { let h = 2166136261; for (const v of a) for (const c of String(v) + '|') { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } h ^= h >>> 13; h = Math.imul(h, 0x5bd1e995); return (h ^ h >>> 15) >>> 0; };
-const rows = new Map(), col = new THREE.Color(), hsl = {};
+const CIVIL = 100, rows = new Map(), col = new THREE.Color(), hsl = {};
 let pack = null;
 // One palette row per combination actually worn; the same soldier gets the same colours everywhere.
+// From CIVIL up they are people who only live here, and own something in another colour.
 // team: colour of the vest and helmet band, for contractors.
 export function paletteRow(look, biome, v = 0, team = 0xe8590c) {
   if (typeof look === 'string') look = pack.looks.find(l => l.name === look); const key = look.name + '|' + (look.kind === 'soldier' ? biome : look.kind === 'friendly' ? team : '') + '|' + v; let row = rows.get(key); if (row !== undefined) return row; row = rows.size % ROWS; if (rows.size >= ROWS) for (const [k, r] of rows) if (r === row) { rows.delete(k); break; } rows.set(key, row);
   const D = pack.palette.image.data, pick = (l, s) => l[hash(look.name, v, s) % l.length], j = (s, k) => (hash(look.name, v, s) % 1000 / 1000 - .5) * k, put = (i, hex, s = 0, k = .05) => { col.set(hex).getHSL(hsl, THREE.SRGBColorSpace); col.setHSL((hsl.h + j(s + 'h', k * .25) + 1) % 1, cl(hsl.s * (1 + j(s + 's', k * 3))), cl(hsl.l * (1 + j(s + 'l', k * 4))), THREE.SRGBColorSpace); const o = (row * COLS + i) * 4; D[o] = col.r; D[o + 1] = col.g; D[o + 2] = col.b; D[o + 3] = 1; };
   if (look.kind === 'soldier') { const c = CAMO[biome] ?? CAMO.forest; for (let i = 0; i < 4; i++) { put(i, c[i], 'c', .02); put(4 + i, c[i], 'c', .02); } put(8, c[4], 'h', .03); put(9, c[4], 'g', .06); put(10, pick([0x6b5538, 0x4a3b2a, 0x2c2825], 'b'), 'b'); put(13, pick([0x3a3a34, 0x5c5138, 0x26262a], 'gl'), 'gl'); put(14, c[4], 'p', .08); }
   else if (look.kind === 'friendly') { if (look.plaid) pick(WARD.shirt, 'sh').forEach((c, i) => put(i, c, 'sh', .04)); else for (let i = 0; i < 4; i++) put(i, pick([0x8a6a42, 0x6f6a5c, 0x54585c, 0x7a5a36], 'ja'), 'ja', .03); for (let i = 0; i < 4; i++) put(4 + i, look.jeans ? pick(WARD.denim, 'tr') : pick([0x3c4046, 0x5a5346, 0x33383f], 'tr'), 'tr', .03); put(8, pick([0xdcd8cc, 0xd8d8d2], 'he'), 'he', .02); put(9, 0x3a3026, 'ge'); put(10, pick(WARD.shoe, 'bo'), 'bo'); put(13, pick([0x9a7a48, 0x6a5a40], 'gl'), 'gl'); put(14, 0x3a3a34, 'pa'); }
-  else { const sh = pick(WARD.shirt, 'sh'); if (look.plaid) sh.forEach((c, i) => put(i, c, 'sh', .04)); else for (let i = 0; i < 4; i++) put(i, pick(WARD.jacket, 'ja'), 'ja'); const t = pick(look.jeans ? WARD.denim : WARD.trousers, 'tr'); for (let i = 0; i < 4; i++) put(4 + i, t, 'tr'); put(8, pick(look.knit ? WARD.knit : WARD.cap, 'he'), 'he'); put(9, pick(WARD.gear, 'ge'), 'ge'); put(10, pick(look.trainers ? WARD.trainer : WARD.shoe, 'bo'), 'bo'); put(13, pick(WARD.cloth, 'cl'), 'cl'); put(14, pick(WARD.gear, 'pa'), 'pa'); }
+  else { const civil = v >= CIVIL, sh = pick(civil ? WARD.check : WARD.shirt, 'sh'); if (look.plaid) sh.forEach((c, i) => put(i, c, 'sh', .04)); else for (let i = 0; i < 4; i++) put(i, pick(civil ? WARD.coat : WARD.jacket, 'ja'), 'ja'); const t = pick(look.jeans ? WARD.denim : WARD.trousers, 'tr'); for (let i = 0; i < 4; i++) put(4 + i, t, 'tr'); put(8, pick(civil ? WARD.hat : look.knit ? WARD.knit : WARD.cap, 'he'), 'he'); put(9, pick(WARD.gear, 'ge'), 'ge'); put(10, pick(look.trainers ? WARD.trainer : WARD.shoe, 'bo'), 'bo'); put(13, pick(WARD.cloth, 'cl'), 'cl'); put(14, pick(WARD.gear, 'pa'), 'pa'); }
   put(11, look.kind === 'soldier' ? (CAMO[biome] ?? CAMO.forest)[3] : pick(WARD.inner, 'in'), 'in'); const o = (row * COLS + 15) * 4; D[o] = D[o + 1] = D[o + 2] = D[o + 3] = 1; put(17, team, 'tm', 0);
   // whose face: variant 0 is the look's own; the others borrow another painted skin that suits, on a face shape that drifts toward its sibling
   const own = pack.skins.findIndex(k => k.name === look.name), kin = pack.skins.map((k, i) => i).filter(i => { const k = pack.skins[i]; return k.fem === (look.small ?? 0) && (look.hat || k.bald === (look.bald ?? 0)); }), skin = v === 0 || !kin.length ? max(0, own) : kin[(hash(look.name, 'skin') + v * 5) % kin.length], S = pack.skins[skin];
@@ -201,6 +203,21 @@ export async function loadPeople(G, register) {
   const biomeOf = (e, g) => g.world?.biomeAt?.(e.pos.x, e.pos.z)?.id ?? g.world?.biome?.id ?? 'forest', person = new Map();
   const make = (L, kind) => person.get(L.name) ?? person.set(L.name, { inverseBind: p.bind, dims: p.dims, irregular: kind === 'irregular', row: (e, g) => paletteRow(L, biomeOf(e, g), variantOf(e.look)), scale: L.small ? .945 : 1, meshes: [0, 1, 2].map(l => ({ lod: l, geometry: L.geometry[l], material: p.material(), shadow: true })) }).get(L.name);
   for (const kind in CAST) for (const role in CAST[kind]) for (const n of CAST[kind][role]) { const L = p.looks.find(l => l.name === n); if (L) register(role + ':' + n, make(L, kind)); }
+}
+
+// The same clothes for somebody who has no use for webbing. The cloth under straps and pouches was cut out when the looks were made, so
+// taking the gear off would leave holes: instead every point of it moves onto the nearest point of the coat and becomes coat.
+function plain(L) {
+  const src = L.geometry[0].attributes, P = src.position.array, M = src.aMat.array, n = P.length / 3, coat = [], gear = []; for (let i = 0; i < n; i++) { const t = M[i * 4 + 1], m = M[i * 4], y = P[i * 3 + 1]; if (t === TINT.top) coat.push(i); else if (t === TINT.gear || t === TINT.pack || t === TINT.misc && m > 12 && m < 17 && y > .75 && y < 1.6) gear.push(i); }
+  const near = gear.map(i => { let b = i, bd = 1e9; for (const j of coat) { const dx = P[i * 3] - P[j * 3], dy = P[i * 3 + 1] - P[j * 3 + 1], dz = P[i * 3 + 2] - P[j * 3 + 2], d = dx * dx + dy * dy + dz * dz; if (d < bd) { bd = d; b = j; } } return b; }), attr = {};
+  for (const k in src) { const a = src[k], w = a.itemSize, A = a.array.slice(); gear.forEach((i, q) => { for (let c = 0; c < w; c++) A[i * w + c] = a.array[near[q] * w + c]; }); if (k === 'aCol') for (const i of [...coat, ...gear]) for (let c = 0; c < 4; c++) /* and the shadow of the straps goes: see gAO */ A[i * 4 + c] = c < 3 ? Math.max(A[i * 4 + c], 222) : 0; if (k === 'position') { const N = src.normal, s = N.normalized ? 127 : 1; gear.forEach((i, q) => { for (let c = 0; c < 3; c++) A[i * 3 + c] -= N.array[near[q] * N.itemSize + c] / s * .004; }); } attr[k] = new THREE.BufferAttribute(A, w, a.normalized); }
+  return L.geometry.map(g => { const q = new THREE.BufferGeometry(); for (const k in attr) q.setAttribute(k, attr[k]); q.setIndex(g.index); return q; });
+}
+const LOCALS = ['i_flannel', 'i_open', 'i_jacket', 'i_woman', 'i_fleece'];
+// The people of the towns, one look per call, so that no frame has to make them all. False when there are no more to make.
+export async function loadLocal(G, register, i) {
+  const p = await open(), L = p.looks.find(l => l.name === LOCALS[i]); if (!L) return i < LOCALS.length; const biomeOf = e => G.world?.biomeAt?.(e.pos.x, e.pos.z)?.id ?? 'forest', geometry = plain(L);
+  register('civil:' + L.name, { inverseBind: p.bind, dims: p.dims, irregular: true, civil: true, row: e => paletteRow(L, biomeOf(e), CIVIL + variantOf(e.look)), scale: L.small ? .945 : 1, meshes: [0, 1, 2].map(l => ({ lod: l, geometry: geometry[l], material: p.material(), shadow: true })) }); return i + 1 < LOCALS.length;
 }
 
 // ---- one call to put people in a scene (mock-ups, menus, tests) ----------------------------------------------------------

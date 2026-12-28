@@ -77,10 +77,10 @@ export function createRig(G, { height = () => 0, step } = {}) {
   // ---- the animator ---------------------------------------------------------------------------------------------------
   function pose(e, dt) {
     D = e.dim ?? DIM; held = e.held; hinge = e.hinge; const a = e.a, P = e.P, t = G.time.now, sz = e.size, st = e.st, u = e.stK, vx = e.vel.x / sz, vz = e.vel.z / sz, sp = hypot(vx, vz), d = q => 1 - exp(-q * dt), f = e.feet, H = HOLD[e.type], heavy = e.type === 'heavy';
-    const free = st === A.PLANT || st === A.MORTAR || st === A.DEPLOY || st === A.TALK || st === A.SQUAT, air = st === A.VAULT ? 1 : 0, busy = st !== A.MOVE && st !== A.SLIDE, mount = st === A.MOUNT;
+    const free = st === A.PLANT || st === A.MORTAR || st === A.DEPLOY || st === A.TALK || st === A.SQUAT || st === 20, air = st === A.VAULT ? 1 : 0, busy = st !== A.MOVE && st !== A.SLIDE, mount = st === A.MOUNT;
     // blended inputs
     a.mv += (clamp(sp / 1.2) - a.mv) * d(11); a.spr += ((e.sprint && sp > 3.4 && !busy ? 1 : 0) - a.spr) * d(8); a.sl += ((st === A.SLIDE ? 1 : 0) - a.sl) * d(st === A.SLIDE ? 15 : 8); a.air += (air - a.air) * d(14);
-    a.am += ((e.aim > .5 || mount ? 1 : 0) - a.am) * d(9); a.rx += ((e.calm ? 1 : 0) - a.rx) * d(4); a.act += ((busy ? 1 : 0) - a.act) * d(9); a.kneel += ((free && st !== A.TALK ? 1 : 0) - a.kneel) * d(7);
+    a.am += ((e.aim > .5 || mount ? 1 : 0) - a.am) * d(9); a.rx += ((e.calm ? 1 : 0) - a.rx) * d(4); a.act += ((busy ? 1 : 0) - a.act) * d(9); a.kneel += ((free && st !== A.TALK && st !== 20 ? 1 : 0) - a.kneel) * d(7);
     a.cr += (max(e.crouch, a.kneel, st === A.STAGGER ? .3 : 0) - a.cr) * d(9); a.lean += ((busy ? 0 : e.lean) - a.lean) * d(7); a.kick = e.rec; e.rec *= exp(-dt * 17); e.flash *= exp(-dt * 14); if (e.flash < .01) e.flash = 0;
     if (a.vP || a.vR || a.vY || a.flP || a.flR || a.flY) { const s1 = min(dt, .04); a.vP += (-a.flP * 210 - a.vP * 17) * s1; a.flP = clamp(a.flP + a.vP * s1, -.75, .75); a.vR += (-a.flR * 210 - a.vR * 17) * s1; a.flR = clamp(a.flR + a.vR * s1, -.75, .75); a.vY += (-a.flY * 210 - a.vY * 17) * s1; a.flY = clamp(a.flY + a.vY * s1, -.75, .75); if (abs(a.flP) + abs(a.flR) + abs(a.flY) + (abs(a.vP) + abs(a.vR) + abs(a.vY)) * .02 < .002) a.vP = a.vR = a.vY = a.flP = a.flR = a.flY = 0; }
     if (a.vN || a.nod) { const s1 = min(dt, .04); a.vN += (-a.nod * 260 - a.vN * 19) * s1; a.nod = clamp(a.nod + a.vN * s1, -.6, .6); if (abs(a.nod) + abs(a.vN) * .02 < .002) a.nod = a.vN = 0; } if (a.dip) { a.dip *= exp(-dt * 5.5); if (a.dip < .01) a.dip = 0; }
@@ -117,7 +117,7 @@ export function createRig(G, { height = () => 0, step } = {}) {
     F(W, PEL, Rx * (sin(ph + .6) * .02 * a.mv + ls) - Fx * (a.cr * .09 + stg * .06), h - abs(a.lean) * .04, Rz * (sin(ph + .6) * .02 * a.mv + ls) - Fz * (a.cr * .09 + stg * .06), hipY, -a.fwd * .72 + a.flP * .35 + stg * .1, -a.roll - a.lean * .1 + sin(ph) * .04 * a.mv + a.flR * .35 - wx * 1.6);
 
     // chest follows the aim, spine in between
-    const thr = st === A.THROW ? u : -1, wind = thr >= 0 ? ramp(thr, .1, .42) * (1 - ramp(thr, .46, .6)) : 0, follow = thr >= 0 ? ramp(thr, .46, .6) * (1 - ramp(thr, .7, 1)) : 0, reach = free && st !== A.TALK && st !== A.SQUAT ? 1 : 0;
+    const thr = st === A.THROW ? u : -1, wind = thr >= 0 ? ramp(thr, .1, .42) * (1 - ramp(thr, .46, .6)) : 0, follow = thr >= 0 ? ramp(thr, .46, .6) * (1 - ramp(thr, .7, 1)) : 0, reach = free && st !== A.TALK && st !== A.SQUAT && st !== 20 ? 1 : 0;
     const blade = lerp(lerp(.32, .1, a.spr), heavy ? .05 : .3, a.cr) * (mount || free ? 0 : 1), cy = look - blade + wrap(a.hip - look) * lerp(.18, .55, a.spr) - tw * lerp(.4, 1.0, a.spr) - wind * .75 + follow * .55 + a.flY, cp = pitch * .5 - lerp(a.fwd, .12, a.sl) * lerp(.8, 1.05, a.spr) - a.am * .05 * (1 - a.cr) + br * .012 + a.flP + wind * .22 - follow * .4 - reach * .3 + stg * .2 + a.kick * .05, cr = -a.roll * .4 - a.lean * .34 + a.flR + sway * sin(t * .47 + a.seed * 3) * .02;
     child(W, SPI, PEL, 0, D.spine, 0, wrap(cy - hipY) * .45, (cp - (-a.fwd * .72)) * .45, (cr + a.roll) * .45); F(W, CHE, px(W, SPI, 0, D.chest - D.spine, 0), py(W, SPI, 0, D.chest - D.spine, 0), pz(W, SPI, 0, D.chest - D.spine, 0), cy, cp, cr);
     // head: looks where he aims, scans when calm, drops when hit
@@ -153,6 +153,7 @@ export function createRig(G, { height = () => 0, step } = {}) {
     if (thr >= 0) { const k1 = ramp(thr, .02, .18), k2 = ramp(thr, .2, .42), k3 = ramp(thr, .46, .58), k4 = ramp(thr, .64, .95), q = (x0, x1, x2, x3) => lerp(lerp(lerp(x0, x1, k2), x2, k3), x3, k3 * ramp(thr, .56, .7)), H0 = h - .955; pt(1, q(.12, .38, .16, -.12), q(1.12, 1.72, 1.86, 1.08) + H0, q(.24, -.32, .42, .46), k1 * (1 - k4)); pt(0, lerp(-.1, -.2, k2), 1.38 + H0, .5, k1 * (1 - k4) * (1 - k3 * .7)); }
     if (st === A.SIGNAL) pt(0, -.18, lerp(1.45, 1.62, sin(u * PI)) + h - .955, .5, min(1, min(u * 6, (1 - u) * 6)));
     if (st === A.TALK) { pt(0, -.2 + sin(t * 1.3 + a.seed) * .05, 1.02 + max(0, sin(t * .9 + a.seed * 4)) * .28, .3, a.act); pt(1, .22, .98 + max(0, sin(t * .7 + a.seed)) * .1, .16, a.act); }
+    if (st === 20) { const w = sin(ph) * a.mv, g = a.spr; pt(0, -.215, .72 + abs(w) * .05 + g * .3, .05 + w * lerp(.2, .3, g) + g * .12, a.act); pt(1, .215, .72 + abs(w) * .05 + g * .3, .05 - w * lerp(.2, .3, g) + g * .12, a.act); } // somebody who lives here: arms by the side, swinging as he walks
     if (st === A.SQUAT) { pt(0, -.12, .6 + br * .01, .46, a.act); pt(1, .12, .6 - br * .01, .46, a.act); }
     if (st === A.PLANT || st === A.DEPLOY) { const k = sin(t * 7 + a.seed) * .03; pt(0, -.12 + k, .34 - k * .5, .58, a.act); pt(1, .13 - k, .36 + k, .56, a.act); }
     if (st === A.MORTAR) { const k = ramp(u, .02, .22), g = ramp(u, .3, .4); pt(1, lerp(.3, .0, k), lerp(.4, 1.16, k) - g * .5, lerp(.2, .52, k) - g * .3, a.act); pt(0, -.2, lerp(.62, 1.02, ramp(u, .32, .46) * (1 - ramp(u, .7, .9))), lerp(.4, .04, ramp(u, .32, .46) * (1 - ramp(u, .7, .9))), a.act); }

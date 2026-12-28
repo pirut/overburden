@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { textures, need, layerData, touch, rng, S, L } from './biomeprops-tex.js';
 import { BKit } from './buildingmodels.js';
 
-export const KIND = { SOLID: 0, LEAF: 1, STONE: 2, FAR: 3, LAMP: 4, PAINT: 5, WINDOW: 6 }, COVER = { none: 0, snow: 1, moss: 2, sand: 3, ash: 4, local: 5 }; // local = whatever falls here: uPLocal = [cover, how much]
+export const KIND = { SOLID: 0, LEAF: 1, STONE: 2, FAR: 3, LAMP: 4, PAINT: 5, WINDOW: 6 }, COVER = { none: 0, snow: 1, moss: 2, sand: 3, ash: 4, local: 5, drift: 6 }; // local = whatever falls here: uPLocal = [cover, how much]; drift = that too, but moss is kept off it
 // Cells of L.parts as [u0, v0, u1, v1]
 const pc = (i, j, w = 1, h = 1) => [i / 4 + .004, j / 4 + .004, (i + w) / 4 - .004, (j + h) / 4 - .004];
 export const PART = { glass: pc(0, 0, 2), headlamp: pc(2, 0), tail: pc(3, 0), grille: pc(0, 1, 2), radio: pc(2, 1), map: pc(3, 1), logend: pc(0, 2), tyre: pc(1, 2), roller: pc(2, 2), black: pc(3, 2), lamp: pc(0, 3), marks: pc(1, 3) };
@@ -68,7 +68,7 @@ const ALBEDO = /* glsl */`
       float fold = sin(along * 41. + sin(along * 13.) * 2.) * nearby; vec2 sh = vec2(along * 1.7, vRel.y * 2.4), ci = floor(sh); float box = fract(sin(dot(ci, vec2(12.9898, 78.233)) + h * 40.) * 43758.5453), inside = mix(1., step(box * .85, fract(sh.y)) * .75 + .25, nearby) * (.4 + .6 * fract(vRel.y * .33)); // folds in a curtain, or shelves against the light
       col = vTint * mix(1., 2.1 + .55 * fold, cur); gRo = mix(.07, .3, cur); gBump = vec3(0.); gAo = 1.; gEm = mix(vec3(1., .50, .19), vec3(1., .68, .36), fract(h * 31.)) * lit * uPNight * mix(.42 * inside, .2 + .07 * fold, cur); }
     col *= .88 + .24 * vPSeed;
-    float covA = vSf.z; if (cov == 5) { cov = int(uPLocal.x + .5); covA *= uPLocal.y; }
+    float covA = vSf.z; if (cov == 5) { cov = int(uPLocal.x + .5); covA *= uPLocal.y; } else if (cov == 6) { cov = int(uPLocal.x + .5); covA *= uPLocal.y; if (cov == 2) cov = 0; }
     if (cov > 0) {
       float hi = texture(uPNrm, vec3(vWPos.xz * .31, ${L.rock}.)).a, lo = texture(uPNrm, vec3(vWPos.xz * .043 + .4, ${L.rock}.)).a, up = gLeaf ? (gl_FrontFacing ? .30 + .62 * wn.y : -.6) : wn.y, th = mix(1.25, -.05, covA), k = smoothstep(th - .12, th + .16, up + (hi - .5) * .55 + (lo - .5) * .4 + (gLeaf ? dot(t.rgb, vec3(1.4)) - .25 : (m.a - .5) * .5));
       vec3 cc = cov == 1 ? mix(vec3(.58, .68, .80), vec3(.86, .90, .95), .35 + .65 * hi) : cov == 2 ? mix(vec3(.022, .036, .008), vec3(.115, .150, .030), clamp(hi * 1.3 - .1 + (m.a - .5) * .4, 0., 1.)) : cov == 3 ? mix(vec3(.40, .28, .165), vec3(.62, .47, .30), hi) : mix(vec3(.020), vec3(.075, .070, .066), hi);

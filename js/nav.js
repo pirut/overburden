@@ -171,9 +171,9 @@ export function createNav(G) {
     },
     // Straight line of sight past terrain, cover and buildings. ignore = a building id that does not count.
     sees(ax, ay, az, bx, by, bz, ignore = 0) {
-      const dx = bx - ax, dy = by - ay, dz = bz - az, n = Math.ceil(Math.hypot(dx, dz) / .7);
-      for (let s = 1; s < n; s++) { const k = s / n, x = ax + dx * k, y = ay + dy * k, z = az + dz * k, cx = fl(x), cz = fl(z), t = get(cx >> 5, cz >> 5); if (!t) { if ((G.world.heightAt?.(x, z) ?? 0) > y) return false; continue; } const i = (cz & 31) * T + (cx & 31); if (t.solid && t.solid[i] && t.solid[i] !== ignore && t.top[i] > y - t.hgt[(cz & 31) * (T + 1) + (cx & 31)]) return false; if (t.stat[i] ? (G.world.groundAt?.(x, z) ?? 9) > y : t.hgt[(cz & 31) * (T + 1) + (cx & 31)] > y) return false; }
-      return true;
+      const dx = bx - ax, dy = by - ay, dz = bz - az, n = Math.ceil(Math.hypot(dx, dz) / .7); let look = Math.abs(dy) > 1.6; // something of the world's stands in between, or there may be a floor: a ray has to say
+      for (let s = 1; s < n; s++) { const k = s / n, x = ax + dx * k, y = ay + dy * k, z = az + dz * k, cx = fl(x), cz = fl(z), t = get(cx >> 5, cz >> 5); if (!t) { if ((G.world.heightAt?.(x, z) ?? 0) > y) return false; continue; } const i = (cz & 31) * T + (cx & 31); if (t.solid && t.solid[i] && t.solid[i] !== ignore && t.top[i] > y - t.hgt[(cz & 31) * (T + 1) + (cx & 31)]) return false; if (t.stat[i]) look = true; else if (t.hgt[(cz & 31) * (T + 1) + (cx & 31)] > y) return false; }
+      if (!look || !G.world.raycast) return true; const l = Math.hypot(dx, dy, dz) || 1; return !G.world.raycast({ x: ax, y: ay, z: az }, { x: dx / l, y: dy / l, z: dz / l }, l - .25);
     },
     // Nearest free ground to a point, for spawns and rescues.
     free(x, z, out, max = 12) { for (let r = 0; r < max; r++) for (let k = 0; k < 8 * Math.max(1, r); k++) { const a = k / (8 * Math.max(1, r)) * 6.283, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r, cx = fl(px), cz = fl(pz); if (!wall(cx, cz, px, pz) && stat(cx, cz) !== 2 && !solid(cx, cz)) { out.x = px; out.z = pz; return true; } } return false; },

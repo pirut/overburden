@@ -90,7 +90,7 @@ export function createPeople(G, { rows = 96 } = {}) {
     register, kinds, all, uReveal, has: role => byRole.has(role),
     // Which look a soldier wears; also hands its joint distances to the rig. Null while there is none.
     dress(e) {
-      if (!all.length) return null; const side = k => (k.person.irregular ?? e.irregular) === e.irregular, own = byRole.get(e.type) ?? []; let l = own.filter(side); if (!l.length) l = all.filter(side); if (!l.length) l = own.length ? own : all;
+      if (!all.length) return null; const side = k => (k.person.irregular ?? e.irregular) === e.irregular && !k.person.civil === !e.civil, own = byRole.get(e.civil ? 'civil' : e.type) ?? []; let l = own.filter(side); if (!l.length) l = all.filter(side); if (!l.length) l = own.length ? own : all;
       const k = l[(e.look * 9973 | 0) % l.length], pick = (g, n) => k.pal[g][(e.look * n | 0) % k.pal[g].length]; e.palRow = k.person.row?.(e, G) ?? 0; e.outfit = k; e.dim = k.person.dims ?? null; e.tall = k.person.scale ?? 1; e.back = k.back; e.wear = [pick('cloth', 7919), pick('skin', 6271), pick('hair', 3571), pick('cloth2', 1949)]; return k;
     },
     begin() { for (const k of all) k.n = 0; },

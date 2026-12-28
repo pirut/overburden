@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { peerTransport, tabTransport } from './transport.js';
 import { COLORS } from './players.js';
 
-const VERSION = 16, MAX = 4, LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ', LAG = 110; // ms behind for smooth motion
+const VERSION = 17, MAX = 4, LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ', LAG = 110; // ms behind for smooth motion
 const r2 = n => Math.round(n * 100) / 100, r3 = n => Math.round(n * 1000) / 1000, vec = v => [r2(v.x), r2(v.y), r2(v.z)], unvec = a => new THREE.Vector3(+a?.[0] || 0, +a?.[1] || 0, +a?.[2] || 0), num = (v, lo, hi) => Math.min(hi, Math.max(lo, +v || 0));
 const FLAGS = ['sprint', 'slide', 'crouch', 'ads', 'grounded'];
 const FACTORY_CALLS = ['place', 'remove', 'rotate', 'setRecipe', 'insertByHand', 'handCraft', 'cancelCraft', 'repair', 'takeOut', 'gather', 'dig', 'setRule'], NO_ENT = ['place', 'handCraft', 'cancelCraft', 'dig'], SHOW = ['rotate', 'setRecipe', 'insertByHand', 'repair', 'takeOut', 'setRule'];
