@@ -346,7 +346,7 @@ for (const q of camps) near(put(q.x, q.z, q.town ? 'town' : 'camp', 'camp'), `${
       for (let i = rows.length - 1; i >= 0; i--) { const r = rows[i]; r.t += real; if (r.t > 6 && !r.el.classList.contains('out')) r.el.classList.add('out'); if (r.t > 6.4) { r.el.remove(); rows.splice(i, 1); freeRows.push(r); } }
       for (let i = pings.length - 1; i >= 0; i--) if ((pings[i].t -= real) <= 0) pings.splice(i, 1);
       if (PL.t > 0) { PL.t -= real; show(placeCard, play && PL.t > 0); css(placeCard, 'opacity', clamp(Math.min(PL.t * 1.4, (4.5 - PL.t) * 2.5), 0, 1).toFixed(2)); }
-      if (gainT > 0) { gainT -= real; css(aGain, 'opacity', clamp(gainT * 3, 0, 1).toFixed(2)); if (gainT <= 0) gains = {}; }
+      if (gainT > 0) { gainT -= real; css(aGain, 'opacity', clamp(gainT * 3, 0, 1).toFixed(2)); if (gainT <= 0) { gains = {}; gain(); } }
       if (lostT > 0 && (lostT -= real) <= 0) { U.toast(lost === 1 ? 'Building lost' : `${lost} buildings lost`, 'bad', 'lost'); lost = 0; }
       const dead = play && G.player.alive === false; show(down, dead); attr(root, 'data-down', dead ? '1' : null); if (dead) { downT = N(G.player.respawnIn, Math.max(0, downT - G.time.dt)); text(downN, downT > 0 ? String(Math.ceil(downT)) : ''); text(downS, 'Back at the core in a moment. Your streak is gone, your factory is not.'); }
     },
