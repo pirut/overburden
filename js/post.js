@@ -36,7 +36,7 @@ export function createPost(G) {
   const mDown = mk(S.BLOOM_DOWN, { tColor: U(null), uTexel: U(v2()) }), mUp = mk(S.BLOOM_UP, { tColor: U(null), tBase: U(null), uTexel: U(v2()), uMix: U(.6) });
   const g = {
     tColor: U(null), tBloomA: U(null), tBloomB: U(null), tDepth: uDepth, uTexel, uOut: U(v2()), uAspect: U(1), uTime: U(0), uExposure: U(1), uBloomA: U(.62), uBloomB: U(.26),
-    uAds: U(0), uScope: U(0), uTac: U(0), uMenu: U(0), uSlow: U(0), uLow: U(0), uDead: U(0), uDamage: U(0), uHeal: U(0), uKill: U(0), uFlash: U(0), uEmp: U(0), uScan: U(0), uSharp: U(.5), uGrain: U(.022), uCA: U(.0009), uBeat: U(0),
+    uAds: U(0), uScope: U(0), uTac: U(0), uMenu: U(0), uSlow: U(0), uLow: U(0), uDead: U(0), uDamage: U(0), uHeal: U(0), uKill: U(0), uFlash: U(0), uEmp: U(0), uScan: U(0), uSharp: U(.5), uNV: U(0), uNVGain: U(1), uGrain: U(.022), uCA: U(.0009), uBeat: U(0),
     uSway: U(v2()), uNF, uInvVP: U(new THREE.Matrix4()), uCam: U(v3()), uScanC: U(v3()), uScanR: U(0), uShock: U([v4(), v4(), v4(), v4()]), uShockW: U([v2(), v2(), v2(), v2()]),
   };
   const mGrade = mk(S.GRADE, g);
@@ -75,7 +75,7 @@ export function createPost(G) {
   }
 
   // ---- values: anything another module set() wins; what nobody set is worked out here ----
-  const pulses = { damage: 0, heal: 0, kill: 0, flash: 0, emp: 0, scan: 0 }, owned = {}, soft = { ads: 0, lowHp: 0, slowmo: 0, tactical: 0, menu: 0, scope: 0, dead: 0 };
+  const pulses = { damage: 0, heal: 0, kill: 0, flash: 0, emp: 0, scan: 0 }, owned = {}, soft = { ads: 0, lowHp: 0, slowmo: 0, tactical: 0, menu: 0, scope: 0, dead: 0, nv: 0 };
   const derive = {
     ads: () => G.view === 'fps' && G.player?.alive ? G.player.adsT ?? 0 : 0,
     lowHp: () => { const p = G.player; return p?.alive && p.maxHp ? clamp((.42 - p.hp / p.maxHp) / .34, 0, 1) : 0; },
@@ -83,9 +83,10 @@ export function createPost(G) {
     tactical: () => G.director?.t ?? 0,
     menu: () => G.state.mode === 'menu' || G.state.mode === 'boot' ? 1 : 0,
     scope: () => { const w = G.cfg.WEAPONS[G.weapons?.cur]; return w?.scope && G.view === 'fps' && G.player?.alive && !(G.build?.active === true) ? clamp(((G.player.adsT ?? 0) - .82) / .14, 0, 1) : 0; },
+    nv: () => 0,
     dead: () => G.player?.alive === false && G.view === 'fps' && G.state.mode !== 'menu' ? 1 : 0,
   };
-  const RATE = { ads: 40, lowHp: 4, slowmo: 9, tactical: 30, menu: 3, scope: 60, dead: 2.2 };
+  const RATE = { ads: 40, lowHp: 4, slowmo: 9, tactical: 30, menu: 3, scope: 60, dead: 2.2, nv: 9 };
   const shocks = []; for (let i = 0; i < 4; i++) shocks.push({ t: 9, len: 1, pos: v3(), r: 1, s: 0 });
   const tmp = v3(), prevQ = new THREE.Quaternion(), dq = new THREE.Quaternion(), vp = new THREE.Matrix4(), sway = v2(); let clock = 0, scanT = 9, beatT = 0;
 
@@ -93,7 +94,7 @@ export function createPost(G) {
     clock += dt; g.uTime.value = clock % 97;
     for (const k in soft) { let to = owned[k] ?? derive[k](); if (!(to >= 0)) to = 0; soft[k] = damp(soft[k], clamp(to, 0, 1), RATE[k], Math.max(dt, 1e-4)); if (Math.abs(soft[k] - to) < .002) soft[k] = to; }
     for (const k in pulses) pulses[k] = Math.max(0, pulses[k] - dt / FADE[k]);
-    g.uAds.value = soft.ads; g.uLow.value = soft.lowHp; g.uSlow.value = soft.slowmo; g.uTac.value = soft.tactical; g.uMenu.value = soft.menu; g.uScope.value = soft.scope; g.uDead.value = soft.dead;
+    g.uAds.value = soft.ads; g.uLow.value = soft.lowHp; g.uSlow.value = soft.slowmo; g.uTac.value = soft.tactical; g.uMenu.value = soft.menu; g.uScope.value = soft.scope; g.uNV.value = soft.nv; g.uNVGain.value = G.world?.mood === 'night' ? 6.5 : 1.4; g.uDead.value = soft.dead;
     g.uDamage.value = pulses.damage ** 1.4; g.uHeal.value = pulses.heal ** 2; g.uKill.value = pulses.kill ** 2; g.uFlash.value = pulses.flash ** 1.6; g.uEmp.value = pulses.emp ** .7;
     beatT += dt * (1.05 + soft.lowHp * .75); const b = beatT % 1; g.uBeat.value = Math.exp(-b * 9) + .65 * Math.exp(-Math.abs(b - .28) * 16);
     g.uExposure.value = P.exposure * 1.0; g.uGrain.value = (qName === 'low' ? .010 : .013) * (1 - soft.tactical * .6) * (1 + soft.slowmo * .5 + soft.dead);

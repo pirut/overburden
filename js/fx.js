@@ -42,6 +42,7 @@ function soilFor(biome, surface) {
 
 // Muzzle looks: flash colour (HDR), star size, tongue length and width, spikes 2 = four-way brake, smoke amount, light candela
 const MUZZLE = {
+  quiet:     { c: [.5, .3, .12], star: .05, len: 0, w: 0, smoke: .8, light: 0, life: .03 },
   sidekick:  { c: [7, 3.6, 1.2], star: .26, len: .34, w: .085, smoke: .6, light: 60, life: .050 },
   kestrel:   { c: [8, 4.0, 1.3], star: .30, len: .56, w: .10, brake: 1, smoke: .6, light: 72, life: .050, sparks: 2 },
   wasp:      { c: [7.5, 3.8, 1.2], star: .28, len: .42, w: .09, smoke: .5, light: 62, life: .046, sparks: 1 },

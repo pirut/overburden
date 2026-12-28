@@ -6,7 +6,7 @@ import { el, svg, cls, show, tr, gun, padMark, pads, rekey, spoken, N } from './
 const A = 0, B = 1, X = 2, Y = 3, LB = 4, RB = 5, LT = 6, RT = 7, VIEW = 8, MENU = 9, L3 = 10, R3 = 11, UP = 12, DOWN = 13, LEFT = 14, RIGHT = 15;
 export const PAD_DEFAULTS = { padSens: 1, padRumble: true, scGyro: 'grip', scGyroSens: 2, scPad: 1, scStick: 'look', scFeel: 1, scSteer: false, scRest: true, scL4: 'use', scL5: 'last', scR4: 'jump', scR5: 'crouch' };
 // What a back button can be. The number is the button it stands in for, so a hold works wherever a hold means something.
-export const BACK = { jump: ['Jump', 0], crouch: ['Crouch or slide', 1], use: ['Reload or use', 2], gun: ['Next gun', 3], last: ['Last gun', 'KeyQ'], nade: ['Grenade', 5], melee: ['Melee', 11], run: ['Run', 10], build: ['Building tool', 4], factory: ['Factory view', 12], map: ['Map', 8], research: ['Research', 'research'], none: ['Nothing', null] };
+export const BACK = { jump: ['Jump', 0], crouch: ['Crouch or slide', 1], use: ['Reload or use', 2], gun: ['Next gun', 3], last: ['Last gun', 'KeyQ'], nade: ['Grenade', 5], melee: ['Melee', 11], run: ['Run', 10], build: ['Building tool', 4], factory: ['Factory view', 12], map: ['Map', 8], research: ['Research', 'research'], nv: ['Goggles', 'KeyJ'], none: ['Nothing', null] };
 
 export function createPad(G, U) {
   const I = G.input, M = I.mouse, set = G.settings, C = G.cfg; for (const k in PAD_DEFAULTS) set[k] ??= PAD_DEFAULTS[k];
@@ -55,7 +55,7 @@ export function createPad(G, U) {
   const tapped = { l4: false, r4: false, l5: false, r5: false, qam: false, steam: false, R: false, L: false, rtc: false };
   function extras(r) { // back buttons and trackpad clicks stand in for buttons, so holding them means the same thing
     const play = mode && mode !== 'menu', edge = {}; for (const k in tapped) { const v = k === 'R' ? sx.R.click : k === 'L' ? sx.L.click : sx[k]; edge[k] = v && !tapped[k]; tapped[k] = v; }
-    if (play && mode !== 'tac') { for (const k of ['l4', 'l5', 'r4', 'r5']) { const a = BACK[set['sc' + k.toUpperCase()]]?.[1]; if (typeof a === 'number') { if (sx[k]) r[a] = true; } else if (edge[k] && a === 'KeyQ') tap('KeyQ'); else if (edge[k] && a === 'research') U.open('research'); } if (sx.R.click && mode === 'foot') r[R3] = true; }
+    if (play && mode !== 'tac') { for (const k of ['l4', 'l5', 'r4', 'r5']) { const a = BACK[set['sc' + k.toUpperCase()]]?.[1]; if (typeof a === 'number') { if (sx[k]) r[a] = true; } else if (edge[k] && (a === 'KeyQ' || a === 'KeyJ')) tap(a); else if (edge[k] && a === 'research') U.open('research'); } if (sx.R.click && mode === 'foot') r[R3] = true; }
     else if (mode === 'tac') { if (sx.R.click) r[A] = true; if (sx.L.click && SC.kind !== 2015) r[X] = true; if (sx.l4) r[LB] = true; if (sx.r4) r[RB] = true; if (sx.r5) r[Y] = true; if (edge.l5 && G.build.sel) tap('KeyR'); }
     if (edge.qam && I.device === 'pad' && G.state.mode === 'play') U.top?.name === 'research' ? U.close() : !U.blocking && U.open('research'); if (edge.steam && mode && mode !== 'menu') r[MENU] = true; if (edge.R || edge.L) SC.click(edge.R ? 2 : 1);
   }

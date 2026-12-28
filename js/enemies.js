@@ -98,7 +98,7 @@ export function createEnemies(G) {
     if (e.isCharge) { emit('enemy:hit', { enemy: e, amount, weak: false, src, point: o.point, killed: true, by, weapon: o.weapon }); if (auth()) Q.defuse(e, by); else G.net?.hit?.(e.id, amount, o); return amount; }
     if (e.vehicle && o.explosive && o.dir) o = { ...o, weak: -(o.dir.x * Math.sin(e.yaw) + o.dir.z * Math.cos(e.yaw)) > .5 }; const k = e.vehicle ? G.vehicles.soak(e.type, o) : soak(e, o), dealt = amount * k, armored = k < .6; if (dealt <= 0) { if (o.point) { fx('sparks', o.point, o.dir ? v1.copy(o.dir).negate() : v1.set(0, 1, 0), 5); G.audio?.play?.('veh_ricochet', { pos: o.point, vol: .7 }); } if (auth()) { e.hurtAt = now(); emit('enemy:hit', { enemy: e, amount: 0, weak: false, src, point: o.point, killed: false, by, weapon: o.weapon, armored: true }); } return 0; } react(e, dealt, o); if (e.soldier) { if (o.point) fx('dust', o.point, .16); } else if (armored && o.point && rnd() < .6) fx('sparks', o.point, o.dir ? v1.copy(o.dir).negate() : v1.set(0, 1, 0), 4);
     if (!auth()) { const killed = e.hp > 0 && e.hp - dealt <= 0; e.hp = Math.max(e.maxHp * .001, e.hp - dealt); emit('enemy:hit', { enemy: e, amount: dealt, weak: !!o.weak, src, point: o.point, killed, by, weapon: o.weapon, armored, explosive: o.explosive }); G.net?.hit?.(e.id, amount, o); return dealt; }
-    e.hp -= dealt; const quiet = now() - e.hurtAt; e.hurtAt = now(); const killed = e.hp <= 0; if (e.sq?.home) Q.alarm(e.sq, killed ? null : e);
+    e.hp -= dealt; const quiet = now() - e.hurtAt; e.hurtAt = now(); const killed = e.hp <= 0; if (e.sq?.home && !(o.quiet && killed && !Q.missed(e))) Q.alarm(e.sq, killed ? null : e);
     if (src === 'player') { e.anger += dealt; const p = G.players.byId?.(by); if (p?.alive && !killed) { e.contact = now(); e.lx = p.pos.x; e.lz = p.pos.z; if (!e.sees) e.lostAt = now(); if (e.tp !== p && e.mind !== 'core') { e.tp = p; e.td = e.pos.distanceTo(p.pos); } } }
     emit('enemy:hit', { enemy: e, amount: dealt, weak: !!o.weak, src, point: o.point, killed, by, weapon: o.weapon, armored, explosive: o.explosive });
     if (killed) { die(e, { ...o, src, by }); return dealt; }
@@ -111,8 +111,8 @@ export function createEnemies(G) {
   }
   const tell = (e, kind, time, pos) => emit('enemy:telegraph', { enemy: e, kind, time, pos });
   // Rounds cracking past keep heads down; gunfire wakes camps.
-  const listen = (x, y, z, dx, dy, dz) => { if (!auth()) return; for (const e of list) { if (!e.soldier) continue; const ex = e.pos.x - x, ey = e.pos.y + 1.2 - y, ez = e.pos.z - z, t = ex * dx + ey * dy + ez * dz; if (e.sq?.home && !e.sq.alert && ex * ex + ez * ez < 60 * 60) Q.alarm(e.sq, null); if (t < 1 || t > 90) continue; const q = ex * ex + ey * ey + ez * ez - t * t; if (q < 1.9) e.supp = Math.min(1, e.supp + (q < .5 ? .2 : .11)); } };
-  G.bus.on('shot', ({ pos, dir }) => { if (pos && dir) listen(pos.x, pos.y, pos.z, dir.x, dir.y, dir.z); });
+  const listen = (x, y, z, dx, dy, dz, far = 60) => { if (!auth()) return; for (const e of list) { if (!e.soldier) continue; const ex = e.pos.x - x, ey = e.pos.y + 1.2 - y, ez = e.pos.z - z, t = ex * dx + ey * dy + ez * dz; if (e.sq?.home && !e.sq.alert && ex * ex + ez * ez < far * far) { if (far > 32) Q.alarm(e.sq, null); else Q.wonder(e, x, z, .5); } if (t < 1 || t > 90) continue; const q = ex * ex + ey * ey + ez * ez - t * t; if (q < 1.9) e.supp = Math.min(1, e.supp + (q < .5 ? .2 : .11)); } };
+  const heard = (pos, dir, loud = 60, p = G.player) => { if (p && loud >= 32) p.loudAt = now(); if (pos && dir) listen(pos.x, pos.y, pos.z, dir.x, dir.y, dir.z, loud); }; G.bus.on('shot', ({ pos, dir, loud }) => heard(pos, dir, loud));
   G.bus.on('explosion', ({ pos, radius }) => { if (!auth() || !pos) return; for (const e of list) if (e.soldier) { const d = Math.hypot(e.pos.x - pos.x, e.pos.z - pos.z); if (d < radius * 1.8) e.supp = Math.min(1, e.supp + .5); if (e.sq?.home && d < 80) Q.alarm(e.sq, null); } });
 
   // ---- the Dredge ----------------------------------------------------------------------------------
@@ -150,7 +150,7 @@ export function createEnemies(G) {
     }
     let p = e.tp; if (p && p.alive && hunting()) e.td = Math.hypot(p.pos.x - e.pos.x, p.pos.z - e.pos.z); else { p = e.tp = null; e.td = 1e9; e.sees = false; }
     if ((e.thinkT -= dt) < 0) {
-      const step = .14 + rnd() * .08; e.thinkT = step; if (p) { const h = e.pos.y + (e.soldier ? 1.55 : e.vehicle ? e.height : 5), s = e.td < 130 && nav.sees(e.pos.x, h - e.crouch * .35, e.pos.z, p.pos.x, Q.chestY(p), p.pos.z); if (s && !e.sees && now() - e.lostAt > 4) { e.seeAt = now(); e.expo = Math.min(e.expo, .1); } if (!s && e.sees) e.lostAt = now(); e.sees = s; if (s) { e.lx = p.pos.x; e.lz = p.pos.z; e.contact = now(); } }
+      const step = .14 + rnd() * .08; e.thinkT = step; if (p) { const h = e.pos.y + (e.soldier ? 1.55 : e.vehicle ? e.height : 5), s = e.td < Q.sight(e, p) && nav.sees(e.pos.x, h - e.crouch * .35, e.pos.z, p.pos.x, Q.chestY(p), p.pos.z); if (s && !e.sees && now() - e.lostAt > 4) { e.seeAt = now(); e.expo = Math.min(e.expo, .1); } if (!s && e.sees) e.lostAt = now(); e.sees = s; if (s) { e.lx = p.pos.x; e.lz = p.pos.z; e.contact = now(); } }
       e.expo = clamp(e.expo + (e.sees ? step / 2.4 * drill(e).settle : -step / 4), 0, 1); if (e.te && e.soldier) e.seesT = nav.sees(e.pos.x, e.pos.y + 1.5, e.pos.z, e.te.cx, Q.entY(e.te), e.te.cz, e.te.id);
     }
     if (e.vehicle) { e.free = true; G.vehicles.think(e, dt, p); } else if (!e.soldier) dredge(e, dt, p); else if (e.mount) Q.gunner(e, dt, p);
@@ -256,7 +256,7 @@ export function createEnemies(G) {
     // hostiles that belong to the running assault (camp garrisons do not count)
     get assaulting() { let n = 0; for (const e of list) if (!e.sq?.home) n++; return n; },
     spawn: (type, x, z, o) => spawn(type, x, z, o), squad: (kind = 'assault', mind) => Q.makeSquad(kind, mind), raycast, damage, kill, pack, applyPack, byId: id => ids.get(id) ?? (id < 0 ? Q.charges.find(c => c.id === id) : null) ?? null,
-    inRadius(pos, r, res = []) { for (const e of list) { const dx = e.pos.x - pos.x, dy = e.pos.y + e.height * .5 - pos.y, dz = e.pos.z - pos.z, q = r + e.radius; if (dx * dx + dy * dy + dz * dz < q * q) res.push(e); } return res; },
+    hear: heard, inRadius(pos, r, res = []) { for (const e of list) { const dx = e.pos.x - pos.x, dy = e.pos.y + e.height * .5 - pos.y, dz = e.pos.z - pos.z, q = r + e.radius; if (dx * dx + dy * dy + dz * dz < q * q) res.push(e); } return res; },
     nearest(pos, r = 1e9, filter) { let best = null, bd = r * r; for (const e of list) { const dx = e.pos.x - pos.x, dy = e.pos.y - pos.y, dz = e.pos.z - pos.z, d = dx * dx + dy * dy + dz * dz; if (d < bd && (!filter || filter(e))) { bd = d; best = e; } } return best; },
     reveal(sec) { revealT = Math.max(revealT, sec); }, campState: () => [...Q.cleared], loadCamps(a) { if (Array.isArray(a)) for (const id of a) Q.cleared.add(id); },
     // Waves call this when an assault drags on: forget the players and go for the core.

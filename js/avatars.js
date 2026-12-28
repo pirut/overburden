@@ -229,11 +229,11 @@ export function createAvatars(G) {
       const a = all.get(p); if (!a || !a.root.visible) return p.eye ? p.eye(out) : out.copy(p.pos).setY(p.pos.y + 1.4);
       return out.copy(gun(a.held || 'kestrel').muzzle).applyQuaternion(a.gunBone.quaternion).add(a.gunBone.position).add(a.root.position);
     },
-    fire(p, end, weapon = p.weapon) {
+    fire(p, end, weapon = p.weapon, hush = false) {
       p.shotAt = G.time.now; const from = S.muzzle(p, t4), W = G.cfg.WEAPONS[weapon] ?? {}, d = t5.copy(end).sub(from); if (d.lengthSq() < 1e-4) d.set(-sin(p.yaw), 0, -cos(p.yaw)); d.normalize();
-      G.fx.muzzle?.(from, d, weapon); if (!W.projectile) G.fx.tracer?.(from, end, weapon === 'longbow' ? 'heavy' : 'player');
+      G.fx.muzzle?.(from, d, hush ? 'quiet' : weapon); if (!W.projectile) G.fx.tracer?.(from, end, weapon === 'longbow' ? 'heavy' : 'player');
       if (W.ammo && !W.projectile) { t1.set(d.z * -1, 0, d.x).multiplyScalar(2.2); t1.y = 1.8; G.fx.shell?.(t2.copy(from).addScaledVector(d, -.5), t1, weapon); }
-      G.audio.play?.(weapon, { pos: from, vol: .9 });
+      G.audio.play?.(hush ? 'supp' : weapon, { pos: from, vol: .9 });
     },
     reset() { for (const a of [...all.values()]) kill(a); },
     update(dt) {

@@ -50,6 +50,8 @@ const LINES = {
   clear5: 'The palace says everything is under control. It has said so nine times today.',
   dredge: 'They have put armour on an excavator. I would call it desperate if it were smaller.',
   dredged: 'The excavator is down. The manufacturer says this is not covered.',
+  gun_stork: 'The Stork is a mortar. You will not see what you hit, and neither will the people you hit.', gun_heron: 'The Heron picks its own target, more or less. It wants an engine. Try to keep it away from ours.',
+  night: 'It is getting dark. They see half as far now, and jump at noises. Try not to make any.',
   camp: 'Camp cleared. The army says it was never there, which makes two of us.',
   camp3: 'Their quartermaster has asked for a transfer. So have several of the trucks.',
   died: ['You have been shot. The program built you to get over it.', 'Medically, that was fatal. Take a moment, then carry on.', 'Asset 11 is down. Asset 11 is up again. The auditors hate this.'],
@@ -198,6 +200,7 @@ export function createStory(G) {
   on('enemy:spawn', ({ enemy: e }) => { if (e?.vehicle && G.state.mode === 'play') S.say(`v_${e.type}`, 2.5); }); on('enemy:kill', ({ enemy: e }) => { if (e?.type === 'tank') S.say('v_tankdown', 2); }); on('veh:ready', ({ kind }) => S.say(kind === 'tank' ? 'v_minetank' : 'v_mine', 1));
   on('set:clear', ({ id, grip }) => { S.say(`c_${id}`, 4); S.shake(grip ?? 5); });
   on('wave:clear', ({ wave, set }) => { if (!set) S.say({ 1: 'clear1', 2: 'clear2', 5: 'clear5' }[wave], 4); S.shake(1.2 + Math.min(1.8, wave * .12)); });
+  on('night', ({ on: dark }) => { if (dark) S.say('night', 6); });
   on('camp:clear', ({ level = 1, town }) => { if (!town) S.say((G.state.camps | 0) >= 3 ? 'camp3' : 'camp', 3); S.shake(1.6 + level * 1.2); });
   on('enemy:kill', ({ enemy }) => { if (enemy?.def?.boss) { S.say('dredged', 3); S.shake(3); } });
   on('player:die', () => S.say('died', .8));

@@ -159,6 +159,8 @@ export function gunMaterial({ occ = null, arms = false, ...o } = {}) {
       float gunAO() { vec3 n = normalize(vGN); float o = 0.;
         o += max(0., occAt(vGP + n * .0055, 0.) - ${arms ? '.05' : '.18'}) * .55; o += max(0., occAt(vGP + n * .011, 1.) - ${arms ? '.0' : '.12'}) * .6; o += max(0., occAt(vGP + n * .022, 2.) - ${arms ? '.0' : '.08'}) * .8; o += max(0., occAt(vGP + n * .042, 3.) - .03) * .9;
         return clamp(1. - o * 1.15, .1, 1.); }`);
+    // a face the sun only just reaches gets no sun at all: that close, its shadow map can only draw noise there
+    swap(sh, '#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace(/(directLight\.color \*= \( directLight\.visible && receiveShadow \) \? getShadow\( directionalShadowMap[^;]*;)/, '$1 directLight.color *= smoothstep(.03, .3, dot(nonPerturbedNormal, directLight.direction));'));
     // hairline scratches live in the gloss, not in the relief
     swap(sh, 'nf.g * .35 - hWear', 'nf.g * .04 - hWear'); swap(sh, 'smoothstep(.55, .9, nf.g) * .35', 'smoothstep(.86, 1., nf.g) * .10'); swap(sh, 'nz.g * vSurf.w * .5', 'nz.g * vSurf.w * .25'); swap(sh, 'smoothstep(.62, .8, vSurf.w', 'smoothstep(.66, .86, vSurf.w');
     // fine tooth on moulded polymer, twill on cloth, then dust: a film in the recesses and a little on what faces up
@@ -170,7 +172,7 @@ export function gunMaterial({ occ = null, arms = false, ...o } = {}) {
     swap(sh, '#include <aomap_fragment>', `reflectedLight.indirectDiffuse *= gAO; reflectedLight.indirectSpecular *= mix(gAO, gAO * gAO, .6); reflectedLight.directDiffuse *= mix(1., gAO, .45); reflectedLight.directSpecular *= mix(1., gAO, .7);`);
     swap(sh, 'vColor.rgb * vSurf.z * uGlow', 'vColor.rgb * max(0., vSurf.z) * uGlow + (vSurf.z < 0. ? vec3(1., .13, .02) * uHeat * uHeat * -vSurf.z * .5 : vec3(0.))');
   };
-  mt.customProgramCacheKey = () => 'gunvm2' + (arms ? 'A' : 'G'); return mt;
+  mt.customProgramCacheKey = () => 'gunvm3' + (arms ? 'A' : 'G'); return mt;
 }
 
 // Red-dot / holo lens. The mark is drawn by view direction in gun space, like a real collimated sight:
@@ -188,6 +190,8 @@ export function lensMaterial(kind = 0, color = 0xff3a1c) {
         vec2 a = vec2(vP.x, vP.y) / -vP.z * 100. / uSize; float m = 0., g = 0.;
         if (uKind < .5) { m = 1.7 * (1. - smoothstep(.15, .27, length(a))); g = exp(-length(a) * 3.2) * .3; }
         else if (uKind < 1.5) { m = ring(a, 2.6, .07) + 1. - smoothstep(.1, .2, length(a)); m += seg(a, vec2(2.6, 0.), vec2(3.5, 0.), .07) + seg(a, vec2(-2.6, 0.), vec2(-3.5, 0.), .07) + seg(a, vec2(0., -2.6), vec2(0., -3.5), .07); g = exp(-length(a) * 2.) * .12; }
+        else if (uKind > 2.5 && uKind < 3.5) { m = seg(a, vec2(0., 0.), vec2(-.5, -.75), .07) + seg(a, vec2(0., 0.), vec2(.5, -.75), .07); for (float i = 1.; i < 4.; i++) m += seg(a, vec2(-.42 + i * .08, -.75 - i * .8), vec2(.42 - i * .08, -.75 - i * .8), .04); m += seg(a, vec2(0., -.8), vec2(0., -3.4), .035); m += (seg(a, vec2(-9., 0.), vec2(-3.4, 0.), .09) + seg(a, vec2(9., 0.), vec2(3.4, 0.), .09)) * .5; }
+        else if (uKind > 3.5) { for (float i = -1.; i < 2.; i += 2.) for (float j = -1.; j < 2.; j += 2.) m += seg(a, vec2(i * 5., j * 3.6), vec2(i * 3.6, j * 3.6), .07) + seg(a, vec2(i * 5., j * 3.6), vec2(i * 5., j * 2.4), .07); m += seg(a, vec2(-.8, 0.), vec2(.8, 0.), .05) + seg(a, vec2(0., -.8), vec2(0., .8), .05); }
         else { m = seg(a, vec2(-3., 0.), vec2(-.7, 0.), .06) + seg(a, vec2(.7, 0.), vec2(3., 0.), .06) + seg(a, vec2(0., -.7), vec2(0., -5.), .06) + (1. - smoothstep(.12, .22, length(a)));
           for (float i = 1.; i < 5.; i++) m += seg(a, vec2(-1. + i * .15, -i), vec2(1. - i * .15, -i), .05); m += ring(a, 4.6, .05) * .5; }
         float edge = smoothstep(.62, 1., length(vUv * 2. - 1.)); vec3 c = uColor * (m * 5. + g) * uOn; float al = .05 + edge * .16;

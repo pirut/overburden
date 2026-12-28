@@ -12,6 +12,11 @@ export function createArms(G) {
   const A = {
     built: new Set(), ladder: Object.keys(W).filter(id => W[id].parts).sort((a, b) => tier(a) - tier(b) || W[a].make - W[b].make),
     has: id => A.built.has(id),
+    // Parts for guns: made once at a workbench, there for everybody
+    parts: new Set(), made: (id, part) => A.parts.has(`${id}:${part}`),
+    partsOf: (id, slot) => Object.keys(G.cfg.FITS).filter(k => G.cfg.FITS[k].slot === slot && (slot === 'paint' ? !!W[id].parts : G.cfg.FITS[k].for.includes(id))),
+    whyNot(id, part) { const q = G.cfg.FITS[part]; if (!q || q.slot === 'paint' || !q.for.includes(id)) return 'That does not fit'; if (A.made(id, part)) return 'Already made'; if (!A.built.has(id)) return `You have no ${W[id].name}`; if (q.tech && !G.research.done.has(q.tech)) return `Research ${T[q.tech].name.toLowerCase()} first`; const l = Object.entries(q.parts).find(([k, n]) => (G.packs.who?.count(k) ?? 0) < n); return l ? `Not enough ${G.cfg.ITEMS[l[0]].name.toLowerCase()}` : ''; },
+    make(id, part) { const why = A.whyNot(id, part); if (why) return why; if (!G.auth) { G.net.request('part', { id, part }); return ''; } G.packs.who.spend(G.cfg.FITS[part].parts); A.parts.add(`${id}:${part}`); G.bus.emit('part:made', { id, part }); return ''; },
     unlocked: id => !W[id].tech || G.research.done.has(W[id].tech),
     lacks: id => Object.entries(W[id].parts ?? {}).map(([k, n]) => [k, n - G.packs.me.count(k)]).filter(q => q[1] > 0),
     frac: id => jobs[0]?.id === id ? Math.min(1, jobs[0].t) : 0, get busy() { return jobs[0]?.id ?? null; },
@@ -22,8 +27,8 @@ export function createArms(G) {
       if (G.packs.actor === G.players.localId) mine.add(id); if (!G.auth) { G.net.request('gun', { id }); return ''; } G.packs.who.spend(W[id].parts); jobs.push({ id, t: 0 }); G.bus.emit('gun:order', { id }); return '';
     },
     grant(id) { if (W[id]) { A.built.add(id); G.weapons.give(id); } },
-    reset() { jobs = []; mine.clear(); A.built = new Set([...Object.keys(W).filter(id => W[id].start), ...(G.cfg.DIFFS[G.state.diff]?.arms ?? [])]); G.weapons.hold(A.built); },
-    serialize: () => ({ b: [...A.built], j: jobs.map(q => [q.id, Math.round(q.t * 1000) / 1000]) }),
+    reset() { jobs = []; mine.clear(); A.parts = new Set(); G.weapons.refit?.(); A.built = new Set([...Object.keys(W).filter(id => W[id].start), ...(G.cfg.DIFFS[G.state.diff]?.arms ?? [])]); G.weapons.hold(A.built); },
+    serialize: () => ({ b: [...A.built], p: [...A.parts], j: jobs.map(q => [q.id, Math.round(q.t * 1000) / 1000]) }),
     // A run from before guns had to be made keeps the ones it had, and the research that belongs to them.
     load(d, owned = []) {
       if (d) take(d); else { jobs = []; for (const id of owned) { A.built.add(id); for (const q of G.research.path(W[id]?.tech ?? '')) G.research.finish(q); } } G.weapons.hold(owned.filter(id => A.built.has(id)));
@@ -35,6 +40,6 @@ export function createArms(G) {
       wait = 1.4; G.weapons.give(id); G.weapons.equip(id); G.bus.emit('gun:take', { id });
     },
   };
-  function take(d) { A.built = new Set((d.b ?? []).filter(id => W[id])); for (const id in W) if (W[id].start) A.built.add(id); jobs = (d.j ?? []).filter(q => W[q[0]]?.parts && !A.built.has(q[0])).map(q => ({ id: q[0], t: +q[1] || 0 })); }
+  function take(d) { const had = A.parts.size; A.parts = new Set((Array.isArray(d.p) ? d.p : []).filter(q => typeof q === 'string')); if (A.parts.size !== had) G.weapons.refit?.(); A.built = new Set((d.b ?? []).filter(id => W[id])); for (const id in W) if (W[id].start) A.built.add(id); jobs = (d.j ?? []).filter(q => W[q[0]]?.parts && !A.built.has(q[0])).map(q => ({ id: q[0], t: +q[1] || 0 })); }
   return A;
 }

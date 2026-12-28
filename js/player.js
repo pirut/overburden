@@ -24,7 +24,7 @@ export function createPlayer(G) {
 
   let tacT = 1, tapT = 9, tacWait = 0; // tactical sprint: tap Shift twice for a short burst with the gun up. tacT is what is left of it.
   const playing = () => G.state.mode === 'play' && G.view === 'fps' && !G.ui?.blocking;
-  const wcfg = () => G.cfg.WEAPONS[G.weapons?.cur] ?? G.cfg.WEAPONS.kestrel;
+  const wcfg = () => G.weapons?.def?.(G.weapons.cur) ?? G.cfg.WEAPONS[G.weapons?.cur] ?? G.cfg.WEAPONS.kestrel;
 
   const P = {
     pos: new THREE.Vector3(.5, 0, -4), vel: V(), yaw: 0, pitch: 0, hp: C.hp, maxHp: C.hp, alive: true, adsT: 0, fov: verticalFov(80),

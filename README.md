@@ -44,6 +44,14 @@ You land with a knife and a pistol. On Veteran and Deniable you land with only t
 | Longbow .50, marksman rifle | II | 40 steel, 40 gears, 15 circuits |
 | HS-9 Hailstorm, light machine gun | III | 80 steel, 80 gears, 10 motors |
 | Anvil launcher | IV | 80 steel, 60 circuits, 20 motors |
+| Stork 60, field mortar | IV | 60 steel, 40 gears, 10 concrete, 12 circuits |
+| Heron, guided missile | VI | 60 aluminium, 80 circuits, 30 motors, 12 control boards |
+
+The Stork lobs a shell over whatever is in front of you. Look up to throw it further, and a ring on the ground shows where it lands, from 28 to 190 m. The Heron needs an engine to look at: aim at a vehicle until the box turns red, fire, and take cover. It climbs and comes down on the roof. One is usually enough for an armoured car, a tank gets two. Both use the Anvil's rockets.
+
+### The workbench
+
+Research the gunsmith (tier 2, Workshop) and put up a gun workbench. Press E on it to pick a gun, pick a place on it, and make a part out of what you carry: a suppressor, a muzzle brake, a choke, a red dot, a 3x scope, a laser, a raked grip, a longer magazine or a magazine pull. Every part gives something and most of them take something back, and the bars show which. A part you made stays yours. Paint is free.
 
 One of each is enough for the whole squad: everybody else collects theirs at the core or an ammo locker. Reloads come out of your backpack, or out of a locker you stand beside. Guns share number keys by kind, so pressing 1 or 2 again switches to the other one. Runs saved before this change keep the guns they had.
 
@@ -58,6 +66,12 @@ The government keeps a file on you, and it only gets thicker. It grows with ever
 - They bring what worked: charges for walls, mortars and snipers for autoguns, machine guns for you.
 
 The map (M) shows how far the factory can be heard, what they have reported, and your file.
+
+### Night
+
+After every second assault it goes dark for a few minutes. Guards see half as far and go by ear, and the ones who feel safe carry torches. Crouching keeps your steps quiet, running does not. Research Quiet work (tier 3, Workshop) for goggles, which come on by themselves in the dark, and for the suppressor.
+
+A guard who drops without a sound is only missed if somebody was looking or stood right next to him. That man gets a red mark and about a second in which you can still stop him. A yellow question mark is a guard who heard something and is coming to look. Clear a camp before anybody raises the alarm and you get half as much intel again.
 
 ## Making room
 
@@ -185,6 +199,7 @@ python3 -m http.server 8000
 | P | Production |
 | Ctrl+C, Ctrl+X, Ctrl+V | Copy, cut and paste buildings |
 | H | Rebuild what was lost |
+| J | Goggles on or off, at night |
 | N | Start the next assault early |
 | Y | Hold to talk on the radio in co-op |
 | U | Mute, or hold to talk nearby |
@@ -231,6 +246,7 @@ Reading the controller directly needs a browser with WebHID: Chrome, Edge or Ope
 - `js/research.js`, `js/waves.js` and `js/finale.js` are the campaign: the tech tree, the assaults and the broadcast.
 - `js/command.js` is the general on the other side: patrols, reports, convoys and how much of it there is. `js/convoys.js` draws and drives the trucks, `js/squads.js` runs each fireteam.
 - `js/vehicles.js` drives everything with an engine, theirs and yours. `js/vehiclemodels.js` builds the models.
+- `js/night.js` decides when it gets dark and draws the torches, the laser and the mortar's ring. `js/ui-bench.js` is the gun workbench, with `js/gunstudio.js` drawing the gun on it, and `js/ui-ops.js` draws the lock-on box and the marks over guards.
 - `js/ledger.js` keeps the books behind the production screen, `js/ui-factory.js` draws it and the rules on arms and splitters, `js/drones.js` flies the builder drones.
 - `js/plans.js` is blueprints. `js/worldmap.js` draws the map.
 - `js/net.js` and `js/transport.js` run co-op for up to four players. One player hosts, and the rest connect directly over WebRTC. The public PeerJS server only introduces them to each other.

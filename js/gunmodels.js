@@ -28,12 +28,13 @@ function guard(k, z0, z1, y0 = 48, y1 = 6, w = 11, c = ANO) { const o = [[z0, y0
 function round(k, x, y, z, l = 44, r = 5) { return k.turn([[0, z], [r * .82, z], [r, z + .8], [r, z + 1.6], [r * .84, z + 2.4], [r * .84, z + 3.6], [r, z + 4.4], [r, z + l * .62], [r * .62, z + l * .72], [r * .62, z + l * .8]], x, y, { ...BRASS, seg: 12 }).turn([[r * .56, z + l * .8], [r * .54, z + l * .86], [r * .3, z + l * .97], [0, z + l]], x, y, { ...COPPER, seg: 12 }); }
 const selector = (k, x, y, z, w = 1) => { for (const s of [-1, 1]) k.pin(5.4, 2.4, s * (x + 1), y, z, NIT).prof([[z - 4, y - 4], [z - 4, y + 4], [z + 20, y + 2.6], [z + 22, y - .4], [z + 20, y - 2.6]], 2.8, { ...RUBBED, x: s * (x + 2.6), b: 1 }); if (!k.lite && w) k.pin(1.2, .4, -x - .1, y + 9, z + 13, WHITE).pin(1.2, .4, -x - .1, y + 11, z - 1, RED).pin(1.2, .4, -x - .1, y + 7.6, z - 12, RED).pin(.8, .4, -x - .1, y + 7.6, z - 16, RED); return k; };
 // Enclosed red dot on a riser. Returns nothing; optic centre is y + rise.
-function dot(k, y, z, rise, { w = 35, h = 32, l = 46, side = 1 } = {}) {
-  const cy = y + rise, top = cy - h / 2; k.prof([[z - 21, y - 4], [z - 23, y + 5], [z - 17, y + 9], [z - 14, top + 3], [z + 14, top + 3], [z + 17, y + 9], [z + 23, y + 5], [z + 21, y - 4]], 24, { ...ANO, b: 2, n: 2 }).box(31, 8, 34, { ...ANO, at: [0, y + 1, z], b: 2 });
+function dot(k, y, z, rise, { w = 35, h = 32, l = 46, side = 1, own = false } = {}) {
+  if (k.fit?.optic && !own) return; // something else is mounted there
+  const painted = k.add; if (k.raw) k.add = k.raw; const cy = y + rise, top = cy - h / 2; k.prof([[z - 21, y - 4], [z - 23, y + 5], [z - 17, y + 9], [z - 14, top + 3], [z + 14, top + 3], [z + 17, y + 9], [z + 23, y + 5], [z + 21, y - 4]], 24, { ...ANO, b: 2, n: 2 }).box(31, 8, 34, { ...ANO, at: [0, y + 1, z], b: 2 });
   k.pin(4.4, 6, side * 17.5, y + 1.5, z - 9, RUBBED).pin(4.4, 6, side * 17.5, y + 1.5, z + 9, RUBBED).screw(side * 20.6, y + 1.5, z - 9, 3.4, 'r').screw(side * 20.6, y + 1.5, z + 9, 3.4, 'r');
   k.sec(rrect(w, h, 7, 0, cy, 4), z - l / 2, z + l / 2, { ...ANO, b: 1.8, n: 2, holes: [rrect(w - 9, h - 9.4, 4.2, 0, cy, 4)] }).sec(rrect(w + 1.6, h + 1.6, 7.6, 0, cy, 4), z - l / 2 + 5, z - l / 2 + 11, { ...ANO, b: 1, holes: [rrect(w - 9, h - 9.4, 4.2, 0, cy, 4)] }).sec(rrect(w - 8.6, h - 9, 4, 0, cy, 4), z - l / 2 + 2, z + l / 2 - 2, { ...HOLE, c: 0x0b0b0c, b: .2, holes: [rrect(w - 9.8, h - 10.2, 3.6, 0, cy, 4)] });
   k.box(13, 3, 18, { ...ANO, at: [0, cy + h / 2 + .8, z + 2], b: 1.2 }).cyl(4.6, 4.6, 2.6, { ...ANO, seg: 16, at: [0, cy + h / 2 + 2.8, z + 2] }).chip(6, .4, 1, { ...HOLE, at: [0, cy + h / 2 + 4.2, z + 2] });
-  k.pin(7.4, 6, w / 2 + 2.4, cy, z + 5, ANO).chip(.4, 1.2, 8, { ...HOLE, at: [w / 2 + 5.5, cy, z + 5] }).bar(3, 11, z - 9, z + 14, -w / 2 - .9, cy, 1.4, RUB); for (const q of [-3, 8]) k.pin(3.2, 1.4, -w / 2 - 2.6, cy, z + q, { ...RUB, c: 0x2c2c2e });
+  k.pin(7.4, 6, w / 2 + 2.4, cy, z + 5, ANO).chip(.4, 1.2, 8, { ...HOLE, at: [w / 2 + 5.5, cy, z + 5] }).bar(3, 11, z - 9, z + 14, -w / 2 - .9, cy, 1.4, RUB); for (const q of [-3, 8]) k.pin(3.2, 1.4, -w / 2 - 2.6, cy, z + q, { ...RUB, c: 0x2c2c2e }); k.add = painted;
 }
 const M = (z0, n, pitch, y, h = 6.6, l = 30) => Array.from({ length: n }, (_, i) => slot(z0 + i * pitch, z0 + i * pitch + l, y - h / 2, y + h / 2, 4)); // accessory slots
 // Free-floated octagonal tube of slotted plates around the bore.
@@ -153,9 +154,9 @@ const build = {
     // barrel, magazine tube, clamp
     k.rod(13.4, 12.4, 126, 180, 0, y, PARK).rod(11.4, 11, 178, 610, 0, y, HEAT).pipe(9.2, 11.6, 604, 611, 0, y, { ...PARK, w: .6, seg: 20 }).turn([[0, 603], [9.4, 603]], 0, y, { ...HOLE, seg: 18 }).rod(12.8, 12.8, 124, 536, 0, t, PARK).sec(toothed(14, 16, .8, 0, t, .6), 536, 556, { ...PARK, w: .5, b: 1 }).turn([[0, 556], [10, 556], [13, 553]], 0, t, PARK);
     k.sec([...arcPts(0, y, 14.6, -20, 200, 10), ...arcPts(0, t, 15.8, 160, 380, 10)], 500, 520, { ...PARK, b: 1.2, n: 2 }).screw(15.6, 71, 510, 3.6, 'r').pin(3.6, 34, 0, 71, 510, PARK).pipe(5, 8, 503, 517, -24, 62, { ...NIT, w: .6 });
-    // ghost ring and winged front blade
-    k.bar(20, 8, -58, -34, 0, 116, 2, NIT).prof([[-54, 118], [-51, 124], [-41, 124], [-38, 118]], 12, { ...NIT, b: 1 }).torus(7.6, 1.7, { ...NIT, seg: 24, tseg: 8, scale: [1, 1, 2], at: [0, 129, -46] }).pin(4.4, 5, 12.4, 117, -46, NIT); for (const s of [-1, 1]) k.prof([[-57, 118], [-53, 132], [-46, 135], [-39, 132], [-35, 118]], 2.6, { ...NIT, x: s * 11, b: .8, w: .4 });
-    k.prof([[560, 96], [604, 96], [598, 103], [572, 104]], 13, { ...PARK, b: 2, n: 2 }).prof([[578, 102], [594, 102], [588, 128], [584, 129], [581, 127]], 3.2, { ...NIT, b: .6 }).chip(2.4, 6, .5, { ...WHITE, at: [0, 125.6, 580.6] }); for (const s of [-1, 1]) k.prof([[572, 102], [600, 102], [596, 122], [588, 131], [578, 122]], 2.4, { ...PARK, x: s * 7, b: .8, w: .5 });
+    // ghost ring and winged front blade; they come off when glass goes on
+    if (!k.fit?.optic) { k.bar(20, 8, -58, -34, 0, 116, 2, NIT).prof([[-54, 118], [-51, 124], [-41, 124], [-38, 118]], 12, { ...NIT, b: 1 }).torus(7.6, 1.7, { ...NIT, seg: 24, tseg: 8, scale: [1, 1, 2], at: [0, 129, -46] }).pin(4.4, 5, 12.4, 117, -46, NIT); for (const s of [-1, 1]) k.prof([[-57, 118], [-53, 132], [-46, 135], [-39, 132], [-35, 118]], 2.6, { ...NIT, x: s * 11, b: .8, w: .4 });
+    k.prof([[560, 96], [604, 96], [598, 103], [572, 104]], 13, { ...PARK, b: 2, n: 2 }).prof([[578, 102], [594, 102], [588, 128], [584, 129], [581, 127]], 3.2, { ...NIT, b: .6 }).chip(2.4, 6, .5, { ...WHITE, at: [0, 125.6, 580.6] }); for (const s of [-1, 1]) k.prof([[572, 102], [600, 102], [596, 122], [588, 131], [578, 122]], 2.4, { ...PARK, x: s * 7, b: .8, w: .5 }); }
     // stock
     k.prof([[-64, 104], [-64, 60], ...smooth([[-50, 50], [-38, 45]], 2), ...smooth([[-52, 42], [-90, 36], [-140, 14], [-200, -10], [-262, -26]], 3), [-292, -28], [-292, 88], ...smooth([[-280, 95], [-200, 98], [-120, 102]], 3)], 36, { ...FDE, b: 11, n: 4 }).prof([[-291, -31], ...smooth([[-306, -26], [-311, 20], [-311, 60], [-305, 88]], 3), [-291, 91]], 37, { ...RUB, b: 7, n: 3 }).box(37, 118, 3, { ...POLY, at: [0, 30, -291], b: .8 }); if (!k.lite) for (let i = 0; i < 6; i++) k.pin(4, 40, 0, -10 + i * 16, -301, HOLE);
     for (const s of [-1, 1]) k.pin(6.4, 1.4, s * 18, 20, -196, NIT).pin(4.2, 1.6, s * 18.2, 20, -196, HOLE).pin(1.5, 1, s * 18, 78, -262, NIT); if (!k.lite) for (const s of [-1, 1]) for (let i = 0; i < 12; i++) k.prof([[-104 - i * 9, 74], [-106.6 - i * 9, 74], [-118.6 - i * 9, 44 - i * 2.6], [-116 - i * 9, 44 - i * 2.6]], 1.5, { ...FDE, x: s * 17.7, b: .4 });
@@ -241,6 +242,35 @@ for (const z of [262, 330, 398]) k.screw(-8, 43.8, z, 3, 'd').screw(8, 43.8, z, 
     k.bone('rocket', [0, y, 300]).turn([[0, 120], [33, 120], [37, 124], [37, 398], [40, 408], [41, 412], [41, 452], [39, 474], [32, 508], [21, 538], [10, 556], [7, 560], [0, 560]], 0, y, { ...OD, seg: 32 }).turn([[41, 424], [41.5, 424.6], [41.5, 431], [41, 431.6]], 0, y, { c: 0x8f7a2c, r: .6, w: 0, seg: 32 }).turn([[7, 559], [8.4, 560.6], [8.4, 566], [5, 574], [0, 576]], 0, y, { ...STEEL, seg: 18 }).turn([[0, 119], [22, 119], [27, 98], [21, 98], [0, 112]], 0, y, { ...PARK, seg: 20 }).turn([[37, 250], [38, 251], [38, 262], [37, 263]], 0, y, { ...PARK, seg: 28 }).text('HE', -41.4, y - 4, 448, 7, 'l', { c: 0x8f7a2c });
   },
 
+  // Field mortar carried like a gun: a 60 mm tube over a trigger box, a spade foot folded back, a level on the side. The bomb goes in at the front.
+  stork(k) {
+    const y = 96, T = { c: 0x4d5140, r: .58, w: .3, m: .1 }; grip(k, { w: 30 }); trigger(k, 52, 44); guard(k, 30, 92, 50, 12, 13, POLY);
+    k.prof([[-56, 66], [-50, 50], [96, 48], [104, 64], [104, 70], [-56, 70]], 32, { ...POLY, b: 3, n: 2 }).bar(26, 12, -70, 262, 0, 62, 3, ANO); selector(k, 16, 57, 2);
+    k.pipe(30.5, 35, -60, 450, 0, y, { ...T, seg: 40 }).turn([[30.5, 440], [36, 441], [39, 446], [40, 452], [38, 456], [30.5, 450]], 0, y, { ...PARK, w: .5, seg: 40 }).turn([[0, -92], [18, -92], [26, -86], [35, -74], [37, -66], [37, -46], [35, -44]], 0, y, { ...PARK, w: .5, seg: 36 }); for (const [z, l] of [[-20, 16], [120, 20], [330, 16]]) k.turn([[35, z], [38.6, z + 1.4], [38.6, z + l - 1.4], [35, z + l]], 0, y, { ...ANO, seg: 40 });
+    for (let i = 0; i < 12; i++) k.lite && i % 2 || k.turn([[35, 160 + i * 13], [36.6, 161 + i * 13], [36.6, 168 + i * 13], [35, 169 + i * 13]], 0, y, { c: 0x23241f, r: .8, w: 0, seg: 32 });
+    k.push([0, y - 6, -92], [.5, 0, 0]).sec(toothed(42, 5, 8, 0, 0, .6), -10, -3, { ...PARK, w: .6, b: 1.6 }).pin(6, 30, 0, 0, 2, NIT); for (const s of [-1, 0, 1]) k.box(5, 26, 12, { ...PARK, w: .6, at: [s * 20, 0, -14], b: 1.4 }); k.pop();
+    k.prof([...smooth([[241, 54], [238, 34], [235, 10], [236, -16], [236, -44]], 3), ...smooth([[206, -44], [207, -16], [206, 10], [205, 34], [203, 54]], 3)], 27, { ...POLY, b: 11, n: 4 }).prof([[237, -42], [237, -51], [205, -51], [205, -42]], 27.8, { ...POLY, b: 3, n: 2 }); if (!k.lite) for (let i = 0; i < 9; i++) k.bar(28.4, 2, 208, 234, 0, 22 - i * 6.6, .9, POLY);
+    // range arc and level, where the eye finds them
+    k.push([-40, y + 6, 40]).box(6, 44, 44, { ...ANO, b: 2 }).prof(arcPts(0, 0, 30, 10, 170, 14).concat([[-28, -2], [28, -2]]), 3, { ...ANO, x: -4, b: .8 }); for (let i = 0; i <= 8; i++) { const a = (18 + i * 18) * Math.PI / 180; k.chip(.4, 1, i % 2 ? 4 : 7, { ...WHITE, at: [-5.8, Math.sin(a) * 24, Math.cos(a) * 24], rot: [-a, 0, 0] }); } k.rod(4, 4, -16, 16, -5, -12, { c: 0xb8f06a, r: .1, e: .35, w: 0, seg: 12 }); k.pop(); k.text('60 MM', -35.3, y + 2, 300, 5).text('MIN 28 M', -35.3, y - 6, 300, 3).chip(.4, 3, 40, { ...WHITE, c: 0xc8a63a, at: [-35.2, y + 14, 300] });
+    k.tube([[-39, y, 128], [-52, y - 14, 60], [-54, y - 30, -10], [-39, y - 16, -52]], 3, { ...RUB, seg: 8 });
+    k.bone('rocket', [0, y, 330]).turn([[0, 250], [11, 250], [11, 300], [14, 306], [24, 326], [29, 350], [29.6, 382], [27, 420], [18, 452], [9, 466], [0, 468]], 0, y, { ...OD, c: 0x565c3c, seg: 30 }).turn([[29.2, 372], [29.9, 373], [29.9, 379], [29.2, 380]], 0, y, { c: 0xc8a63a, r: .6, w: 0, seg: 30 }).turn([[9, 465], [10, 467], [9, 482], [4, 490], [0, 491]], 0, y, { ...STEEL, seg: 18 }); for (let i = 0; i < 6; i++) k.box(2, 17, 34, { ...PARK, at: [Math.sin(i * 1.047) * 18, y + Math.cos(i * 1.047) * 18, 268], rot: [0, 0, -i * 1.047], b: .5 }); k.bone('body');
+  },
+
+  // Guided missile on the shoulder: sealed tube with soft end caps, a big sight box hung on the left, a coolant bottle under it
+  heron(k) {
+    const y = 118, T = { c: 0x4a4e3c, r: .62, w: .16 }, cap = { c: 0x26282a, r: .86, w: 0 }; grip(k, { w: 30 }); trigger(k, 52, 44); guard(k, 30, 92, 50, 12, 13, POLY); k.prof([[-60, 70], [-54, 50], [96, 48], [106, 70]], 31, { ...POLY, b: 3, n: 2 }).bar(26, 12, -90, 262, 0, 64, 3, ANO); selector(k, 15.6, 57, 2);
+    k.pipe(46, 52, -360, 470, 0, y, { ...T, seg: 40 }); for (const [z, l] of [[-352, 26], [-150, 18], [96, 18], [300, 18]]) k.turn([[52, z], [55.4, z + 2], [55.4, z + l - 2], [52, z + l]], 0, y, { ...ANO, seg: 40 });
+    k.turn([[46, -350], [58, -356], [63, -364], [64, -412], [60, -424], [0, -424]], 0, y, { ...cap, seg: 8 }).turn([[52, 452], [60, 456], [64, 464], [64, 498], [60, 504], [50, 504], [46, 480]], 0, y, { ...cap, seg: 8 }); for (let i = 0; i < 4; i++) k.box(14, 3, 40, { ...cap, c: 0x32353a, at: [Math.sin(i * 1.571 + .785) * 62, y + Math.cos(i * 1.571 + .785) * 62, -390], rot: [0, 0, -i * 1.571 - .785], b: 1 });
+    k.text('GM-4', -52.4, y + 4, 380, 8, 'l', { c: 0xb9b48c }).text('KEEP CLEAR OF REAR', -52.4, y - 10, 380, 3.6, 'l', { c: 0xb9b48c }).chip(.5, 60, 5, { ...WHITE, c: 0xc8a63a, at: [-52.2, y, 414] }).chip(.5, 60, 5, { ...WHITE, c: 0xc8a63a, at: [-52.2, y, -240] });
+    k.prof([[-268, 66], ...smooth([[-262, 46], [-246, 36], [-224, 38], [-200, 46], [-174, 40], [-160, 46], [-156, 66]], 3)], 58, { ...RUB, b: 11, n: 4 }).box(30, 14, 64, { ...POLY, at: [0, 57, 222], b: 3 });
+    k.prof([...smooth([[241, 54], [238, 34], [235, 10], [236, -16], [236, -44]], 3), ...smooth([[206, -44], [207, -16], [206, 10], [205, 34], [203, 54]], 3)], 27, { ...POLY, b: 11, n: 4 }).prof([[237, -42], [237, -51], [205, -51], [205, -42]], 27.8, { ...POLY, b: 3, n: 2 }); if (!k.lite) for (let i = 0; i < 9; i++) k.bar(28.4, 2, 208, 234, 0, 22 - i * 6.6, .9, POLY);
+    k.rod(17, 17, 118, 196, -32, 62, { ...ANO, seg: 22 }).turn([[17, 196], [15, 204], [6, 208], [0, 208]], -32, 62, { ...ANO, seg: 22 });
+    // sight box: window in front, hooded screen behind
+    const X = -96, c = 168; k.box(26, 34, 70, { ...ANO, at: [-60, y + 22, 6], b: 3 }).sec(rrect(84, 70, 12, X, c, 5), -26, 76, { ...POLY, r: .58, b: 5, n: 3, holes: [rrect(60, 46, 6, X, c, 5)] }).sec(rrect(76, 62, 10, X, c, 5), -62, -24, { ...RUB, r: .58, b: 4, n: 3, holes: [rrect(60, 46, 6, X, c, 5)] }).sec(rrect(60.8, 46.8, 6, X, c, 5), -24, 72, { ...HOLE, c: 0x0a0a0b, b: .2, holes: [rrect(59.4, 45.4, 5.6, X, c, 5)] }).box(40, 14, 60, { ...POLY, at: [X, c + 38, 26], b: 3 }).pipe(12, 17, 60, 82, X - 24, c - 44, { ...ANO, seg: 24 }).turn([[0, 76], [12.4, 77]], X - 24, c - 44, { ...GLASS, seg: 20 }).box(50, 22, 50, { ...POLY, at: [X - 6, c - 44, 38], b: 4 });
+    for (let i = 0; i < 3; i++) k.push([X - 42, c + 12 - i * 13, 20], [0, -Math.PI / 2, 0]).sec(toothed(5, 12, .5), 0, 5, { ...RUB, c: i ? 0x2c2c2e : 0x7a2a1c, b: .6 }).pop(); for (const z of [-14, 64]) k.screw(X - 42.4, c + 28, z, 2.8, 'l').screw(X - 42.4, c - 28, z, 2.8, 'l');
+    k.bone('rocket', [0, y, 300]).turn([[0, 120], [36, 120], [41, 126], [41, 440], [38, 478], [28, 512], [16, 530], [0, 534]], 0, y, { ...T, c: 0x5b6048, seg: 32 }).turn([[41, 400], [41.6, 401], [41.6, 409], [41, 410]], 0, y, { c: 0xc8a63a, r: .6, w: 0, seg: 32 }).turn([[16, 529], [13, 535], [7, 539], [0, 540]], 0, y, { ...GLASS, c: 0x3a1410, seg: 20 }); for (let i = 0; i < 4; i++) k.box(2, 9, 60, { ...PARK, at: [Math.sin(i * 1.571 + .785) * 43, y + Math.cos(i * 1.571 + .785) * 43, 200], rot: [0, 0, -i * 1.571 - .785], b: .4 }); k.bone('body');
+  },
+
   // Handheld survey projector: rugged black housing, tan side grips, twin lenses under a fold-out plate
   tool(k) {
     grip(k, { w: 28.6 }); trigger(k, 52, 44); guard(k, 30, 88, 48, 12, 12, POLY);
@@ -263,6 +293,41 @@ for (const z of [262, 330, 398]) k.screw(-8, 43.8, z, 3, 'd').screw(8, 43.8, z, 
   },
 };
 
+// Fitted parts. Each is drawn into the gun it is mounted on, so it moves, wears and shades with it.
+const MOUNT = { // where things go: under = [y, z] below the handguard for a grip, side = [x, y, z] for a laser, rail = [y, z] on top
+  sidekick: { rail: [79.5, -12], small: true }, wasp: { under: [52, 214], side: [26, 78, 222], rail: [112, 58] }, kestrel: { under: [51, 292], side: [27, 78, 318], rail: [112, 58] },
+  brute: { rail: [98, 26] }, longbow: {}, hailstorm: { side: [-27, 68, 380], rail: [113, -26], lift: 15 },
+};
+export const PAINTS = { sand: [0x9a8258, 0x7d6845], olive: [0x4b5338, 0x343a2b], winter: [0xc9ccc8, 0x8e9698], slate: [0x4c5a66, 0x2f3940], rust: [0xb0532a, 0x2b2624] };
+const COATED = { [ANO.c]: 0, [PARK.c]: 0, [CERA.c]: 0, [FDE.c]: 1, [POLY.c]: 1 };
+const parts = {
+  supp(k, id) { const [x, y, z] = GUNS[id].muzzle, r = id === 'longbow' ? 24 : id === 'sidekick' ? 16.5 : 20.5, l = SUPP[id], a = z - (id === 'sidekick' ? 2 : 34); k.turn([[r - 7, a], [r - 1.4, a], [r, a + 2], [r, a + l - 5], [r - 3, a + l], [8, a + l], [7, a + l - 3], [0, a + l - 4]], x, y, { ...PARK, w: .34, seg: 32 }).turn([[r, a + 9], [r + 1.1, a + 10], [r + 1.1, a + 30], [r, a + 31]], x, y, { ...NIT, w: .5, seg: 32 }); for (let i = 0; i < (k.lite ? 0 : 9); i++) k.box(1.6, 2, 17, { ...HOLE, at: [x + Math.cos(i * .698) * (r + .9), y + Math.sin(i * .698) * (r + .9), a + 20], rot: [0, 0, i * .698], b: .3 }); for (const q of [.42, .62, .82]) k.turn([[r + .05, a + l * q], [r - .5, a + l * q + .7], [r - .5, a + l * q + 2.2], [r + .05, a + l * q + 2.9]], x, y, { ...HOLE, c: 0x101112, seg: 32 }); k.text('QD 7', x - r - .2, y - 3, a + l * .57, 5); },
+  brake(k, id) { const [x, y, z] = GUNS[id].muzzle, r = id === 'hailstorm' ? 16 : id === 'longbow' ? 21 : 14.5, l = id === 'longbow' ? 74 : 52, a = z - 26; k.sec(rrect(r * 2, r * 1.7, r * .5, x, y, 4), a, a + l, { ...PARK, w: .5, b: 1.6, n: 2 }).turn([[0, a + l + .3], [6, a + l + .3]], x, y, { ...HOLE, seg: 18 }); for (let i = 0; i < 3; i++) for (const s of [-1, 1]) k.box(2.4, r * 1.05, l * .16, { ...HOLE, at: [x + s * r, y, a + l * (.3 + i * .24)], rot: [0, s * .3, 0], b: .4 }); for (const q of [.36, .62]) k.box(r * .9, 2, l * .1, { ...HOLE, at: [x, y + r * .85, a + l * q], b: .3 }); },
+  choke(k, id) { const [x, y, z] = GUNS[id].muzzle; k.turn([[8, z - 4], [15, z - 4], [16.5, z], [16.5, z + 30], [15, z + 38], [10.5, z + 38], [9.4, z + 30]], x, y, { ...PARK, w: .5, seg: 28 }); for (let i = 0; i < 8; i++) k.box(1.8, 3, 22, { ...HOLE, at: [x + Math.cos(i * .785) * 16.2, y + Math.sin(i * .785) * 16.2, z + 15], rot: [0, 0, i * .785], b: .3 }); },
+  dot(k, id) { const [y, z] = MOUNT[id].rail; if (!MOUNT[id].small) { k.box(22, 8, 52, { ...ANO, at: [0, y, z], b: 1.6 }); dot(k, y, z, 31, { own: true }); return; }
+    k.prof([[z - 24, y - 1], [z - 25, y + 6], [z + 17, y + 6], [z + 21, y - 1]], 24, { ...ANO, b: 1.4, n: 2 }).sec(rrect(28, 25, 6, 0, y + 18, 4), z + 5, z + 15, { ...ANO, b: .8, n: 2, holes: [rrect(23, 19.6, 4, 0, y + 18, 4)] }).box(20, 6, 22, { ...ANO, at: [0, y + 8, z - 9], b: 1.6 }).box(6, 2, 8, { ...GLASS, at: [0, y + 11.6, z - 5], b: .5 }); },
+  x3(k, id) { // short prism scope: tube, turrets, throw-lever mount
+    const [y, z] = MOUNT[id].rail, c = y + 36 + (MOUNT[id].lift ?? 0); k.prof([[z - 26, y - 4], [z - 26, y + 9], [z - 17, c - 18.2], [z + 17, c - 18.2], [z + 26, y + 9], [z + 26, y - 4]], 23, { ...ANO, b: 2, n: 2 }).pin(5, 7, 16, y + 2, z - 12, RUBBED).pin(5, 7, 16, y + 2, z + 12, RUBBED);
+    k.turn([[17.6, z - 46], [22.5, z - 46], [23.5, z - 44], [23.5, z - 26], [19.5, z - 20], [19.5, z + 24], [22, z + 32], [22, z + 48], [21, z + 50], [18.4, z + 50], [18.4, z + 40], [17.6, z + 20], [17.6, z - 46]], 0, c, { ...ANO, w: .3, seg: 36 }).turn([[17.7, z - 45.5], [17, z - 45.5], [17, z + 40], [17.7, z + 40]], 0, c, { ...HOLE, seg: 48 }); for (let i = 0; i < (k.lite ? 0 : 16); i++) k.box(1.4, 1.6, 12, { ...RUB, at: [Math.cos(i * .3927) * 23.6, c + Math.sin(i * .3927) * 23.6, z - 35], rot: [0, 0, i * .3927], b: .4 });
+    k.box(17, 8, 24, { ...ANO, at: [0, c + 21.6, z], b: 2 }).cyl(8, 8.6, 8, { ...ANO, w: .4, seg: 22, at: [0, c + 27, z] }).push([20, c, z], [0, Math.PI / 2, 0]).sec(toothed(8.4, 20, .8), 0, 9, { ...ANO, w: .4, b: .8 }).pop(); },
+  laser(k, id) { const [x, y, z] = MOUNT[id].side, s = Math.sign(x); k.bar(17, 25, z - 38, z + 40, x + s * 8, y, 4, { ...ANO, b: 1.6 }).bar(8, 14, z - 34, z + 34, x, y, 2, ANO).pipe(4.4, 7.4, z + 38, z + 47, x + s * 8, y + 5, { ...ANO, w: .4, seg: 18 }).turn([[0, z + 44], [4.6, z + 44.4]], x + s * 8, y + 5, { c: 0x4dff7a, r: .2, e: 3, w: 0, seg: 16 }).pipe(3, 6, z + 38, z + 43, x + s * 8, y - 7, { ...ANO, seg: 16 }).pin(3.6, 2, x + s * 17.2, y + 4, z - 14, RUBBED).box(1, 5, 14, { ...RUB, at: [x + s * 16.8, y - 5, z + 8], b: .4 }).tube([[x + s * 8, y - 2, z - 38], [x + s * 4, y + 8, z - 66], [s * 15, y + 22, z - 96]], 1.8, { ...RUB, seg: 8 }); },
+  grip(k, id) { // raked hand stop, out in front of the hand
+    const [y, z] = MOUNT[id].under, a = z + 44; k.box(22, 7, 62, { ...POLY, at: [0, y - 3, a], b: 2 }).prof([[a - 24, y - 4], ...smooth([[a - 21, y - 14], [a - 12, y - 30], [a - 2, y - 52]], 3), ...smooth([[a + 6, y - 58], [a + 18, y - 56]], 2), ...smooth([[a + 22, y - 44], [a + 25, y - 20], [a + 28, y - 4]], 3)], 21, { ...POLY, b: 7, n: 3 }); for (let i = 0; i < (k.lite ? 0 : 6); i++) k.box(22, 1.6, 3, { ...RUB, at: [0, y - 16 - i * 6, a - 17 + i * 3.1], b: .5 }); },
+  ext(k, id) { // longer body under the magazine
+    const m = { sidekick: [21, 32, -58, -16, -19], wasp: [20, 34, -133, 20, 118], kestrel: [22, 62, -92, 26, 143], longbow: [30, 86, -40, 30, 133] }[id]; k.bone('mag').bar(m[0] + 1.5, m[3] > 0 ? 40 : 26, m[4] - m[1] / 2, m[4] + m[1] / 2, 0, m[2] - (m[3] > 0 ? 18 : 12), 4, { ...POLY, b: 2, n: 2 }).bar(m[0] + 4, 7, m[4] - m[1] / 2 - 2, m[4] + m[1] / 2 + 3, 0, m[2] - (m[3] > 0 ? 38 : 26), 3, { ...FDE, b: 1.6 }); k.bone('body'); },
+  quick(k, id) { const m = { wasp: [-150, 118, 34], kestrel: [-118, 128, 62] }[id]; k.bone('mag').torus(17, 3.2, { ...RUB, c: 0x2a2b2c, seg: 20, tseg: 8, at: [0, m[0] - 12, m[1]], rot: [0, Math.PI / 2, 0], scale: [1.3, 1, 1] }).box(24, 9, m[2] * .7, { ...RUB, at: [0, m[0] + 3, m[1]], b: 2 }); k.bone('body'); },
+};
+const SUPP = { sidekick: 128, wasp: 172, kestrel: 190, longbow: 236 };
+// The gun as it is fitted out: fit = {muzzle, optic, laser, grip, mag, paint} by part name.
+const fitted = (k, id, fit) => { k.fit = fit; const coat = fit?.paint && PAINTS[fit.paint]; const add = k.raw = k.add; if (coat) { k.add = function (raw, o = {}) { const c = COATED[o.c]; return add.call(this, raw, c === undefined ? o : { ...o, c: coat[c], m: .05, r: .64, w: Math.max(.2, o.w ?? 0) }); }; } build[id](k); k.bone('body'); for (const s in fit ?? {}) if (s !== 'paint' && fit[s] && parts[fit[s]]) { const a = k.add; if (s === 'optic') k.add = add; parts[fit[s]](k, id); k.add = a; } return k; };
+// Where the parts move the sights and the muzzle to.
+export function gunData(id, fit) {
+  const D = { ...GUNS[id] }; if (!fit) return D; const m = MOUNT[id] ?? {}; if (fit.muzzle) { const l = { supp: (SUPP[id] ?? 0) - (id === 'sidekick' ? 2 : 34), brake: id === 'longbow' ? 48 : 26, choke: 38 }[fit.muzzle] ?? 0; D.muzzle = [D.muzzle[0], D.muzzle[1], D.muzzle[2] + l]; }
+  if (fit.optic === 'dot') { const [y, z] = m.rail, c = m.small ? y + 18 : y + 31; D.sight = [0, c, m.small ? z + 6 : z]; if (!m.small) D.eye = 235; D.lens = { at: [0, c, m.small ? z + 10 : z + 18], w: m.small ? 23 : 26, h: m.small ? 19.6 : 22.6, r: 4, kind: 0, color: 0xff2414 }; }
+  if (fit.optic === 'x3') { const [y, z] = m.rail, c = y + 36 + (m.lift ?? 0); D.sight = [0, c, z]; D.eye = 128; D.lens = { at: [0, c, z + 30], w: 35, h: 35, r: 17, kind: 3, color: 0xff2414 }; }
+  if (fit.laser) { const [x, y, z] = m.side; D.laser = [x + Math.sign(x) * 8, y + 5, z + 47]; } return D;
+}
+
 // Placement data, author space (mm). sight = point that must sit on the view axis when aiming; eye = distance from the eye to it.
 export const GUNS = {
   sidekick: { muzzle: [0, 66, 147], eject: [14, 72, 30], sight: [0, 87.2, -36], eye: 330 },
@@ -272,14 +337,16 @@ export const GUNS = {
   brute: { muzzle: [0, 86, 611], eject: [24, 86, 64], sight: [0, 129, -46], eye: 225 },
   longbow: { muzzle: [0, 82, 956], eject: [24, 92, 46], sight: [0, 152, -92], eye: 90 },
   hailstorm: { muzzle: [0, 90, 672], eject: [36, 84, 146], sight: [0, 151, -26], eye: 285, lens: { at: [0, 151, -4], w: 30, h: 25.6, r: 4.2, kind: 1, color: 0xff2414 } },
+  stork: { muzzle: [0, 96, 452], eject: [0, 96, -90], sight: [0, 190, 60], eye: 420 },
+  heron: { muzzle: [0, 118, 560], eject: [0, 118, -440], sight: [-96, 168, 0], eye: 104, lens: { at: [-96, 168, 40], w: 58, h: 44, r: 5, kind: 4, color: 0x8dffa8 } },
   anvil: { muzzle: [0, 112, 472], eject: [0, 112, -434], sight: [-88, 164, 0], eye: 290, lens: { at: [-88, 164, 60], w: 43, h: 35, r: 5, kind: 2, color: 0xff3a1c } },
   tool: { muzzle: [0, 124, 150], sight: [0, 120, 0], eye: 300 },
 };
 // Where a third-person body puts its hands: pistol grip, support hand, magazine.
-const HOLD = { sidekick: { fore: [-8, -12, -12], mag: [0, -50, -5] }, kestrel: { fore: [0, 62, 262], mag: [0, -20, 130] }, wasp: { fore: [0, 60, 232], mag: [0, -30, 122] }, knife: { fore: [-8, -12, -12], mag: [0, 0, 0] }, brute: { fore: [0, 48, 330], mag: [0, 44, 70] }, longbow: { fore: [0, 60, 320], mag: [0, 0, 133] }, hailstorm: { fore: [0, 50, 345], mag: [-14, -10, 158] }, anvil: { fore: [0, 0, 221], mag: [0, 112, 420] }, tool: { fore: [0, 56, 90], mag: [0, 0, 0] } };
+const HOLD = { sidekick: { fore: [-8, -12, -12], mag: [0, -50, -5] }, kestrel: { fore: [0, 62, 262], mag: [0, -20, 130] }, wasp: { fore: [0, 60, 232], mag: [0, -30, 122] }, knife: { fore: [-8, -12, -12], mag: [0, 0, 0] }, brute: { fore: [0, 48, 330], mag: [0, 44, 70] }, longbow: { fore: [0, 60, 320], mag: [0, 0, 133] }, hailstorm: { fore: [0, 50, 345], mag: [-14, -10, 158] }, anvil: { fore: [0, 0, 221], mag: [0, 112, 420] }, stork: { fore: [0, 0, 221], mag: [0, 96, 420] }, heron: { fore: [0, 0, 221], mag: [0, 118, 420] }, tool: { fore: [0, 56, 90], mag: [0, 0, 0] } };
 
 const cache = new Map(), metres = p => new THREE.Vector3(p[0], p[1], -p[2]).multiplyScalar(.001);
-export function gunRig(id) { const k = new GunKit(); build[id](k); return k; }
+export function gunRig(id, fit) { return fitted(new GunKit(), id, fit); }
 export function gunModel(id, { full = false } = {}) {
   const key = id + full; if (cache.has(key)) return cache.get(key);
   const k = new GunKit({ lite: !full }); (build[id] ?? build.kestrel)(k); if (k.bones.has('shell')) k.parts = k.parts.filter(p => p.bone !== 'shell');
@@ -287,4 +354,4 @@ export function gunModel(id, { full = false } = {}) {
 }
 export function gunMuzzle(id) { return metres((GUNS[id] ?? GUNS.kestrel).muzzle); }
 export function gunHold(id) { const h = HOLD[id]; return h && { grip: metres([0, 0, 0]), fore: metres(h.fore), mag: metres(h.mag) }; }
-export const GUN_IDS = ['knife', 'sidekick', 'wasp', 'kestrel', 'brute', 'longbow', 'hailstorm', 'anvil'];
+export const GUN_IDS = ['knife', 'sidekick', 'wasp', 'kestrel', 'brute', 'longbow', 'hailstorm', 'anvil', 'stork', 'heron'];

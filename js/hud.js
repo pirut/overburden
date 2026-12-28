@@ -5,8 +5,9 @@ import { el, svg, glyph, gun, item, icon, key, text, tr, css, cls, attr, show, h
 import { createMinimap } from './minimap.js';
 
 const TAU = Math.PI * 2, DEG = Math.PI / 180, wrap = a => ((a + Math.PI) % TAU + TAU) % TAU - Math.PI;
-const CLASS = { Sidearm: 'side', Knife: 'knife', 'Assault rifle': 'rifle', Shotgun: 'shot', 'Marksman rifle': 'mark', 'Rotary cannon': 'rotary', Launcher: 'launch' };
+const CLASS = { Sidearm: 'side', Knife: 'knife', 'Assault rifle': 'rifle', Shotgun: 'shot', 'Marksman rifle': 'mark', 'Rotary cannon': 'rotary', Launcher: 'launch', 'Field mortar': 'launch', 'Guided missile': 'launch' };
 
+import { createOpsHud } from './ui-ops.js';
 export function createHud(G, U, survey, paint) {
   const C = G.cfg, B = C.BUILDINGS, W = C.WEAPONS, v = new THREE.Vector3(), scr = { x: 0, y: 0, behind: false, off: false };
   let w = innerWidth, h = innerHeight, rem = 16, clockT = 0, t20 = 0, t10 = 0, t5 = 0, ppd = 3.6;
@@ -91,7 +92,7 @@ export function createHud(G, U, survey, paint) {
 
   const column = el('div', 'tc', boss, banner, medal);
   root.append(el('div', 'centre', cross, vRing, vDot, hit, ...arcs.map(a => a.el), ...threats.map(a => a.el), pops, breath, shot, ...nades.map(n => n.el)), ...dmg.map(d => d.el), ...marks.map(m => m.el), left, compass, cName, column, wave, stock, info, card,
-    el('div', 'blk cbl', squad, power, health), el('div', 'blk cbr', streaks, vBox, ammo), el('div', 'bc', lookHint, prompt, build), placeCard, down, inf);
+    el('div', 'blk cbl', squad, power, health), el('div', 'blk cbr', streaks, vBox, ammo), el('div', 'bc', lookHint, prompt, build), placeCard, down, inf); const ops = createOpsHud(G); root.append(ops.el);
   for (const n of [prompt, pops, banner, medal, power, boss]) n.hidden = true;
 
   const resize = () => { w = innerWidth; h = innerHeight; rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16; const cw = Math.min(28 * rem, w * .34); ppd = cw / 120; css(strip, 'width', `${(720 * ppd).toFixed(1)}px`); css(compass, '--cw', cw + 'px'); };
@@ -130,7 +131,8 @@ export function createHud(G, U, survey, paint) {
   on('player:wind', () => callout('Second opinion')); on('player:die', () => { downT = C.PLAYER.respawn * N(G.mods.respawn, 1); POP.t = 0; }); on('player:spawn', () => { downT = 0; ghost = 1; });
   on('core:hurt', () => { alarm = 2.6; }); on('build:deny', () => { denyT = .4; t5 = 0; }); on('build:toggle', () => { t5 = 0; }); on('view', () => { t5 = t10 = 0; peek = null; setTimeout(resize, 30); });
   on('enemy:grenade', ({ pos, time }) => { if (!pos) return; const n = nades.reduce((m, q) => q.t < m.t ? q : m); n.pos = pos; n.t = N(time, 2.6); });
-  on('camp:clear', ({ level, loot, town, name }) => { if (town) say(`${name} is free`, town === 2 ? 'A whole city less for him to be president of' : 'The next assault will be weaker', 'good', 5); else say('Camp cleared', 'The next assault will be weaker', 'good', 4); const got = O(loot) ?? gained(); if (Object.keys(got).length) U.toast(town ? 'Left behind in the square' : 'Taken from the camp', 'good', 'camp', Object.entries(got).map(([k, n]) => `<span class="loot">${item(G, k)}${num(n)}</span>`).join('')); });
+  on('night', ({ on: dark }) => { if (dark) say('Night', G.night.has ? 'They see half as far. Follow the torches, and keep it quiet' : 'They see half as far, and so do you. Follow the torches', 'info', 5.5); });
+  on('camp:clear', ({ level, loot, town, name, quiet }) => { if (town) say(`${name} is free`, town === 2 ? 'A whole city less for him to be president of' : 'The next assault will be weaker', 'good', 5); else say('Camp cleared', quiet ? 'Nobody raised the alarm' : 'The next assault will be weaker', 'good', 4); const got = O(loot) ?? gained(); if (Object.keys(got).length) U.toast(town ? 'Left behind in the square' : 'Taken from the camp', 'good', 'camp', Object.entries(got).map(([k, n]) => `<span class="loot">${item(G, k)}${num(n)}</span>`).join('')); });
   // Stock is paid out before we hear about the camp, so compare with the last look at the shelves.
   const shelf = {}, gained = () => { const o = {}; for (const k in C.ITEMS) { const n = Math.floor(N(G.factory.stock?.[k]) - N(shelf[k])); if (n > 2) o[k] = n; } return o; };
   // Crossing into another kind of country: say so once, and not again for wobbling along the border.
@@ -178,6 +180,7 @@ export function createHud(G, U, survey, paint) {
 
   // ================================================================ every frame
   function fast(real, fps, play) {
+    ops.update(real, play, fps);
     const p = G.player, wp = G.weapons, d = W[wp.cur], busy = U.blocking, building = G.build.active === true;
     // crosshair
     const seen = fps && play && !busy && p.alive !== false, ads = N(p.adsT), wheel_ = p.ride && p.seat === 0, a = !seen || wheel_ ? 0 : building ? .9 : clamp(1 - ads * 1.8, 0, 1) * (p.st?.sprint ? .35 : 1);

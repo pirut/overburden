@@ -106,6 +106,7 @@ const GLYPH = {
   heavy: f('M8 6a4 4 0 0 1 8 0v1.500H8zM5.500 8.500h13V20l-3 3h-7l-3-3zM1.500 10h3v8.500h-3zM19.500 10h3v8.500h-3z', 'M8 11h8v3H8z'),
   dredge: f(teeth(7, 6.200, 9.800, .7, 9.500, 10) + hole(2.600, 9.500, 10)) + l('M9.500 10 21 17M14 23h9M18.500 16v7', 2.400),
   head: f('M5 10a7 7 0 0 1 14 0v2h1.500v2.800h-17V12H5zM7 16h10v1.500a5 5 0 0 1-10 0z'),
+  air: f('M10.500 8.200h3l1 2.300h5.200q2.800.4 2.800 2.800h-9.300l-1.200 3H8.500q-2 0-3-2L1 12.800v-1.800h6.500zM11 4.500h2v3h-2zM5 19h12v1.800H5zM8.200 16.300h1.700V19H8.200zM12.800 16.300h1.700V19h-1.700z') + l('M1.500 4.800h21', 1.900), heavy: f('M2 6h6.500l2 3h4l2-3H22v5.500h-5.500l-2-2.500h-4l-2 2.500H2zM8.500 13.500h7v2.800H20v3H4v-3h4.500z'),
   town: f('M1.500 21.500V11l5-5 5 5v10.500h-3v-5h-4v5zM13 21.500V5.500L17.500 2 22.500 5.500v16h-3.300v-5h-3v5zM15.300 8v2.500h1.800V8zM18.600 8v2.500h1.800V8zM15.300 12v2.500h1.800V12zM18.600 12v2.500h1.800V12z'),
   camp: f('M12 3 23 21h-7.500L12 13.500 8.500 21H1zM11 .5h2v4h-2z'),
   // killstreaks
@@ -172,6 +173,8 @@ const GUNS = {
   longbow: 'M1 9.500h13l3-2h11V5h-3V2h16v3h-3v2.500h10V9h15v2H48v2H34l1 6h-5.500L28 13h-5l-4 6h-5l3-6H8l-3 4H1z',
   hailstorm: 'M4 8h20l2-2.500h10V7h26v2H37v1.200h25v2H37v1.200h25v2H36V17H25l-2 5h-6l2-5H4z',
   anvil: 'M1 7h45l4-2.500h11v12H50L46 14H34l-2 7.500h-5.500L28 14H1z',
+  stork: 'M4 5l4-2.500h3V4h42l3-1.500V15l-3-1.500H37L36 22h-5l-.5-8.500H24L21 21h-5l2-7.500h-7V15H8L4 12.500z',
+  heron: 'M1 5.500l5-1.500h16V1.500h11V4h23l6-1.500v13L56 14H36v7.500h-5V14h-5l-2.500 7H18l2-7H6l-5-1.500z',
 };
 // The same shapes for canvas drawing.
 const paths = new Map(); export const glyphPath = name => { let p = paths.get(name); if (!p) { p = new Path2D(); for (const m of (GLYPH[name] ?? GLYPH.info).matchAll(/fill-rule="evenodd" d="([^"]+)"/g)) p.addPath(new Path2D(m[1])); paths.set(name, p); } return p; };

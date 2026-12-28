@@ -146,6 +146,7 @@ export function createBuild(G) {
       case 'splitter': return open_(e.pick ? 'Change its rule' : 'Choose what goes where', e, 'rule');
       case 'belt': case 'tunnel': return e.items.length ? [`Pick up ${name(e.items[0].id)}`, () => { if (F.gather(e)) G.audio?.play?.('pickup', { vol: .8 }); }] : null;
       case 'motorpool': return open_('Order a vehicle', e, 'motor');
+      case 'workbench': return open_('Work on your guns', e, 'bench');
       case 'terminal': return open_('Export orders', e, 'orders');
       case 'depot': return open_('Set up trucks', e, 'depot');
       case 'station': return open_('Set up the train', e, 'station');

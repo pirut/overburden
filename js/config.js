@@ -131,6 +131,8 @@ export const BUILDINGS = {
                desc: 'Holds 6,000 items. Belts and loader arms fill it, loader arms empty it, and you can open it with E.' },
   dronehub:  { name: 'Drone hub',     size: [3, 3], hp: 480, cost: { steel: 16, circuit: 20, motor: 6, concrete: 12 }, power: 60, cat: 'logistics', height: 2.6, solid: true, capacity: 600, range: 64, drones: 4, tech: 'drones',
                desc: 'Four drones that build what you planned and put back what was knocked down. They fetch the buildings from crates and warehouses within 64 m, or from the hub itself.' },
+  workbench: { name: 'Gun workbench', size: [2, 2], hp: 240, cost: { iron_plate: 20, gear: 8, circuit: 2 }, cat: 'operation', height: 1.5, solid: true, tech: 'gunsmith',
+               desc: 'Press E on it to put parts on your guns: suppressors, sights, lasers, grips, magazines and paint.' },
   terminal:  { name: 'Export terminal', size: [5, 5], hp: 1400, cost: { iron_plate: 60, gear: 20, circuit: 6 }, power: 30, cat: 'operation', height: 4.6, solid: true,
                desc: 'Officially you export things. Feed it whatever the current order asks for, by belt or loader arm.' },
   station:   { name: 'Rail station',  size: [7, 7], hp: 1500, cost: { steel: 40, concrete: 80, gear: 20, circuit: 12 }, power: 60, cat: 'logistics', height: 5.6, solid: true, tech: 'railway', capacity: 4800,
@@ -206,7 +208,27 @@ export const WEAPONS = {
               hip: 3, ads: 0.3, adsTime: 0.32, adsFov: 60, recoil: [0.36, 0.26], reload: 4.2, reloadEmpty: 4.2, move: 0.78, tech: 'hailstorm', parts: { steel: 80, gear: 80, motor: 10 }, make: 20, desc: 'A production problem with a trigger.' },
   anvil:    { name: 'Anvil launcher', cls: 'Launcher', slot: 6, ammo: 'rockets', mag: 1, reserve: 8, auto: false, rof: 60, dmg: 340, splash: 6.5, speed: 48, projectile: 'rocket', range: 300, crit: 1,
               hip: 1, ads: 0, adsTime: 0.3, adsFov: 45, recoil: [5, 1], reload: 2.4, reloadEmpty: 2.4, move: 0.86, tech: 'anvil', parts: { steel: 80, circuit: 60, motor: 20 }, make: 24, desc: 'For anything with a health bar.' },
+  stork:    { name: 'Stork 60', cls: 'Field mortar', slot: 6, ammo: 'rockets', mag: 1, reserve: 10, auto: false, rof: 60, dmg: 250, splash: 7.5, lob: [28, 190], projectile: 'shell', range: 190, crit: 1,
+              hip: 1, ads: 0, adsTime: 0.3, adsFov: 50, recoil: [2.6, .7], reload: 2.1, reloadEmpty: 2.1, move: 0.86, tech: 'stork', parts: { steel: 60, gear: 40, concrete: 10, circuit: 12 }, make: 18, desc: 'Look up to throw further. The ring shows where it lands, hill or no hill.' },
+  heron:    { name: 'Heron', cls: 'Guided missile', slot: 6, ammo: 'rockets', cost: 2, mag: 1, reserve: 6, auto: false, rof: 40, dmg: 950, splash: 4.5, speed: 74, projectile: 'missile', lock: 1.25, range: 340, crit: 1,
+              hip: 1, ads: 0, adsTime: 0.38, adsFov: 26, recoil: [3.4, .8], reload: 3.4, reloadEmpty: 3.4, move: 0.82, tech: 'heron', parts: { aluminium: 60, circuit: 80, motor: 30, board: 12 }, make: 30, desc: 'Aim at something with an engine until it locks. It climbs, and comes down on the roof.' },
 };
+// How far off a shot gives you away, in metres. A suppressor brings that down.
+export const LOUD = { sidekick: 45, wasp: 55, kestrel: 62, brute: 62, longbow: 95, hailstorm: 80, anvil: 80, stork: 40, heron: 80, knife: 0 };
+// Parts for guns. Made at the workbench, once for the whole squad; everybody fits out his own. The numbers multiply what the gun has.
+export const FITS = {
+  supp:   { slot: 'muzzle', name: 'Suppressor', for: ['sidekick', 'wasp', 'kestrel', 'longbow'], tech: 'quiet', parts: { steel: 10, gear: 6 }, loud: .3, reach: .92, adsTime: 1.08, text: 'Camps hear a third as far, there is no flash, and a man who drops alone is missed later.' },
+  brake:  { slot: 'muzzle', name: 'Muzzle brake', for: ['wasp', 'kestrel', 'longbow', 'hailstorm'], parts: { steel: 12, gear: 4 }, recoil: .7, loud: 1.25, text: 'Much less climb. Everybody hears about it.' },
+  choke:  { slot: 'muzzle', name: 'Tight choke', for: ['brute'], parts: { steel: 8, gear: 4 }, hip: .74, ads: .74, reach: 1.25, text: 'The pellets stay together a quarter further.' },
+  dot:    { slot: 'optic', name: 'Red dot', for: ['sidekick', 'brute'], parts: { circuit: 6, iron_plate: 8 }, adsTime: .88, ads: .7, text: 'A clean picture instead of iron, and up faster.' },
+  x3:     { slot: 'optic', name: '3x scope', for: ['kestrel', 'hailstorm'], parts: { circuit: 10, steel: 6 }, adsFov: 27, adsTime: 1.15, ads: .6, text: 'Three times closer. Slower to raise.' },
+  laser:  { slot: 'laser', name: 'Green laser', for: ['wasp', 'kestrel', 'hailstorm'], parts: { circuit: 14, copper_plate: 8 }, hip: .62, text: 'Tighter from the hip. You see the beam at night, and only you do.' },
+  grip:   { slot: 'grip', name: 'Raked grip', for: ['wasp', 'kestrel'], parts: { iron_plate: 14, gear: 4 }, recoil: .82, text: 'Something to pull back on. Less climb on long bursts.' },
+  ext:    { slot: 'mag', name: 'Long magazine', for: ['sidekick', 'wasp', 'kestrel', 'longbow'], parts: { iron_plate: 20, gear: 6 }, mag: 1.4, reload: 1.12, text: '40% more in every magazine. A little slower to change.' },
+  quick:  { slot: 'mag', name: 'Pull ring', for: ['wasp', 'kestrel'], parts: { iron_plate: 8, wire: 10 }, reload: .76, text: 'Magazines come out a quarter faster.' },
+  sand: { slot: 'paint', name: 'Sand' }, olive: { slot: 'paint', name: 'Olive' }, winter: { slot: 'paint', name: 'Winter' }, slate: { slot: 'paint', name: 'Slate' }, rust: { slot: 'paint', name: 'Safety orange' },
+};
+export const FIT_SLOTS = { muzzle: 'Muzzle', optic: 'Sight', laser: 'Laser', grip: 'Grip', mag: 'Magazine', paint: 'Paint' };
 export const MELEE = { dmg: 160, range: 2.8, time: 0.5 };
 export const GRENADE = { dmg: 170, radius: 6.5, fuse: 2.6, max: 3, regen: 22, speed: 17 };
 
@@ -313,7 +335,7 @@ export const STREAKS = {
 // Research. Fourteen branches, ten tiers. cost = data items the labs work through; intel is taken, everything else is made.
 // fx keys multiply into G.mods, except the ones in ADDS (research.js), which add. path = on the shortest road to the transmitter.
 // repeat = can be studied again and again, each time this much dearer.
-export const BRANCHES = [['industry', 'Industry', 'New machines and materials'], ['factory', 'Factory', 'More, faster'], ['mining', 'Mining', 'What is under it all'], ['power', 'Power', 'Keeps the rest moving'], ['science', 'Science', 'Faster research'], ['rail', 'Railway', 'Bulk, at speed'], ['motor', 'Motor pool', 'Vehicles and trucks'], ['defence', 'Defence', 'Walls and turrets'], ['arms', 'Automatics', 'Guns to build at the core'], ['guns', 'Guns', 'More of them, then better'], ['ammo', 'Handling', 'Every gun you carry'], ['asset', 'Asset 11', 'You'], ['sky', 'Air support', 'Friends in high places'], ['air', 'Aviation', 'Things of yours that fly'], ['operation', 'Operation', 'How this ends']];
+export const BRANCHES = [['industry', 'Industry', 'New machines and materials'], ['factory', 'Factory', 'More, faster'], ['mining', 'Mining', 'What is under it all'], ['power', 'Power', 'Keeps the rest moving'], ['science', 'Science', 'Faster research'], ['rail', 'Railway', 'Bulk, at speed'], ['motor', 'Motor pool', 'Vehicles and trucks'], ['defence', 'Defence', 'Walls and turrets'], ['arms', 'Automatics', 'Guns to build at the core'], ['guns', 'Guns', 'More of them, then better'], ['heavy', 'Workshop', 'Parts, and heavier things'], ['ammo', 'Handling', 'Every gun you carry'], ['asset', 'Asset 11', 'You'], ['sky', 'Air support', 'Friends in high places'], ['air', 'Aviation', 'Things of yours that fly'], ['operation', 'Operation', 'How this ends']];
 export const TIERS = [['Arrival', 'Field data'], ['Foothold', 'Supply data'], ['Expansion', 'Supply data'], ['Escalation', 'Combat data'], ['Industry', 'Industrial data'], ['Overreach', 'Industrial data'], ['Signals', 'Signals data'], ['Leverage', 'State secrets'], ['Collapse', 'State secrets'], ['Regime change', 'All of it, by the thousand']];
 export const DATA = ['sci_red', 'sci_green', 'sci_blue', 'sci_purple', 'sci_yellow', 'sci_white', 'intel']; // what a lab takes
 export const TECH = {
@@ -329,6 +351,12 @@ export const TECH = {
   cluster: { name: 'Cluster warheads', branch: 'guns', tier: 8, cost: { sci_red: 1200, sci_green: 1200, sci_blue: 1200, sci_purple: 900, sci_yellow: 700, sci_white: 100 }, req: ['trigger'], fx: { blast: 1.4 }, short: '+40% blast from everything that explodes', desc: 'Rockets, grenades, mines and Hammerfall. The leaflet says 40% more democratic.' },
   guided: { name: 'Guided rockets', branch: 'guns', tier: 9, cost: { sci_red: 1600, sci_green: 1600, sci_blue: 1600, sci_purple: 1300, sci_yellow: 1100, sci_white: 300 }, req: ['cluster'], fx: { rocketDmg: 1.6, rocketSpeed: 2 }, short: 'Anvil rockets do 60% more and fly twice as fast', desc: 'They cannot be reasoned with, and they have very good eyesight.' },
   ballisticsx: { name: 'Ballistics programme', branch: 'guns', tier: 10, cost: { sci_red: 2200, sci_green: 2200, sci_blue: 2200, sci_purple: 1800, sci_yellow: 1600, sci_white: 700 }, req: ['guided'], fx: { bulletDmg: 1.1 }, repeat: 1.3, short: '+10% bullet damage, as often as you like', desc: 'A standing budget line. Every round of it costs more than the last, and works.' },
+
+  gunsmith: { name: 'Gunsmithing', branch: 'heavy', tier: 2, cost: { sci_red: 90 }, unlock: { building: 'workbench' }, short: 'Unlocks a workbench: sights, grips, lasers, magazines', desc: 'A bench, a vice and a drawer nobody is allowed to open. Everything you make on it fits every gun of its kind.' },
+  quiet: { name: 'Quiet work', branch: 'heavy', tier: 3, cost: { sci_red: 200, sci_green: 150 }, req: ['gunsmith'], short: 'Suppressors, and night vision for everybody', desc: 'It gets dark after every second assault. They see half as far then. With goggles, you do not.' },
+  stork: { name: 'Stork 60 field mortar', branch: 'heavy', tier: 4, cost: { sci_red: 350, sci_green: 350, sci_blue: 150 }, req: ['quiet'], unlock: { weapon: 'stork' }, short: 'A mortar you carry, over hills and into camps', desc: 'Throws a rocket 190 metres over whatever is in the way. It delivers.' },
+  heron: { name: 'Heron guided missile', branch: 'heavy', tier: 6, cost: { sci_red: 700, sci_green: 700, sci_blue: 600, sci_purple: 400 }, req: ['stork', 'electrolysis'], unlock: { weapon: 'heron' }, short: 'Locks on to anything with an engine and hits it from above', desc: 'Patient, then sudden. One is usually enough for an armoured car. A tank gets two.' },
+  seeker: { name: 'Second seeker', branch: 'heavy', tier: 8, cost: { sci_red: 1200, sci_green: 1200, sci_blue: 1200, sci_purple: 900, sci_yellow: 700, sci_white: 100 }, req: ['heron'], fx: { lock: .5, missileDmg: 1.5 }, short: 'Herons lock twice as fast and do 50% more', desc: 'The first seeker finds it. The second one checks its work.' },
 
   ballistic1: { name: 'Hardened rounds', branch: 'ammo', tier: 1, cost: { sci_red: 30 }, fx: { bulletDmg: 1.2 }, short: '+20% bullet damage', desc: 'Turrets fire the same rounds, so they gain too.' },
   quickhands: { name: 'Quick hands', branch: 'ammo', tier: 2, cost: { sci_red: 100, sci_green: 50 }, req: ['ballistic1'], fx: { reload: .72, adsTime: .75 }, short: 'Reload and aim much faster', desc: 'Reloads take 28% less time and sights come up 25% sooner.' },
@@ -461,7 +489,7 @@ export const MODS0 = { bulletDmg: 1, buildHp: 1, beltSpeed: 1, turretRof: 1, pla
   recoil: 1, crit: 1, reload: 1, adsTime: 1, mag: 1, pierce: 0, tac: 1, lifesteal: 0, secondWind: 0, regenDelay: 1, respawn: 1, productivity: 0, reveal: 0, grip: 1, genPower: 1, intel: 1, vehSpeed: 1, vehHp: 1, cannon: 1, vehReload: 1,
   ap: 1, rof: 1, rocketDmg: 1, rocketSpeed: 1, reserve: 1, moveSpeed: 1, nadeRegen: 1, streak: 1, sweepTime: 1, hammerDmg: 1, hammerShells: 1, gunTime: 1, turretRange: 1, tesla: 1, teslaChain: 0, vehMost: 0,
   truckLoad: 1, truckSpeed: 1, wagons: 0, stationSpeed: 1, trainSpeed: 1, trainHp: 1, wagonLoad: 1, survey: 0, oreYield: 0, pumpRate: 1, armSpeed: 1, refineSpeed: 1, hallSpeed: 1, draw: 1, burn: 1, turbinePower: 1, labSpeed: 1, labFree: 0,
-  convoyGap: 1, calm: 1, defect: 1, fileSlow: 1, air: 1, drones: 0, droneSpeed: 1 };
+  convoyGap: 1, calm: 1, defect: 1, fileSlow: 1, air: 1, drones: 0, droneSpeed: 1, lock: 1, missileDmg: 1 };
 
 // Squad radio in co-op. core and tower = metres they cover, link = how far apart two towers can still pass the signal on, reach = the same for the core, edge = the outer share of the circle where it breaks up. A tower goes quiet below `off` of the power it wants and comes back at `on`; the core's own set never does.
 export const RADIO = { core: 80, tower: 190, link: 380, reach: 140, edge: .35, on: .5, off: .4 };

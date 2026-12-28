@@ -40,7 +40,7 @@ export function createStreaks(G) {
   });
   // Raiding a camp pays data and plates, and the next assaults arrive weaker.
   G.bus.on('convoy:down', () => K.add(G.cfg.COMMAND.truck.score, 'Convoy stopped', 'medal'));
-  G.bus.on('camp:clear', ({ level = 1, town, pos }) => { K.add(400 * level * (town ? 1.5 : 1), town ? 'Town freed' : 'Camp cleared', 'medal'); if (!G.auth) return; G.state.camps = (G.state.camps ?? 0) + 1; const loot = { iron_plate: 40 * level, gear: 10 * level, circuit: 6 * level, rounds: 10 * level, sci_red: 6 * level, ...(level > 1 ? { steel: 10 * level, sci_blue: 3 * level } : {}), intel: Math.round(G.cfg.INTEL.camp(level) * (G.mods.intel ?? 1)) }; G.packs.award(loot, pos); });
+  G.bus.on('camp:clear', ({ level = 1, town, pos, quiet }) => { K.add(400 * level * (town ? 1.5 : 1), town ? 'Town freed' : 'Camp cleared', 'medal'); if (quiet) K.add(300 * level, 'Nobody raised the alarm', 'medal'); if (!G.auth) return; G.state.camps = (G.state.camps ?? 0) + 1; const loot = { iron_plate: 40 * level, gear: 10 * level, circuit: 6 * level, rounds: 10 * level, sci_red: 6 * level, ...(level > 1 ? { steel: 10 * level, sci_blue: 3 * level } : {}), intel: Math.round(G.cfg.INTEL.camp(level) * (G.mods.intel ?? 1) * (quiet ? 1.5 : 1)) }; G.packs.award(loot, pos); });
   G.bus.on('player:die', () => { K.score = 0; K.given = {}; G.state.streakScore = 0; chain = 0; });
   return K;
 }

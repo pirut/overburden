@@ -17,7 +17,7 @@ import { buildItem } from './itemmodels.js';
 
 const PI = Math.PI, HP = PI / 2, clamp = THREE.MathUtils.clamp, lerp = THREE.MathUtils.lerp, smooth = x => x * x * (3 - 2 * x);
 const OFF = 0, GOOD = 1, LOW = 2, BAD = 3; // status light codes
-const FAR = { core: 60, belt: 15, beltL: 15, beltR: 15, splitter: 17, tunnel: 17, inserter: 19, chest: 19, pole: 24, wallcore: 22, wallarm: 22, bastcore: 22, bastarm: 22, bagcore: 20, bagarm: 20, razcore: 18, razarm: 18, locker: 18, lamp: 24, radio: 34, motorpool: 40, pump: 34, refinery: 40, hall: 46, turbine: 36, pylon: 40, warehouse: 34, terminal: 48, depot: 46, station: 52, cannon: 30, solar: 30, dronehub: 34 }; // metres at which the light model takes over (default 26)
+const FAR = { core: 60, belt: 15, beltL: 15, beltR: 15, splitter: 17, tunnel: 17, inserter: 19, chest: 19, pole: 24, wallcore: 22, wallarm: 22, bastcore: 22, bastarm: 22, bagcore: 20, bagarm: 20, razcore: 18, razarm: 18, locker: 18, lamp: 24, radio: 34, motorpool: 40, pump: 34, refinery: 40, hall: 46, turbine: 36, pylon: 40, warehouse: 34, terminal: 48, depot: 46, station: 52, cannon: 30, solar: 30, dronehub: 34, workbench: 22 }; // metres at which the light model takes over (default 26)
 const HOLO = new THREE.Color(.42, .80, 1), LINE = new THREE.Color(.16, .60, 1), BADC = new THREE.Color(1, .13, .06);
 
 // ---- shaders ----------------------------------------------------------------------------------------------
@@ -474,7 +474,7 @@ export function createFactoryview(G) {
   let lastTopo = -1;
   function count() { let calls = 0, tris = 0; root.traverse(m => { if (!m.isMesh || !m.visible) return; const n = m.castShadow ? null : m.isInstancedMesh ? m.count : 1; if (n === 0) return; calls++; }); for (const k in T) for (const p of [T[k].near, T[k].dist, T[k].cast]) if (p?.n) tris += p.n * p.src.index.count / 3; for (const k in IT) for (const p of [IT[k].near, IT[k].far]) tris += p.n * p.src.index.count / 3; stats.calls = calls; stats.tris = tris; return stats; }
   let flagged = null, flagT = 0; function flag(e) { flagged = e; flagT = 12; }
-  function preload() { for (const k of ['core', 'belt', 'beltL', 'beltR', 'splitter', 'tunnel', 'inserter', 'chest', 'drill', 'furnace', 'assembler', 'generator', 'pole', 'lab', 'labglass', 'wallcore', 'wallarm', 'bastcore', 'bastarm', 'bagcore', 'bagarm', 'razcore', 'razarm', 'gate', 'step', 'mine', 'turret', 'mortar', 'tesla', 'locker', 'lamp', 'transmitter', 'radio', 'motorpool', 'pump', 'refinery', 'hall', 'turbine', 'pylon', 'warehouse', 'terminal', 'depot', 'station', 'cannon', 'solar', 'dronehub']) kind(k); for (const id of itemIds) itemKind(id); }
+  function preload() { for (const k of ['core', 'belt', 'beltL', 'beltR', 'splitter', 'tunnel', 'inserter', 'chest', 'drill', 'furnace', 'assembler', 'generator', 'pole', 'lab', 'labglass', 'wallcore', 'wallarm', 'bastcore', 'bastarm', 'bagcore', 'bagarm', 'razcore', 'razarm', 'gate', 'step', 'mine', 'turret', 'mortar', 'tesla', 'locker', 'lamp', 'transmitter', 'radio', 'motorpool', 'pump', 'refinery', 'hall', 'turbine', 'pylon', 'warehouse', 'terminal', 'depot', 'station', 'cannon', 'solar', 'dronehub', 'workbench']) kind(k); for (const id of itemIds) itemKind(id); }
   preload();
   return { update, icon, flag, stats, count, preload, setNight: v => { forced = v; }, root };
 }

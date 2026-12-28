@@ -2,11 +2,12 @@
 // animation state; everything here is presentation: springs, poses, reload keyframes, light.
 // The gun scene is in camera space: x right, y up, −z forward, metres. vmCamera never moves.
 import * as THREE from 'three';
-import { gunRig, GUNS, GUN_IDS } from './gunmodels.js';
+import { gunRig, gunData, GUN_IDS } from './gunmodels.js';
 import { gunMaterial, lensMaterial, occupancy, rrect } from './gunkit.js';
 import { buildArm, applyPose, solveArm, gloveMaterial, POSES } from './gunarms.js';
 import { VIEW, NADE, MELEE_SWING, NUDGE, track, between } from './gunposes.js';
 import { GRIPS } from './gungrips.js';
+const HIDE = new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide }); // draws nothing, but nothing behind it is drawn either
 const { clamp, lerp, smoothstep, degToRad: rad } = THREE.MathUtils, MM = .001, PI = Math.PI;
 const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 
@@ -19,10 +20,10 @@ export function createViewmodel(G) {
   for (const id in VIEW) { const v = VIEW[id], s = GRIPS[id] ?? {}; for (const n in s) { if (n === 'right') Object.assign(v.right = { ...v.right }, s[n]); else if (n === 'bolt') Object.assign(v.boltHand, s[n]); else if (v.left[n]) Object.assign(v.left[n], s[n]); } for (const a of [v.right, v.boltHand, ...Object.values(v.left)]) if (a && typeof a.pose === 'string') a.pose = POSES[a.pose]; const g = v.right.pose; v.pull = { ...g, i: [g.i[0] + 2, g.i[1] + 9, g.i[2] + 6, g.i[3] ?? 0] }; }
 
   // ---- models ------------------------------------------------------------------------------
-  function add(id) {
-    const rig = gunRig(id), mat = gunMaterial(), mesh = rig.skinned(mat), D = GUNS[id], holder = new THREE.Group(); const occ = occupancy(mesh.geometry); mat.userData.uOcc.value = occ.tex; mat.userData.uOccMin.value = occ.min; mat.userData.uOccSize.value = occ.size;
+  function add(id, fit) {
+    const rig = gunRig(id, fit), mat = gunMaterial(), mesh = rig.skinned(mat), D = gunData(id, fit), holder = new THREE.Group(); const occ = occupancy(mesh.geometry); mat.userData.uOcc.value = occ.tex; mat.userData.uOccMin.value = occ.min; mat.userData.uOccSize.value = occ.size;
     mesh.castShadow = mesh.receiveShadow = true; holder.add(mesh); holder.visible = false; root.add(holder); const g = { id, holder, mesh, mat, occ, B: mesh.userData.bones, D, V: VIEW[id] };
-    if (D.lens) { const L = D.lens, s = new THREE.Shape(rrect(L.w, L.h, L.r, 0, 0, 5).map(p => new THREE.Vector2(p[0] * MM, p[1] * MM))), geo = new THREE.ShapeGeometry(s), uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / (L.w * MM) + .5, uv.getY(i) / (L.h * MM) + .5); g.lens = new THREE.Mesh(geo, lensMaterial(L.kind, L.color)); g.lens.position.set(L.at[0] * MM, L.at[1] * MM, -L.at[2] * MM); g.lens.rotation.x = -.06; g.lens.renderOrder = 5; holder.add(g.lens); }
+    if (D.lens) { const L = D.lens, s = new THREE.Shape(rrect(L.w, L.h, L.r, 0, 0, L.kind === 3 ? 12 : 5).map(p => new THREE.Vector2(p[0] * MM, p[1] * MM))), geo = new THREE.ShapeGeometry(s), uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / (L.w * MM) + .5, uv.getY(i) / (L.h * MM) + .5); g.lens = new THREE.Mesh(geo, lensMaterial(L.kind, L.color)); g.lens.position.set(L.at[0] * MM, L.at[1] * MM, -L.at[2] * MM); g.lens.rotation.x = -.06; g.lens.renderOrder = 5; holder.add(g.lens); if (L.kind > 2) { g.mask = new THREE.Mesh(geo, HIDE); g.mask.position.copy(g.lens.position); g.mask.position.z -= .004; g.mask.scale.setScalar(1.03); g.mask.renderOrder = -9; g.mask.visible = false; holder.add(g.mask); } } // through a scope you do not see your own barrel
     guns.set(id, g); return g;
   }
   for (const id of GUN_IDS) add(id); add('tool');
@@ -39,7 +40,7 @@ export function createViewmodel(G) {
 
   // ---- light: the world's sun turned into camera space, with self-shadowing ----------------
   const sun = new THREE.DirectionalLight(0xffd2a6, 2.6), rim = new THREE.DirectionalLight(0xbfe0ff, .55), flash = new THREE.PointLight(0xffb070, 0, 2.4, 1.15); sun.name = rim.name = flash.name = 'gun';
-  sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); Object.assign(sun.shadow.camera, { left: -.52, right: .52, top: .52, bottom: -.52, near: .1, far: 3 }); sun.shadow.bias = -.0006; sun.shadow.normalBias = .0012; sun.shadow.radius = 2.5; sun.target.position.set(.02, -.12, -.42); G.vmScene.add(sun, sun.target, rim, rim.target, flash); rim.position.set(-.6, .5, -1);
+  sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); Object.assign(sun.shadow.camera, { left: -.52, right: .52, top: .52, bottom: -.52, near: .1, far: 3 }); sun.shadow.bias = -.0011; sun.shadow.normalBias = .0026; sun.shadow.radius = 2.5; sun.target.position.set(.02, -.12, -.42); G.vmScene.add(sun, sun.target, rim, rim.target, flash); rim.position.set(-.6, .5, -1);
   const ray = V(), sunDir = new THREE.Vector3(-.5, .7, .4), camQ = Q(), e0 = V(); let sunVis = 1, sunSeen = 1, probe = 0, foreign = null;
 
   // ---- animation state ---------------------------------------------------------------------
@@ -60,15 +61,23 @@ export function createViewmodel(G) {
   const FIST = .062, sr = V(), cq = Q(), cp = V(); function carried(thing, a, side, o, q) { eul.set(rad(a.rot[0]), rad(a.rot[1]) * side, rad(a.rot[2]) * side, 'YXZ'); cq.setFromEuler(eul).invert(); cp.set(0, 0, FIST).applyQuaternion(q).add(o); thing.quaternion.copy(q).multiply(cq); thing.position.copy(cp).sub(at.set(a.at[0] * MM * side, a.at[1] * MM, -a.at[2] * MM).applyQuaternion(thing.quaternion)); }
   const setBone = (b, x, y, z, a = 0, c = 0, d = 0) => { b.position.set(b.userData.rest.x + x * MM, b.userData.rest.y + y * MM, b.userData.rest.z - z * MM); b.rotation.set(rad(-a), rad(-c), rad(d)); };
 
+  const A0 = { quiet: false };
   const M = {
-    root, guns, VIEW, POSES, right, left, sun, props, ready: true,
+    A0, root, guns, VIEW, POSES, right, left, sun, props, ready: true,
     get current() { return cur?.id; }, get fov() { return fovNow; },
+    // The same gun with other parts on it. fit = {slot: part}; the old model goes.
+    refit(id, fit) {
+      const old = guns.get(id), key = JSON.stringify(fit ?? {}); if (!old || old.fitKey === key) return; const was = cur === old; root.remove(old.holder); old.mesh.geometry.dispose(); old.mesh.skeleton.dispose(); old.mat.dispose(); old.occ.tex.dispose(); if (old.lens) { old.lens.geometry.dispose(); old.lens.material.dispose(); }
+      const g = add(id, fit); g.fitKey = key; if (was) { cur = null; M.show(id); }
+    },
+    // Where a fitted laser starts, in main-camera space like muzzle(). False if there is none.
+    laser(o, ref) { const m = cur?.D.laser; if (!m) return false; o.set(m[0] * MM, m[1] * MM, -m[2] * MM).applyMatrix4(cur.holder.matrix); warp(o, ref); return true; },
     show(id) { if (cur?.id === id) return; if (cur) cur.holder.visible = false; cur = guns.get(id) ?? guns.get('kestrel'); cur.holder.visible = true; for (const m of [armMat]) { m.userData.uOcc.value = cur.occ.tex; m.userData.uOccMin.value = cur.occ.min; m.userData.uOccSize.value = cur.occ.size; } blend = 0; },
     // One shot left the barrel. k scales the kick (1 at the hip).
     fire(first) {
       if (!cur) return; const K = cur.V.kick, a = G.player.adsT ?? 0, k = lerp(1, cur.V.adsKick, a), r = () => G.rng() * 2 - 1; side = -side;
       const p = K.pitch * lerp(1, .32, a) * (.85 + G.rng() * .3), roll = (side * .55 + r() * .75) * K.roll * lerp(1, .6, a); // part of the kick is there on the very next frame, the springs do the rest
-      S.rz.x += K.z * .36 * k; S.rz.v += K.z * (first ? 19 : 14) * k; S.rp.x += p * .3; S.rp.v += p * 13; S.ry.v += K.up * 8 * lerp(1, .1, a); S.rw.v += r() * K.pitch * 6 * lerp(1, .25, a); S.rr.x += roll * .3; S.rr.v += roll * 12; light = .85 + G.rng() * .3;
+      S.rz.x += K.z * .36 * k; S.rz.v += K.z * (first ? 19 : 14) * k; S.rp.x += p * .3; S.rp.v += p * 13; S.ry.v += K.up * 8 * lerp(1, .1, a); S.rw.v += r() * K.pitch * 6 * lerp(1, .25, a); S.rr.x += roll * .3; S.rr.v += roll * 12; light = A0.quiet ? .05 : .85 + G.rng() * .3;
     },
     bump(z, p = 0) { S.rz.v += z * 12; S.rp.v += p * 12; },
     // A contact made by the hands (names in gunposes NUDGE): the gun takes the shove, the camera a hint of it.
@@ -157,7 +166,7 @@ export function createViewmodel(G) {
       for (const id in props) { const p = props[id]; p.visible = p === prop && act > .3; if (!p.visible || id === 'knife') continue; p.quaternion.copy(wq); v.set(.043, 0, -.086).applyQuaternion(wq); p.position.copy(wp).add(v); }
 
       // -- glass, hologram
-      if (g.lens) { g.lens.material.uniforms.uInv.value.makeRotationFromQuaternion(q0.copy(g.holder.quaternion).invert()); g.lens.material.uniforms.uSize.value = lerp(1.25, 1, a); }
+      if (g.lens) { g.lens.material.uniforms.uInv.value.makeRotationFromQuaternion(q0.copy(g.holder.quaternion).invert()); g.lens.material.uniforms.uSize.value = lerp(1.25, 1, a); if (g.mask) g.mask.visible = a > .55; }
       if (tool) hologram(dt, A);
       armMat.userData.uToGun.value.copy(g.holder.matrix).invert();
 
@@ -181,7 +190,7 @@ export function createViewmodel(G) {
     if ((probe -= dt) <= 0) { probe = .15; P.eye?.(e0); e0.y -= .15; sunSeen = G.world.raycast?.(e0, sunDir, 90) || G.factory.raycast?.(e0, sunDir, 60) ? 0 : 1; if (foreign === null) foreign = G.vmScene.children.some(c => c.isDirectionalLight && c.name !== 'gun'); }
     sunVis = damp(sunVis, sunSeen, 7, dt); v.copy(sunDir).applyQuaternion(q0.copy(camQ).invert()); sun.position.copy(sun.target.position).addScaledVector(v, 1.4); sun.intensity = (ws?.isLight ? ws.intensity : 2.6) * lerp(.06, .95, sunVis) * (foreign ? .5 : 1);
     G.vmScene.environmentRotation.set(-(P.pitch ?? 0), -(P.yaw ?? 0), 0, 'YXZ'); if (G.scene.environmentIntensity !== undefined) G.vmScene.environmentIntensity = G.scene.environmentIntensity * 1.15;
-    light = damp(light, 0, 26, dt); if (light < .02) light = 0; flash.intensity = light * (cur.id === 'brute' || cur.id === 'longbow' || cur.id === 'anvil' ? .62 : .36); const m = cur.D.muzzle; flash.position.set(m[0] * MM - .05, m[1] * MM + .09, -m[2] * MM - .07).applyMatrix4(cur.holder.matrix);
+    light = damp(light, 0, 26, dt); if (light < .02) light = 0; flash.intensity = light * (cur.id === 'brute' || cur.id === 'longbow' || cur.id === 'anvil' || cur.id === 'stork' || cur.id === 'heron' ? .62 : .36); const m = cur.D.muzzle; flash.position.set(m[0] * MM - .05, m[1] * MM + .09, -m[2] * MM - .07).applyMatrix4(cur.holder.matrix);
   }
   M.show('knife'); return M;
 }

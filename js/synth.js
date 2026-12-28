@@ -206,6 +206,17 @@ define('anvil', { ...mine, v: 2, db: -9.5, cap: 2, duck: .5 }, function* (r) {
   s.add(S(1.4, 32000).noise(r).wah('bp', t => 420 + 2300 * exp(-pow((t - .12) / .12, 2)) + 500 * exp(-t * 3), .8).shape(t => min(1, t / .05) * exp(-max(0, t - .1) / .26)), 1.7).add(hiss(r, 1.2, 5200, .2, 32000), .5); yield;
   s.add(click(r, 900, .03, 32000), .35, .012); return wide(s.hp(28), yield* pitTail(r, 1.7, { f0: 2200, f1: 200, dec: .28, slaps: [[.2, .4, 1100], [.45, .22, 700]], g: .34 }));
 });
+// A suppressed shot is mostly the gun itself: a short breath of gas, the bolt, and nothing coming back from the hills.
+define('supp', { ...mine, v: 5, db: -20, cap: 5, duck: .05, vary: .05, far: 60, ref: 5 }, r => S(.26).add(S(.12).noise(r).bp(1100, .5).env(.0006, .016).gain(2.4), 1.1).add(S(.2).noise(r).lp(520).env(.001, .03).gain(3), .9).add(thud(190, 92, .014), .7).add(click(r, 2300, .012), .55, .012).add(click(r, 1500, .016), .5, .034).add(S(.2).noise(r).hp(3200).env(.004, .045), .14).drive(1.3));
+define('stork', { ...mine, v: 2, db: -12, cap: 2, duck: .3 }, function* (r) { const s = S(.9, 32000).tone(210, 66, .05, 1.8, .001, .12).add(S(.5, 32000).noise(r).bp(260, .8).env(.002, .07).gain(3), 1.3).add(blast(.003, 32000), .5).modes([[118, 1, .16], [236, .5, .1], [402, .3, .07]], .9).drive(1.9); yield; return wide(s.hp(30), yield* pitTail(r, 1.1, { f0: 1300, f1: 180, dec: .2, slaps: [[.2, .3, 700]], g: .22 })); });
+define('heron', { ...mine, v: 2, db: -10, cap: 2, duck: .45 }, function* (r) { // it is thrown out first, then the motor lights
+  const s = S(1.9, 32000).tone(150, 70, .04, 1.3, .001, .09).add(S(.3, 32000).noise(r).bp(520, .6).env(.001, .05).gain(2.6), 1.1).drive(1.8); yield; s.add(S(1.6, 32000).noise(r).wah('bp', t => 700 + 2600 * min(1, t / .5), .7).shape(t => min(1, t / .06) * exp(-max(0, t - .2) / .42)), 1.6, .25).add(blast(.004, 32000), .8, .25).add(S(1.5, 32000).noise(r).lp(260).shape(t => min(1, t / .05) * exp(-t / .5)), 1.2, .26); yield; return wide(s.hp(28), yield* pitTail(r, 1.8, { f0: 2000, f1: 200, dec: .3, slaps: [[.3, .3, 900]], g: .28 })); });
+const foley = { v: 3, db: -25, pri: 7, rev: .04, cap: 3, vary: .04, first: 3 };
+define('lock_beep', { ...foley, v: 1, db: -25, gap: .05 }, r => S(.07).hum(1480, .5, 0, 0).hum(2960, .12, 0, 0).shape(t => min(1, t / .003) * (t < .045 ? 1 : exp(-(t - .045) / .006))));
+define('lock_on', { ...foley, v: 1, db: -21, gap: .2 }, r => S(.7).hum(2090, .5, 0, 0).hum(4180, .12, 0, 0).shape(t => min(1, t / .004) * (t < .62 ? .75 + .25 * sin(t * 220) : exp(-(t - .62) / .02))));
+define('lock_none', { ...foley, v: 1, db: -24, gap: .2 }, r => S(.2).hum(420, .6, 0, 0).hum(840, .2, 0, 0).shape(t => min(1, t / .004) * (t % .1 < .06 ? 1 : 0)));
+define('nv_on', { ...foley, v: 1, db: -26 }, r => S(1.1).add(click(r, 1700, .014), .9).add(thud(320, 180, .01), .5, .01).add(S(1).fm(900, 1, .2, .16, .2, 1.2, { f1: 5200, tau: .28 }), .3, .06).add(S(.9).noise(r).hp(5200).shape(t => min(1, t / .2) * exp(-t / .3)), .12, .08));
+define('nv_off', { ...foley, v: 1, db: -27 }, r => S(.5).add(click(r, 1400, .014), .9).add(S(.45).fm(3800, 1, .2, .14, .004, .4, { f1: 500, tau: .1 }), .3, .02));
 loop('hail_fire', { lazy: true, own: true, bus: 'sfx', pri: 9, db: -11.5, rev: .2, ref: 9, far: 190, first: 3 }, r => { // 14 shots in 0.6 s = 1400 rpm
   const L = S(.6, SR, true); for (let i = 0; i < 14; i++) L.add(shot(r, GUN.hail), pick(r, .86, 1), i * .6 / 14 + (r() - .5) * .0016);
   return L.add(S(.6, SR, true).noise(r).bp(2100, .8).shape((t, p) => .55 + .45 * cos(p * 28 * PI)), .14).add(S(.6, SR, true).noise(r).lp(170, .8), .3).drive(1.15);
@@ -214,7 +225,6 @@ loop('hail_spin', { lazy: true, bus: 'sfx', pri: 8, db: -23, rev: .05, first: 3 
 define('hail_tail', { ...mine, v: 2, db: -16, cap: 2 }, r => pitTail(r, 1.8, { f0: 3600, f1: 260, dec: .28, slaps: [[.1, .6, 2000], [.22, .5, 1400], [.4, .35, 900], [.7, .2, 600]], low: 1.1 }));
 
 /* -- weapon handling -- */
-const foley = { v: 3, db: -25, pri: 7, rev: .04, cap: 3, vary: .04, first: 3 };
 define('mag_rel', { ...foley, db: -25 }, r => S(.09).add(click(r, 2700, .008), 1).add(click(r, 1500, .012), .5, .006)); // the catch, before anything moves
 define('mag_out', { ...foley, db: -22 }, r => S(.26).add(click(r, 1350, .015), .9).add(S(.2).noise(r).bp(2300, .8).shape(t => min(1, t / .012) * exp(-t / .045)), .8, .004).modes(plate(r, 620, 5, .028, .8), .28, .002).add(thud(170, 105, .016), .6, .004));
 define('mag_grab', { ...foley, db: -29 }, r => S(.26).add(S(.22).noise(r).bp(1000, .6).shape(t => exp(-pow((t - .07) / .045, 2)) * min(1, t / .01)), 1).add(click(r, 1900, .01), .45, .1).add(click(r, 1500, .012), .35, .135)); // pouch flap, rounds shifting

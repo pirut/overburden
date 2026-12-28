@@ -93,7 +93,10 @@ function season(T, V) {
 { const K = VIEW.knife, H = [...K.hip, ...K.rot]; K.swings = K.swings.map(S => S.map(k => k.length > 1 ? [k[0], ...H.map((h, j) => k[j + 1] - h)] : [k[0], 0, 0, 0, 0, 0, 0])); }
 // The submachine gun is worked like the rifle, only quicker and lighter.
 VIEW.wasp = { ...JSON.parse(JSON.stringify(VIEW.kestrel)), punch: [.4, .12], hip: [88, -178, 196], rot: [1.6, 2.6, -4], kick: { z: 14, pitch: 1.5, up: 2, roll: 1.5 }, bolt: 34, cycle: .055, weight: .78 };
-for (const id of ['sidekick', 'wasp', 'kestrel', 'longbow', 'hailstorm', 'anvil']) for (const k of ['tac', 'empty']) if (VIEW[id][k]) season(VIEW[id][k], VIEW[id]);
+// The mortar and the missile sit in the hands like the launcher does.
+VIEW.stork = { ...JSON.parse(JSON.stringify(VIEW.anvil)), punch: [1.6, .5], hip: [132, -226, 214], rot: [9, 3, -4], fovAds: 46, kick: { z: 60, pitch: -5, up: -10, roll: 3 }, weight: 1.4 };
+VIEW.heron = { ...JSON.parse(JSON.stringify(VIEW.anvil)), punch: [1.2, .4], hip: [158, -232, 236], fovAds: 34, kick: { z: 60, pitch: 4, up: 9, roll: 3 }, weight: 1.9 };
+for (const id of ['sidekick', 'wasp', 'kestrel', 'longbow', 'hailstorm', 'anvil', 'stork', 'heron']) for (const k of ['tac', 'empty']) if (VIEW[id][k]) season(VIEW[id][k], VIEW[id]);
 for (const k of [VIEW.brute.pump[2], VIEW.brute.pump[4], VIEW.longbow.work.b[2], VIEW.longbow.work.b[4], VIEW.longbow.work.turn[2], VIEW.longbow.work.turn[4]]) k.slam = true; // steel stops against steel
 // What the hands do to the gun on each contact: [back mm, up mm, pitch up, yaw left, roll left, camera roll, camera lens], as a shove the springs carry off.
 export const NUDGE = {

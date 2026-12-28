@@ -126,7 +126,7 @@ export const GRADE = /* glsl */`
 precision highp float; varying vec2 vUv;
 uniform sampler2D tColor, tBloomA, tBloomB; uniform highp sampler2D tDepth;
 uniform vec2 uTexel, uOut; uniform float uAspect, uTime, uExposure, uBloomA, uBloomB;
-uniform float uAds, uScope, uTac, uMenu, uSlow, uLow, uDead, uDamage, uHeal, uKill, uFlash, uEmp, uScan, uSharp, uGrain, uCA, uBeat;
+uniform float uAds, uScope, uTac, uMenu, uSlow, uLow, uDead, uDamage, uHeal, uKill, uFlash, uEmp, uScan, uSharp, uGrain, uCA, uBeat, uNV, uNVGain;
 uniform vec2 uSway, uNF; uniform mat4 uInvVP; uniform vec3 uCam, uScanC; uniform float uScanR;
 uniform vec4 uShock[4]; uniform vec2 uShockW[4];
 float h12(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
@@ -202,6 +202,13 @@ void main() {
     col += vec3(.75, .92, 1.) * (edge * 1.5 * step(d, .999999) + wake * wake * (grid * .30 + iso * .4)) * uScan * world;
   }
 
+  // Goggles: what little light there is, multiplied, on a green screen, seen through two tubes
+  vec3 nvc = vec3(0.);
+  if (uNV > .001) {
+    float v = luma(col) * uNVGain; v += dot(max(ba, vec3(0.)), vec3(.4)) * uNVGain * .5; v = v / (1. + v * .82); float n = h12(floor(gl_FragCoord.xy * .6) + fract(uTime * vec2(9.7, 23.1)) * 251.); v = max(0., v + (n - .5) * (.13 - .08 * v)); v = pow(v, 1.12);
+    vec2 q = vec2(abs(c0.x) - .30 * step(.5, uAspect), c0.y); float t = c0.x > -.30 && c0.x < .30 ? abs(c0.y) : length(q), tube = smoothstep(.60, .47, t); tube *= 1. - .25 * smoothstep(.2, .5, t);
+    nvc = mix(vec3(.004, .020, .010), mix(vec3(.05, .34, .13), vec3(.70, 1., .72), smoothstep(.35, 1.05, v)), clamp(v * 1.15, 0., 1.)) * tube; nvc *= nvc * .55 + .45;
+  }
   // Light falloff belongs before the curve, the way a lens does it
   float vig = 1. - (.34 + .16 * uAds + .14 * uSlow - .20 * uTac + .06 * uMenu) * smoothstep(.12, 1.15, r2); col *= vig * vig;
 
@@ -224,6 +231,7 @@ void main() {
   if (uEmp > .001) { float n = h12(vec2(floor(gl_FragCoord.y * .5), floor(uTime * 60.))); col = mix(col, vec3(luma(col)) * vec3(.7, 1., 1.15), uEmp * .6); col *= 1. - uEmp * .22 * n; col += vec3(.02, .05, .06) * uEmp * step(.985, h12(gl_FragCoord.xy + uTime * 60.)); }
   col *= 1. - uDead * .35 * smoothstep(.1, 1., r2);
 
+  col = mix(col, nvc, uNV);
   if (uScope > .001) {
     float px = 1. / uOut.y, R = .44, ax = abs(c0.x), ay = abs(c0.y); col *= mask;
     float hair = max(line(c0.y, .55 * px) * step(.012, ax), line(c0.x, .55 * px) * step(.012, ay));
