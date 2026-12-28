@@ -28,19 +28,19 @@ export function accepts(S, D, id, strict, hand) { // hand: you may heap up a gen
     }
     case 'generator': case 'turbine': return id === oilOf(D) && have < (hand ? 50 : COAL_CAP);
     case 'lab': return SCI(id) && have < LAB_CAP && !!S.G.research?.wants?.(id);
-    case 'turret': case 'mortar': case 'cannon': return id === D.def.ammo && D.ammo + S.perBox(id) <= D.def.ammoCap * S.perBox(id);
+    case 'turret': case 'mortar': case 'cannon': case 'flak': return id === D.def.ammo && D.ammo + S.perBox(id) <= D.def.ammoCap * S.perBox(id);
   }
   return false;
 }
 // Would it ever take this item, however full it is right now?
 export function suits(S, D, id) {
   if (D.isBelt) return true;
-  switch (D.type) { case 'core': return false; case 'locker': return id in AMMO_PER_BOX; case 'transmitter': return !!S.G.finale?.wants(id); case 'chest': case 'warehouse': return true; case 'dronehub': return !!S.G.cfg.ITEMS[id]?.build; case 'depot': case 'station': return D.to != null; case 'terminal': return id.startsWith('x_'); case 'furnace': return FCAP[id] !== undefined; case 'assembler': case 'refinery': case 'hall': return !!D.need?.[id]; case 'generator': case 'turbine': return id === oilOf(D); case 'lab': return SCI(id); case 'turret': case 'mortar': case 'cannon': return id === D.def.ammo; }
+  switch (D.type) { case 'core': return false; case 'locker': return id in AMMO_PER_BOX; case 'transmitter': return !!S.G.finale?.wants(id); case 'chest': case 'warehouse': return true; case 'dronehub': return !!S.G.cfg.ITEMS[id]?.build; case 'depot': case 'station': return D.to != null; case 'terminal': return id.startsWith('x_'); case 'furnace': return FCAP[id] !== undefined; case 'assembler': case 'refinery': case 'hall': return !!D.need?.[id]; case 'generator': case 'turbine': return id === oilOf(D); case 'lab': return SCI(id); case 'turret': case 'mortar': case 'cannon': case 'flak': return id === D.def.ammo; }
   return false;
 }
 export function give(S, D, id) {
   if (D.type === 'core') return; if (D.type === 'transmitter') { S.note(id, 0, 1); if (S.auth()) S.G.finale.put(id); } else if (D.type === 'terminal') { S.note(id, 0, 1); D.shipT = S.tick; if (S.auth()) S.G.orders.put(id); }
-  else if (D.type === 'turret' || D.type === 'mortar' || D.type === 'cannon') { D.ammo += S.perBox(id); S.note(id, 0, 1); }
+  else if (D.type === 'turret' || D.type === 'mortar' || D.type === 'cannon' || D.type === 'flak') { D.ammo += S.perBox(id); S.note(id, 0, 1); }
   else { D.inv[id] = (D.inv[id] ?? 0) + 1; D.count++; }
 }
 
@@ -179,10 +179,10 @@ export function createMachines(S) {
       case 'terminal': return G.orders?.cur ? low || (S.tick - (m.shipT ?? -999) < 90 ? 'Shipping' : `Waiting for ${G.orders.missing()}`) : 'Every order is out of the door'; case 'depot': return G.freight?.status(m) ?? '';
       case 'generator': case 'turbine': return !m.net ? 'Not connected to a pole' : !(m.fuel > 0 || m.inv[oilOf(m)] > 0) ? `Needs ${oilOf(m)}` : m.load > 0 ? `Running at ${Math.round(m.load * 100)}%` : 'Standing by';
       case 'solar': return 'Working'; case 'station': return G.rails?.status(m) ?? '';
-      case 'turret': case 'mortar': case 'cannon': return m.ammo <= 0 ? 'Out of ammo' : m.ammo < S.perBox(m.def.ammo) * 2 ? 'Low ammo' : 'Armed';
+      case 'turret': case 'mortar': case 'cannon': case 'flak': return m.ammo <= 0 ? 'Out of ammo' : m.ammo < S.perBox(m.def.ammo) * 2 ? 'Low ammo' : 'Armed';
       case 'inserter': return !m.src ? 'Nothing behind it to take from' : !m.dst ? 'Nothing in front to load' : m.held && m.wait > 8 ? 'Target is full' : !m.held && rests(m) ? `Enough ${G.cfg.ITEMS[m.item].name.toLowerCase()} in there` : low || (m.active ? 'Working' : 'Waiting');
       case 'tunnel': return m.pair ? 'Connected' : m.end === 'in' ? 'Needs an exit ahead' : 'Needs an entrance behind';
-      case 'radio': return G.radio?.status(m) ?? ''; case 'motorpool': return 'Ready'; case 'dronehub': return low || (G.drones?.status(m) ?? ''); case 'pole': case 'pylon': return m.net?.cap > 0 ? 'Live' : 'No power source'; case 'chest': case 'warehouse': return `${m.count} / ${m.def.capacity}`;
+      case 'radio': return G.radio?.status(m) ?? ''; case 'motorpool': case 'helipad': return low || 'Ready'; case 'dronehub': return low || (G.drones?.status(m) ?? ''); case 'pole': case 'pylon': return m.net?.cap > 0 ? 'Live' : 'No power source'; case 'chest': case 'warehouse': return `${m.count} / ${m.def.capacity}`;
       case 'belt': case 'splitter': case 'wall': case 'bastion': case 'sandbag': case 'razor': case 'step': return ''; case 'locker': return `${m.count} / ${m.def.capacity}`; case 'core': return m.count > 0 ? `${m.count} things left in it` : ''; case 'gate': return m.ajar ? 'Open' : 'Shut'; case 'mine': return 'Armed'; default: return low;
     }
   }

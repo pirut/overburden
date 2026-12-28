@@ -37,7 +37,7 @@ export function createTouch(G, U) {
   const nadeB = btn('frag', 'Grenade: hold to aim it, let go to throw', glyph('grenade'), ...tapKey('KeyG'), { looks: true, word: '' }), nadeN = nadeB.lastChild;
   const meleeB = btn('melee', 'Melee', art('M4 20l4-4M7 13l4 4M9 15L20 4l-1.500 6.500L12 17'), pulse('KeyF'), null, { looks: true });
   const roofB = btn('roof', 'Roof gun', art('M3 9h11l5-2v8l-5-2H3zM6 13v5M10 13v5'), ...tapKey('KeyF'), { looks: true }), brakeB = btn('brake', 'Handbrake', art(`${ROUND}M12 8v4M12 15.500v.5`), ...tapKey('Space'));
-  const useB = btn('use', 'Use', null, ...tapKey('KeyE'), { word: 'Use' }), useT = useB.lastChild, useI = el('i'); useB.prepend(useI);
+  const liftB = btn('lift', 'Climb', art('M12 20V5M6 11l6-6 6 6'), ...tapKey('Space')), sinkB = btn('sink', 'Come down', art('M12 4v15M6 13l6 6 6-6'), ...tapKey('KeyC')), hookB = btn('hook', 'Crate', art('M12 3v7M9 10h6l3 3v7H6v-7z'), pulse('KeyF'), null), podB = btn('pod', 'Rockets', glyph('rockets'), ...tapKey('KeyG'), { looks: true }), useB = btn('use', 'Use', null, ...tapKey('KeyE'), { word: 'Use' }), useT = useB.lastChild, useI = el('i'); useB.prepend(useI);
 
   // top row
   const back = () => { I.press('Tab'); setTimeout(() => I.release('Tab'), 60); };
@@ -121,9 +121,9 @@ export function createTouch(G, U) {
       const on = G.state.mode === 'play' && !U.blocking && I.device === 'touch', tac = U.tactical, P = G.player, ride = !!P.ride && P.seat === 0, b = G.build.active === true && !tac, bp = G.plans.mode, sel = G.build.sel; show(zone, on); show(pad, on); show(stick, on && !tac); show(turn, innerHeight > innerWidth * 1.05 && !/^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName)); if (!on) { gyro.x = gyro.y = 0; return; }
       css(pad, '--tk', String(set.tb)); attr3(tac ? 'tac' : ride ? 'ride' : b ? 'bding' : 'foot'); cls(stick, 'low', tac); text(tacB.lastChild, tac ? 'Fight' : 'Factory'); text(bldB.lastChild, b ? 'Put away' : 'Build');
       const foot = !tac && !b && !ride; auto(dt); edge(dt); show(leftB, foot && set.leftFire); show(meleeB, foot && aid.near < 4.6); show(nadeB, foot && G.weapons.grenades > 0); text(nadeN, G.weapons.grenades > 1 ? String(G.weapons.grenades) : '');
-      show(gogB, G.night.dark && G.night.has && !tac); cls(gogB, 'on', G.night.goggles); show(roofB, ride && C.VEHICLES.yours[P.ride.kind]?.shells); cls(crouchB, 'slide', P.st.sprint); cls(fireB, 'hot', aid.on && foot);
+      show(gogB, G.night.dark && G.night.has && !tac); cls(gogB, 'on', G.night.goggles); const fl = ride && P.ride.kind === 'heli'; show(brakeB, ride && !fl); show(liftB, fl); show(sinkB, fl); show(hookB, fl && !!(P.ride.load || G.air.under(P.ride))); show(podB, fl && G.vehicles.mags('heli') > 0); show(roofB, ride && C.VEHICLES.yours[P.ride.kind]?.shells); cls(crouchB, 'slide', P.st.sprint); cls(fireB, 'hot', aid.on && foot);
       const any = !!sel || !!bp || del; show(rotB, (tac || b) && (sel ? !(C.BUILDINGS[sel].tool === 'rail') : bp === 'paste')); text(rotB.lastChild, C.BUILDINGS[sel]?.tool === 'level' ? 'Size' : 'Turn'); show(flipB, bp === 'paste'); show(mkB, (tac || b) && sel && !C.BUILDINGS[sel].tool); show(delB, tac || b); show(doneB, tac && any);
-      const say = ride ? 'Get out' : U.prompt || ''; show(useB, say && !tac && !b); text(useT, say); html(useI, glyph(/^hold to repair/i.test(say) ? 'hammer' : /get out|get off/i.test(say) ? 'cross' : 'check'));
+      const say = ride ? fl && !P.ride.land ? '' : 'Get out' : U.prompt || ''; show(useB, say && !tac && !b); text(useT, say); html(useI, glyph(/^hold to repair/i.test(say) ? 'hammer' : /get out|get off/i.test(say) ? 'cross' : 'check'));
       gyro.on = set.gyro === 'on' || set.gyro === 'aim' && (P.adsT > .4); if (gyro.on && !tac) { const k = (set.gyroSens ?? 1) * 1.35 / (.0021 * (set.sens || 1)), x = gyro.x, y = gyro.y; I.next.push(() => { M.dx -= y * k; M.dy -= x * k; }); } gyro.x = gyro.y = 0;
     },
   };

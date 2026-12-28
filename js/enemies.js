@@ -13,7 +13,7 @@ import { createPeople } from './peoplerender.js';
 
 const V = () => new THREE.Vector3(), clamp = (v, a, b) => v < a ? a : v > b ? b : v, wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), PI = Math.PI;
 const PACK = 10, LAG = .12, CHARGE = 7; // numbers per body in a network pack, seconds clients render behind, type index of a charge
-const MASS = { runner: 1, rifleman: 1, sapper: 1.2, marksman: 1, grenadier: 1.1, heavy: 1.8, dredge: 400, technical: 40, armcar: 80, apc: 120, tank: 300 };
+const MASS = { runner: 1, rifleman: 1, sapper: 1.2, marksman: 1, grenadier: 1.1, heavy: 1.8, dredge: 400, gunship: 90, aagun: 900, technical: 40, armcar: 80, apc: 120, tank: 300 };
 
 export function createEnemies(G) {
   const C = G.cfg, list = [], ids = new Map(), nav = createNav(G), M = createModels(G), rig = createRig(G, { height: nav.height }); M.ground = nav.height;
@@ -142,7 +142,7 @@ export function createEnemies(G) {
   // ---- per-frame thinking and motion ---------------------------------------------------------------------
   let truce = false;
   function think(e, dt) {
-    if (truce && e.vehicle) { e.sp = 0; e.vel.set(0, 0, 0); return; } if (truce && e.st !== A.DOWN) { e.wx = e.wz = 0; e.fs = 0; e.scope = 0; e.sprint = false; e.calm = 1; e.lean = 0; e.crouch = Math.max(0, e.crouch - dt * 2); e.aim = Math.max(0, e.aim - dt * 3); e.sees = false; if (e.soldier) { e.sT += dt; e.stK = Math.min(1, e.sT / e.sD); if (e.st !== A.MOVE && over(e)) state(e, A.MOVE, 1); } walk(e, dt); return; } // it is over: guns down, stand still
+    if (truce && e.vehicle && !e.air) { e.sp = 0; e.vel.set(0, 0, 0); return; } if (truce && e.st !== A.DOWN) { e.wx = e.wz = 0; e.fs = 0; e.scope = 0; e.sprint = false; e.calm = 1; e.lean = 0; e.crouch = Math.max(0, e.crouch - dt * 2); e.aim = Math.max(0, e.aim - dt * 3); e.sees = false; if (e.soldier) { e.sT += dt; e.stK = Math.min(1, e.sT / e.sD); if (e.st !== A.MOVE && over(e)) state(e, A.MOVE, 1); } walk(e, dt); return; } // it is over: guns down, stand still
     e.sT += dt; e.stK = Math.min(1, e.sT / e.sD); e.cd -= dt; e.cd2 -= dt; e.cd3 -= dt; e.anger *= Math.exp(-dt * .12); e.stg *= Math.exp(-dt * .35); e.supp = Math.max(0, e.supp - dt * .55); e.wx = e.wz = 0; e.free = false; if (e.fs === 0) e.scope = 0;
     if ((e.pickT -= dt) < 0) { // who and what am I after?
       e.pickT = .5 + rnd() * .3; let best = null, bs = 1e9; if (hunting()) for (const p of G.players.list) { if (!p.alive) continue; const s = Math.hypot(p.pos.x - e.pos.x, p.pos.z - e.pos.z) * (p === e.tp ? .72 : 1); if (s < bs) { bs = s; best = p; } } if (best !== e.tp) { e.seeAt = 1e9; e.sees = false; e.expo = 0; } e.tp = best;
@@ -178,8 +178,8 @@ export function createEnemies(G) {
   }
   function crowd() { // bodies push each other apart, and off the players
     for (const e of list) e.px = e.pz = 0;
-    for (let i = 0; i < list.length; i++) { const a = list[i], ma = MASS[a.type]; if (a.mount) continue; for (let j = i + 1; j < list.length; j++) { const b = list[j]; if (b.mount) continue; const dx = a.pos.x - b.pos.x, r = a.body + b.body + .25; if (dx > r || dx < -r) continue; const dz = a.pos.z - b.pos.z; if (dz > r || dz < -r) continue; const d2 = dx * dx + dz * dz; if (d2 >= r * r) continue; const mb = MASS[b.type], d = Math.sqrt(d2) || .01, f = (r - d) / r * 6, ka = f * mb / (ma + mb) / d, kb = f * ma / (ma + mb) / d, x = dx || .01; a.px += x * ka; a.pz += dz * ka; b.px -= x * kb; b.pz -= dz * kb; } }
-    if (hunting()) for (const p of G.players.list) if (p.alive) for (const e of list) { if (e.mount) continue; const dx = e.pos.x - p.pos.x, dz = e.pos.z - p.pos.z, r = e.body + .5, d2 = dx * dx + dz * dz; if (d2 < r * r && p.pos.y < e.pos.y + e.height) { const d = Math.sqrt(d2) || .01, f = (r - d) * 14 / d; e.px += dx * f; e.pz += dz * f; } }
+    for (let i = 0; i < list.length; i++) { const a = list[i], ma = MASS[a.type]; if (a.mount || a.air) continue; for (let j = i + 1; j < list.length; j++) { const b = list[j]; if (b.mount || b.air) continue; const dx = a.pos.x - b.pos.x, r = a.body + b.body + .25; if (dx > r || dx < -r) continue; const dz = a.pos.z - b.pos.z; if (dz > r || dz < -r) continue; const d2 = dx * dx + dz * dz; if (d2 >= r * r) continue; const mb = MASS[b.type], d = Math.sqrt(d2) || .01, f = (r - d) / r * 6, ka = f * mb / (ma + mb) / d, kb = f * ma / (ma + mb) / d, x = dx || .01; a.px += x * ka; a.pz += dz * ka; b.px -= x * kb; b.pz -= dz * kb; } }
+    if (hunting()) for (const p of G.players.list) if (p.alive) for (const e of list) { if (e.mount || e.air) continue; const dx = e.pos.x - p.pos.x, dz = e.pos.z - p.pos.z, r = e.body + .5, d2 = dx * dx + dz * dz; if (d2 < r * r && p.pos.y < e.pos.y + e.height) { const d = Math.sqrt(d2) || .01, f = (r - d) * 14 / d; e.px += dx * f; e.pz += dz * f; } }
   }
 
   // ---- warnings and props, drawn from replicated state -----------------------------------------------------
@@ -261,7 +261,7 @@ export function createEnemies(G) {
     reveal(sec) { revealT = Math.max(revealT, sec); }, campState: () => [...Q.cleared], loadCamps(a) { if (Array.isArray(a)) for (const id of a) Q.cleared.add(id); },
     // Waves call this when an assault drags on: forget the players and go for the core.
     rush(on = true) { rushing = on; if (on) for (const e of list) if (!e.sq?.home && e.mind !== 'core') { e.mind = 'core'; e.navT = 0; e.cv = null; e.job = 'go'; e.speed = Math.min(e.speed * 1.2, 6.8); } },
-    truce(on = true) { truce = on; if (on) { rushing = false; for (let i = Q.charges.length - 1; i >= 0; i--) Q.charges.splice(i, 1); } },
+    get calmed() { return truce; }, truce(on = true) { truce = on; if (on) { rushing = false; for (let i = Q.charges.length - 1; i >= 0; i--) Q.charges.splice(i, 1); } },
     clear() { truce = false; for (const e of list) { e.dead = true; if (e.vehicle && e.o) G.vehicles.detach(e); } list.length = 0; ids.clear(); corpses.length = dying.length = 0; dead.clear(); rushing = false; const c = [...Q.cleared]; Q.reset(); for (const id of c) Q.cleared.add(id); },
     reset() { E.clear(); Q.cleared.clear(); revealT = revealK = 0; nav.reset(); },
     update(dt) {

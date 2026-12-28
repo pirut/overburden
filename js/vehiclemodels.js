@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import { VKit, HUES, vehicleMaterial, vehicleDirt, wheel, HP } from './vehiclemodels-kit.js';
 import { BODIES, trackPath } from './vehiclemodels-bodies.js';
+import { AIR, buildAir } from './airmodels.js';
 export { vehicleDirt };
 export const LOD_NEAR = 70;
 
@@ -45,6 +46,8 @@ export const VEHICLES = {
   },
 };
 
+const GROUND = Object.keys(VEHICLES); Object.assign(VEHICLES, AIR); // what flies, and what shoots at it, is built in airmodels.js
+
 // ---- caches ------------------------------------------------------------------------------------------------------
 const geos = new Map(), paints = kind => Object.keys(HUES[kind]), PARTS = kind => ['hull', 'turret', 'gun', 'wheel', ...(kind === 'tank' ? ['sprocket', 'link'] : [])];
 function* cook(kind, paint, part, lod) {
@@ -54,7 +57,7 @@ function* cook(kind, paint, part, lod) {
   const g = yield* k.merge(); geos.set(key, g); return g;
 }
 function geo(...job) { const have = geos.get(job.join('')); if (have) return have; const it = cook(...job); let r; do r = it.next(); while (!r.done); return r.value; }
-const JOBS = () => Object.keys(VEHICLES).flatMap(kind => paints(kind).flatMap(paint => PARTS(kind).flatMap(part => [1, 0].map(lod => [kind, paint, part, lod]))));
+const JOBS = () => GROUND.flatMap(kind => paints(kind).flatMap(paint => PARTS(kind).flatMap(part => [1, 0].map(lod => [kind, paint, part, lod]))));
 let ready = false;
 // Call next() once a frame: `const it = warmVehicles(); ... if (it.next().done) ...`. Each call works for about `budget` ms.
 export function* warmVehicles(budget = 4) { let t = performance.now(); for (const j of JOBS()) for (const _ of cook(...j)) if (performance.now() - t >= budget) { yield; t = performance.now(); } ready = true; }
@@ -66,6 +69,7 @@ const _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _q = new THREE.Vector3
 class Detail extends THREE.Object3D { constructor(fn) { super(); this.isLOD = true; this.autoUpdate = true; this.update = fn; } }
 
 export function buildVehicle(kind, paint = 'enemy') {
+  if (AIR[kind]) return buildAir(kind);
   if (!HUES[kind][paint]) paint = paints(kind)[0]; const V = VEHICLES[kind], group = new THREE.Group(), body = new THREE.Group(), turret = new THREE.Group(), gun = new THREE.Group(), droop = new THREE.Group(), meshes = [];
   const mat = s => vehicleMaterial(kind, paint, s); let lights = false, wreck = false, far = false; group.name = 'vehicle:' + kind;
   const reg = (m, part) => { m.castShadow = m.receiveShadow = true; m.userData.part = part; meshes.push(m); return m; }, mesh = part => reg(new THREE.Mesh(geo(kind, paint, part, 0), mat('off')), part);

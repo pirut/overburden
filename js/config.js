@@ -169,6 +169,8 @@ export const BUILDINGS = {
                ammo: 'rockets', ammoCap: 6, range: 48, minRange: 8, dmg: 150, splash: 5, rof: 0.45, turn: 1.6, desc: 'Fires rockets at clusters and heavies.' },
   cannon:    { name: 'Anti-armour gun', size: [2, 2], hp: 700, cost: { steel: 24, gear: 12, motor: 3, concrete: 10 }, cat: 'defence', height: 2.4, solid: true, tech: 'atgun',
                ammo: 'cshell', ammoCap: 8, range: 62, dmg: 460, splash: 2.6, rof: .42, turn: 1.3, desc: 'Fires cannon shells. Looks for vehicles first, then for whatever is biggest.' },
+  flak:      { name: 'Anti-air gun',  size: [2, 2], hp: 480, cost: { steel: 16, gear: 14, motor: 4, circuit: 8 }, cat: 'defence', height: 2.6, solid: true, tech: 'flak',
+               ammo: 'rounds', ammoCap: 12, range: 105, dmg: 19, rof: 5.5, turn: 2.6, desc: 'Shells that burst next to whatever flies. Ignores everything on the ground. Takes rifle rounds.' },
   tesla:     { name: 'Arc tower',     size: [2, 2], hp: 480, cost: { steel: 8, wire: 20, circuit: 8 }, power: 60, cat: 'defence', height: 5.2, solid: true, tech: 'arc',
                range: 15, dmg: 55, chain: 4, rof: 1.1, desc: 'Chains lightning through packs. Runs on power alone.' },
   transmitter: { name: 'Transmitter', size: [5, 5], hp: 9000, cost: { steel: 200, concrete: 400, motor: 40, board: 40 }, power: 10000, cat: 'operation', height: 3.4, solid: true, tech: 'broadcast', single: true, reach: 42, frail: 2.2,
@@ -177,6 +179,8 @@ export const BUILDINGS = {
                desc: 'Carries squad radio 190 m each way and passes it on to towers up to 380 m off. Silent without power.' },
   motorpool: { name: 'Motor pool',    size: [5, 5], hp: 700, cost: { iron_plate: 60, steel: 10, gear: 20, circuit: 6 }, power: 40, cat: 'operation', height: .25, tech: 'motorpool',
                desc: 'Builds your vehicles from what you carry. Park beside it to repair and rearm.' },
+  helipad:   { name: 'Helipad',       size: [5, 5], hp: 700, cost: { concrete: 40, steel: 20, circuit: 10 }, power: 40, cat: 'operation', height: .25, tech: 'heli',
+               desc: 'Builds a helicopter from what you carry. Land on it to repair, rearm and refuel, from your backpack or a crate beside it.' },
   locker:    { name: 'Ammo locker',   size: [1, 1], hp: 200, cost: { iron_plate: 8, gear: 2 }, cat: 'defence', key: '0', height: 1.6, solid: true, radius: 3, capacity: 400,
                desc: 'Holds ammunition for everybody. Belt or carry it in, then stand near to refill your guns.' },
   lamp:      { name: 'Floodlight',    size: [1, 1], hp: 70,  cost: { iron_plate: 2, copper_plate: 1 }, power: 3, cat: 'power', height: 5, supply: 0,
@@ -262,6 +266,10 @@ export const ENEMIES = {
                desc: 'Eight wheels, an autocannon and five men in the back. Stop it before the ramp drops.' },
   tank:      { name: 'Tank', hp: 1700, speed: 4.6, dmg: 95, rate: 5.5, range: 78, radius: 3, height: 2.5, budget: 66, score: 2500, scrap: 70, targets: 'player', from: 15, vehicle: true, intel: 5,
                desc: 'Drives through walls. Only explosives trouble the front. The engine at the back is another matter.' },
+  gunship:   { name: 'Shrike', hp: 950, speed: 17, dmg: 32, rate: .085, range: 92, radius: 3, height: 3.6, budget: 78, score: 2800, scrap: 60, targets: 'player', from: 14, vehicle: true, air: true, shot: 7, intel: 4,
+               desc: 'A gunship. It circles, and warns you once before the rockets. Anti-air guns and Herons reach it, and so do bullets, slowly.' },
+  aagun:     { name: 'Anti-air gun', hp: 520, speed: 0, dmg: 24, rate: .15, range: 122, radius: 1.5, height: 2.2, budget: 30, score: 600, scrap: 20, targets: 'player', from: 99, vehicle: true, shot: 6,
+               desc: 'Stands in the bigger camps once you fly. Go round it, or go in on foot and take it apart.' },
 };
 
 export const WAVES = {
@@ -280,16 +288,20 @@ export const VEHICLES = {
   armour: {
     technical: { bullet: 1, heavy: 1.3, blast: 1.3 }, armcar: { bullet: .16, heavy: .8, blast: 1.1 }, apc: { bullet: .12, heavy: .55, blast: 1 },
     tank: { bullet: 0, heavy: .1, blast: .85, weak: { bullet: .4, heavy: 1.1, blast: 1.8 } },
+    gunship: { bullet: .34, heavy: .9, blast: 1.15, flak: 1, weak: { bullet: .75, heavy: 1.5, blast: 1.15, flak: 1 } }, aagun: { bullet: .55, heavy: 1.2, blast: 1.3 }, heli: { bullet: .4, heavy: .9, blast: 1.3, flak: 1 },
   },
-  shield: { armcar: .22, tank: .05 }, // what your own armour lets through of bullets meant for you
-  drive: { technical: { accel: 5, brake: 11, turn: 1.1, radius: 6 }, armcar: { accel: 5.2, brake: 12, turn: 1, radius: 6.4, top: 17 }, apc: { accel: 3, brake: 9, turn: .8, radius: 8 }, tank: { accel: 3.4, brake: 10, turn: .85, radius: 5, pivot: true, top: 11.5 } },
+  shield: { armcar: .22, tank: .05, heli: .55 }, // what your own armour lets through of bullets meant for you
+  drive: { technical: { accel: 5, brake: 11, turn: 1.1, radius: 6 }, armcar: { accel: 5.2, brake: 12, turn: 1, radius: 6.4, top: 17 }, apc: { accel: 3, brake: 9, turn: .8, radius: 8 }, tank: { accel: 3.4, brake: 10, turn: .85, radius: 5, pivot: true, top: 11.5 },
+    heli: { top: 31, side: 17, climb: 9, sink: 9, turn: 1.9, grip: 1.15, burn: .3 } }, // metres and radians a second, and fuel
   guns: { // theirs. burst and rest in rounds and seconds, turn in radians a second, lay = how long a tank takes to be sure
     technical: { range: 52, speed: 95, rate: .11, burst: 12, rest: 1.7, turn: 2.2, sound: 'mounted_mg' }, armcar: { range: 58, speed: 100, rate: .12, burst: 14, rest: 1.6, turn: 1.8, sound: 'mounted_mg' },
     apc: { range: 62, speed: 90, rate: .3, burst: 5, rest: 2.4, turn: 1.3, splash: 2.2, sound: 'autocannon' }, tank: { range: 78, speed: 110, rate: 5.5, turn: .7, lay: 1.15, shell: true, splash: 5, bld: 3.4, sound: 'tank_cannon' },
+    gunship: { range: 92, speed: 105, rate: .085, burst: 11, rest: 2.3, turn: 1.8, stand: 44, rockets: 6, podRest: 12, lay: 1.3, bld: 1.5 }, aagun: { range: 122, rate: .15, burst: 7, rest: 1.5, turn: 1.3, dmg: 24 },
   },
   yours: {
     armcar: { name: 'Armoured car', hp: 1500, seats: 3, slew: 2.6, belt: 600, shells: 0, mg: 46, rof: 620, cost: { steel: 30, iron_plate: 60, gear: 40, circuit: 15 }, desc: 'Fast, with a .50 on the roof. Shrugs off rifles, and people who stand in the road. Seats three.' },
     tank: { name: 'Battle tank', hp: 6000, seats: 4, slew: 1.5, belt: 900, shells: 30, dmg: 620, splash: 8.5, reload: 2.6, mg: 46, rof: 700, tech: 'tank', cost: { steel: 180, iron_plate: 120, gear: 90, circuit: 60 }, desc: 'A cannon that flattens a camp, a .50 for whoever is left, and armour that makes the rest of it a formality. Pushes trees over. Seats four.' },
+    heli: { name: 'Pelican', pad: 'helipad', hp: 1100, seats: 4, slew: 3.2, belt: 500, shells: 0, mg: 22, rof: 640, rocket: 170, fuel: 100, can: 5, tech: 'heli', cost: { aluminium: 120, steel: 60, motor: 50, board: 30 }, desc: 'A transport helicopter with a light gun under the nose. Carries four people and one full crate, burns fuel, and does not like being shot at.' },
   },
 };
 
@@ -306,8 +318,8 @@ export const SETS = [
   { id: 'night', after: 2, name: 'The night raid', sub: 'Demolition crews first. Watch your walls', mood: 'night', budget: 1.6, least: 140, most: 260, elite: .2, intel: 16, grip: 3, mix: { sapper: 4, runner: 4, rifleman: 4, marksman: 2, heavy: 1 }, gates: [3, 4] },
   { id: 'blockade', after: 3, name: 'The blockade', sub: 'Everything he owns with a machine gun bolted to it', mood: 'storm', budget: 1.6, least: 220, most: 380, elite: .2, intel: 24, grip: 3, cars: { technical: 5, armcar: 2 }, mix: { rifleman: 5, runner: 4, grenadier: 2, heavy: 2 }, gates: [3, 5] },
   { id: 'broom', after: 4, name: 'Operation Clean Broom', sub: 'Mortars, carriers and a Dredge. The name was a committee decision', mood: 'storm', budget: 1.7, least: 300, most: 540, elite: .3, intel: 32, grip: 3, dredge: 1, cars: { apc: 2, armcar: 2 }, mix: { rifleman: 5, grenadier: 4, sapper: 3, heavy: 3, marksman: 1 }, gates: [4, 5] },
-  { id: 'armour', after: 5, name: 'The armoured division', sub: 'All of his tanks. He has been saving them for a parade', mood: 'storm', budget: 1.8, least: 420, most: 760, elite: .4, intel: 45, grip: 3, cars: { tank: 3, apc: 2, technical: 2 }, mix: { rifleman: 5, heavy: 3, sapper: 2, marksman: 2 }, gates: [4, 5] },
-  { id: 'guard', after: 6, name: 'The Presidential Guard', sub: 'The best he has. Beat them and nothing stands between you and the microphone', mood: 'night', budget: 2, least: 560, most: 1000, elite: .6, intel: 60, grip: 3, dredge: 2, cars: { tank: 2, armcar: 2, apc: 1 }, mix: { rifleman: 5, heavy: 3.5, marksman: 2, grenadier: 2, sapper: 2 }, gates: [4, 5] },
+  { id: 'armour', after: 5, name: 'The armoured division', sub: 'All of his tanks. He has been saving them for a parade', mood: 'storm', budget: 1.8, least: 420, most: 760, elite: .4, intel: 45, grip: 3, cars: { tank: 3, apc: 2, technical: 2, gunship: 1 }, mix: { rifleman: 5, heavy: 3, sapper: 2, marksman: 2 }, gates: [4, 5] },
+  { id: 'guard', after: 6, name: 'The Presidential Guard', sub: 'The best he has. Beat them and nothing stands between you and the microphone', mood: 'night', budget: 2, least: 560, most: 1000, elite: .6, intel: 60, grip: 3, dredge: 2, cars: { tank: 2, armcar: 2, apc: 1, gunship: 2 }, mix: { rifleman: 5, heavy: 3.5, marksman: 2, grenadier: 2, sapper: 2 }, gates: [4, 5] },
 ];
 
 // How it is won. Control sells the invasion as an export business, and these are the orders. Each one shipped takes the floor out
@@ -399,6 +411,10 @@ export const TECH = {
   hammer3: { name: 'A second satellite', branch: 'sky', tier: 9, cost: { sci_red: 1600, sci_green: 1600, sci_blue: 1600, sci_purple: 1300, sci_yellow: 1100, sci_white: 300 }, req: ['favours2'], fx: { hammerShells: 2 }, short: 'Hammerfall drops twice as many shells', desc: 'It was launched to study the first one.' },
 
   drones: { name: 'Builder drones', branch: 'air', tier: 4, cost: { sci_red: 350, sci_green: 350, sci_blue: 150 }, req: ['motors'], unlock: { building: 'dronehub' }, short: 'Unlocks a hub with four drones that build for you', desc: 'They build your plans and replace what an assault knocked down, out of whatever your crates hold. They have asked for nothing so far.' },
+  flak: { name: 'Anti-air guns', branch: 'air', tier: 5, cost: { sci_red: 500, sci_green: 500, sci_blue: 400, sci_purple: 150 }, req: ['rocketry'], unlock: { building: 'flak' }, short: 'Unlocks a gun for things that fly', desc: 'He has not sent anything that flies yet. He reads your research, though.' },
+  heli: { name: 'Pelican helicopter', branch: 'air', tier: 7, cost: { sci_red: 900, sci_green: 900, sci_blue: 800, sci_purple: 600, sci_yellow: 300 }, req: ['flak', 'tuning'], unlock: { building: 'helipad' }, short: 'Unlocks a helipad and the helicopter that goes on it', desc: 'Seats four and lifts a crate. The bigger camps will buy an anti-air gun the same week.' },
+  pods: { name: 'Rocket pods', branch: 'air', tier: 8, cost: { sci_red: 1200, sci_green: 1200, sci_blue: 1200, sci_purple: 900, sci_yellow: 700, sci_white: 100 }, req: ['heli'], fx: { heliPods: 14 }, short: '14 rockets on every Pelican', desc: 'It was a transport helicopter. It still is, technically. It transports rockets.' },
+  belly: { name: 'Armoured belly', branch: 'air', tier: 9, cost: { sci_red: 1600, sci_green: 1600, sci_blue: 1600, sci_purple: 1300, sci_yellow: 1100, sci_white: 300 }, req: ['pods'], fx: { heliHp: 1.6, heliFuel: 1.6 }, short: 'Helicopters: +60% health and fuel', desc: 'Two centimetres of titanium between you and everybody below.' },
   swarm: { name: 'A larger swarm', branch: 'air', tier: 6, cost: { sci_red: 700, sci_green: 700, sci_blue: 600, sci_purple: 400 }, req: ['drones'], fx: { drones: 4, droneSpeed: 1.5 }, short: 'Four more drones in every hub, all 50% faster', desc: 'There is a sound now. You stop noticing it, and then you notice when it stops.' },
 
   motorpool: { name: 'Motor pool', branch: 'motor', tier: 2, cost: { sci_red: 100, sci_green: 50 }, unlock: { building: 'motorpool' }, short: 'Unlocks armoured cars', desc: 'A concrete pad, a crane and no questions about mileage. Builds an armoured car with a .50 on the roof.' },
@@ -489,7 +505,7 @@ export const MODS0 = { bulletDmg: 1, buildHp: 1, beltSpeed: 1, turretRof: 1, pla
   recoil: 1, crit: 1, reload: 1, adsTime: 1, mag: 1, pierce: 0, tac: 1, lifesteal: 0, secondWind: 0, regenDelay: 1, respawn: 1, productivity: 0, reveal: 0, grip: 1, genPower: 1, intel: 1, vehSpeed: 1, vehHp: 1, cannon: 1, vehReload: 1,
   ap: 1, rof: 1, rocketDmg: 1, rocketSpeed: 1, reserve: 1, moveSpeed: 1, nadeRegen: 1, streak: 1, sweepTime: 1, hammerDmg: 1, hammerShells: 1, gunTime: 1, turretRange: 1, tesla: 1, teslaChain: 0, vehMost: 0,
   truckLoad: 1, truckSpeed: 1, wagons: 0, stationSpeed: 1, trainSpeed: 1, trainHp: 1, wagonLoad: 1, survey: 0, oreYield: 0, pumpRate: 1, armSpeed: 1, refineSpeed: 1, hallSpeed: 1, draw: 1, burn: 1, turbinePower: 1, labSpeed: 1, labFree: 0,
-  convoyGap: 1, calm: 1, defect: 1, fileSlow: 1, air: 1, drones: 0, droneSpeed: 1, lock: 1, missileDmg: 1 };
+  convoyGap: 1, calm: 1, defect: 1, fileSlow: 1, air: 1, drones: 0, droneSpeed: 1, lock: 1, missileDmg: 1, heliPods: 0, heliHp: 1, heliFuel: 1, heliSpeed: 1 };
 
 // Squad radio in co-op. core and tower = metres they cover, link = how far apart two towers can still pass the signal on, reach = the same for the core, edge = the outer share of the circle where it breaks up. A tower goes quiet below `off` of the power it wants and comes back at `on`; the core's own set never does.
 export const RADIO = { core: 80, tower: 190, link: 380, reach: 140, edge: .35, on: .5, off: .4 };

@@ -26,7 +26,7 @@ const MEN = { // who goes, by errand; the list is cut to size
   patrol: ['rifleman', 'rifleman', 'runner', 'marksman', 'rifleman', 'heavy'], raid: ['sapper', 'rifleman', 'runner', 'sapper', 'rifleman', 'grenadier', 'rifleman', 'sapper', 'heavy'], convoy: ['rifleman', 'runner', 'rifleman', 'heavy', 'rifleman', 'sapper', 'marksman'],
   backup: ['rifleman', 'runner', 'rifleman', 'runner', 'heavy', 'marksman', 'rifleman'], hunt: ['rifleman', 'runner', 'marksman', 'heavy', 'runner'],
 };
-const TARGETS = { radio: 60, generator: 26, drill: 18, lab: 24, assembler: 16, furnace: 14, turret: 6, mortar: 8, cannon: 9, chest: 6, warehouse: 14, pump: 34, refinery: 44, hall: 48, turbine: 60, terminal: 55, depot: 40, station: 46, dronehub: 30, solar: 14, pylon: 18 }, GUNS = ['turret', 'mortar', 'cannon', 'tesla'], FAR = 72; // metres from home at which a building stands alone
+const TARGETS = { radio: 60, generator: 26, drill: 18, lab: 24, assembler: 16, furnace: 14, turret: 6, mortar: 8, cannon: 9, flak: 10, helipad: 24, chest: 6, warehouse: 14, pump: 34, refinery: 44, hall: 48, turbine: 60, terminal: 55, depot: 40, station: 46, dronehub: 30, solar: 14, pylon: 18 }, GUNS = ['turret', 'mortar', 'cannon', 'tesla', 'flak'], FAR = 72; // metres from home at which a building stands alone
 
 export function createCommand(G) {
   const C = G.cfg.COMMAND, S = G.state, rnd = () => G.rng(), out = { x: 0, z: 0 }; let level = 0, file = 0, groups = [], known = [], since = new Map(), t = 0, slow = 0, raidT = 0, huntT = 0, patrolT = 0, convoyT = 0, helpT = 0, uid = 0, away = 0, told = {}, by = { player: 0, turret: 0, mine: 0 }, hear = 150, fed = [], lone = [], shadow = null;

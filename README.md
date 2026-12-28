@@ -119,6 +119,16 @@ They come with patrols and convoys, in assaults, and parked in the bigger camps.
 
 You can have your own. Research the motor pool (T), build it, give it power and press E. It makes an armoured car from the parts you carry, and later a battle tank. Drive with W A S D, aim with the mouse, and press E to get in or out. In co-op, others can ride along and shoot. Park beside the pad to repair and rearm.
 
+### Your helicopter
+
+The Pelican comes late: anti-air guns (tier 5, Aviation) and tuned engines first, then tier 7. Put up a helipad, bring 120 aluminium, 60 steel, 50 motors and 30 control boards, and press E on it. It seats four and lifts one crate with everything in it: hover low over the crate and press F, then F again where you want it. It burns fuel, about three and a half minutes at full speed. Land on a helipad to repair, rearm and refuel out of your backpack or a crate beside the pad.
+
+It has little armour. Once you have researched it, the bigger camps and the cities put up anti-air guns, drawn on the map as a red ring. One gun takes a hovering Pelican apart in about half a minute, two in half that. Go round, or land and take the gun on foot. When you are shot down you still steer a little, and you walk away if you were healthy.
+
+### Theirs
+
+From about the fourteenth assault he sends Shrike gunships, but only once you have researched something that reaches them: anti-air guns or the Heron missile. A Shrike circles, fires its nose gun, and gives you a second's warning before a string of rockets. Some bring five men and put them down near your walls. It goes home after a minute and a quarter. Anti-air guns take rifle rounds and ignore everything on the ground.
+
 ## Defending the base
 
 Attackers walk round to a gap if there is one, so walls decide where the fight happens. Gates open for you and not for them. Razor wire slows them down, sandbags are low enough to shoot over, and a firing step lets you shoot over a full wall. Mines go off once. Hold the left button and drag to lay a line. H puts back everything lost in an assault.
@@ -200,6 +210,8 @@ python3 -m http.server 8000
 | Ctrl+C, Ctrl+X, Ctrl+V | Copy, cut and paste buildings |
 | H | Rebuild what was lost |
 | J | Goggles on or off, at night |
+| Space, C | In a helicopter: climb, come down |
+| F, G | In a helicopter: the crate hook, and rockets once you have pods |
 | N | Start the next assault early |
 | Y | Hold to talk on the radio in co-op |
 | U | Mute, or hold to talk nearby |
@@ -246,6 +258,7 @@ Reading the controller directly needs a browser with WebHID: Chrome, Edge or Ope
 - `js/research.js`, `js/waves.js` and `js/finale.js` are the campaign: the tech tree, the assaults and the broadcast.
 - `js/command.js` is the general on the other side: patrols, reports, convoys and how much of it there is. `js/convoys.js` draws and drives the trucks, `js/squads.js` runs each fireteam.
 - `js/vehicles.js` drives everything with an engine, theirs and yours. `js/vehiclemodels.js` builds the models.
+- `js/air.js` flies helicopters, yours and theirs, and works the anti-air guns. `js/airmodels.js` builds them.
 - `js/night.js` decides when it gets dark and draws the torches, the laser and the mortar's ring. `js/ui-bench.js` is the gun workbench, with `js/gunstudio.js` drawing the gun on it, and `js/ui-ops.js` draws the lock-on box and the marks over guards.
 - `js/ledger.js` keeps the books behind the production screen, `js/ui-factory.js` draws it and the rules on arms and splitters, `js/drones.js` flies the builder drones.
 - `js/plans.js` is blueprints. `js/worldmap.js` draws the map.

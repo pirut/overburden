@@ -231,7 +231,7 @@ export function createAudio(G, { ctx: given = null, test = /[?&]test\b/.test(glo
     for (let i = charges.length - 1; i >= 0; i--) { const c = charges[i], left = c.end - sim; if (left <= 0) { charges.splice(i, 1); continue; } if (sim < c.next) continue; const k = clamp(left / c.len); c.next = sim + gapAt(k); beep(c, k); } };
   on('enemy:telegraph', ({ enemy, kind = '', time, pos }) => {
     const role = roleOf(enemy), p = posOf(enemy), has = /charge|breach|bomb/.test(kind); if (role === 'sapper' && has) return plant({ pos: pos ?? p, time, enemy }); if (role === 'heavy' ? !every('rack' + enemy.id, 5) : role !== 'marksman' && kind === 'aim') return; // every peek announces itself; only some are worth hearing
-    const name = role === 'dredge' ? (kind === 'hatch' ? 'lid' : /slam|sweep|stomp|rage/.test(kind) ? 'tele_slam' : /scope|aim/.test(kind) ? null : 'tele_dredge') : role === 'marksman' || /laser|snipe|scope/.test(kind) ? 'tele_aim' : role === 'grenadier' || /shell|mortar|setup/.test(kind) ? 'tele_mortar' : /grenade|throw/.test(kind) ? 'pin' : role === 'runner' || role === 'rifleman' ? null : 'tele_rack'; if (!name) return;
+    const name = role === 'dredge' ? (kind === 'hatch' ? 'lid' : /slam|sweep|stomp|rage/.test(kind) ? 'tele_slam' : /scope|aim/.test(kind) ? null : 'tele_dredge') : role === 'marksman' || /laser|snipe|scope/.test(kind) ? 'tele_aim' : role === 'grenadier' || /shell|mortar|setup|rockets/.test(kind) ? 'tele_mortar' : /grenade|throw/.test(kind) ? 'pin' : role === 'runner' || role === 'rifleman' ? null : 'tele_rack'; if (!name) return;
     const len = { tele_dredge: 1.5, tele_slam: .75, tele_aim: 1 }[name]; play(name, { pos: p, pitch: len ? clamp(len / (time || len), .6, 1.7) : 1 });
   });
   on('enemy:bark', ({ enemy, kind, pos }) => { const p = posOf(enemy, pos), how = irregular(enemy) ? 'shout_' : 'bark_', name = how + kind; if (p) play(name in bank ? name : how + 'spotted', { pos: p, pitch: .95 + ((enemy?.id ?? 0) % 5) * .025 }); });
@@ -255,7 +255,7 @@ export function createAudio(G, { ctx: given = null, test = /[?&]test\b/.test(glo
   on('core:hurt', ({ hp }) => { const c = G.factory?.core; if (c) play('ent_hurt', { pos: entPos(c), pitch: .6, vol: 1.3 }); const f = c ? (hp ?? c.hp) / c.maxHp : 1; if (every('core', f < .3 ? 5 : 10)) play('radio_core', { pitch: f < .3 ? 1.06 : 1 }); });
   on('core:die', () => { coreDead = true; play('die_boss', { pitch: .9 }); score.set('over', { sting: 'over' }); });
   on('train:horn', ({ t }) => { const c = t.list[t.st === 'back' ? t.list.length - 1 : 0]; play('train_horn', { pos: { x: c.x, y: c.y + 3, z: c.z } }); });
-  on('turret:shot', ({ ent, type, pos }) => { const k = type ?? ent?.type; if (k === 'cannon') return; play(k === 'mortar' ? 'mortar' : k === 'tesla' ? 'tesla' : 'turret', { pos: pos ?? (ent && entPos(ent)) }); });
+  on('turret:shot', ({ ent, type, pos }) => { const k = type ?? ent?.type; if (k === 'cannon' || k === 'flak') return; play(k === 'mortar' ? 'mortar' : k === 'tesla' ? 'tesla' : 'turret', { pos: pos ?? (ent && entPos(ent)) }); });
   on('turret:empty', ({ ent }) => { if (ent) play('turret_empty', { pos: entPos(ent) }); if (every('empty', 14)) later(.35, 'radio_empty'); });
   on('build:toggle', ({ on: open }) => play(open ? 'build_on' : 'build_off')); on('build:deny', () => play('deny')); on('recipe:set', () => { if (playing()) play('recipe'); }); on('supply', () => play('shell_in', { vol: .6, pitch: .9 }));
 

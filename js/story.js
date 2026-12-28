@@ -99,6 +99,10 @@ const LINES = {
   v_apc: 'That is a troop carrier, with five more of them in the back. It would be tidier if they never got out.',
   v_tank: 'He has sent a tank. Explosives for the front, anything you like for the engine at the back, and do not stand still.',
   v_tankdown: 'One tank fewer. The ministry of defence has asked whether we kept the receipt.',
+  v_gunship: 'Helicopter. He was supposed to have sold those. Anti-air guns and Herons reach it, and so does a rifle, if you have the time.',
+  v_aagun: 'That gun points up. Somebody told them about your helicopter. Take it on foot, or go round.',
+  v_mineheli: 'Your Pelican is on the pad. Four seats, room for one crate, and very little armour. It is a delivery van with ambition.',
+  v_minedown: 'You are going down. Try to do it slowly.', v_theirsdown: 'That one is not going back to the shop.', airwarn: 'Anti-air ahead of you. Go round it, or land and walk.',
   v_mine: 'The armoured car is ready. For customs purposes it is a delivery van.',
   v_minetank: 'It is a tank. We have listed it as a tractor with opinions. Do enjoy yourself.',
   s_crackdown: 'He has called out the regular army. All of it, by the sound of things. Expect them on every road.',
@@ -183,7 +187,7 @@ export function createStory(G) {
   let heir = null; // whoever took over, announced once you decide to stay
   function fall() { const old = name(); st = { n: st.n + 1, stability: 100 }; announce(old, name()); }
   function announce(old, next) { G.orders?.again();
-    queue = []; t = 0; gap = 0; for (const id of ['v_technical', 'v_armcar', 'v_apc', 'v_tank', 'v_tankdown', 'v_mine', 'v_minetank', 'g1', 'g2', 'g3', 'g4', 's_crackdown', 'c_crackdown', 's_night', 'c_night', 's_guard', 'c_guard', 's_blockade', 'c_blockade', 's_broom', 'c_broom', 's_armour', 'c_armour', 'low50', 'floor', 'air', 'air50', 'air15', 'weak', 'offair']) delete said[id]; S.say('won', .4); heir = next;
+    queue = []; t = 0; gap = 0; for (const id of ['v_technical', 'v_armcar', 'v_apc', 'v_tank', 'v_tankdown', 'v_mine', 'v_minetank', 'v_mineheli', 'v_minedown', 'v_theirsdown', 'v_gunship', 'v_aagun', 'airwarn', 'g1', 'g2', 'g3', 'g4', 's_crackdown', 'c_crackdown', 's_night', 'c_night', 's_guard', 'c_guard', 's_blockade', 'c_blockade', 's_broom', 'c_broom', 's_armour', 'c_armour', 'low50', 'floor', 'air', 'air50', 'air15', 'weak', 'offair']) delete said[id]; S.say('won', .4); heir = next;
     G.bus.emit('story:fall', { regime: old, next }); G.bus.emit('medal', { name: 'Regime change' });
   }
 
@@ -197,7 +201,7 @@ export function createStory(G) {
   on('gun:take', ({ id }) => S.say(`gun_${id}`, 2)); on('biome', () => S.say('climate', 3));
   on('wave:warn', ({ wave, set }) => { if (set) { S.say(`s_${set}`); return; } if (wave === 1) S.say('warn1'); if (wave === 4) S.say('army'); if (wave % G.cfg.WAVES.bossEvery === 0) S.say('dredge'); });
   on('command:level', ({ level }) => S.say(`g${level}`, 3)); on('enemy:backup', () => S.say('c_help', .5)); on('convoy:go', ({ seen }) => { if (seen) S.say('c_convoy', 1); });
-  on('enemy:spawn', ({ enemy: e }) => { if (e?.vehicle && G.state.mode === 'play') S.say(`v_${e.type}`, 2.5); }); on('enemy:kill', ({ enemy: e }) => { if (e?.type === 'tank') S.say('v_tankdown', 2); }); on('veh:ready', ({ kind }) => S.say(kind === 'tank' ? 'v_minetank' : 'v_mine', 1));
+  on('enemy:spawn', ({ enemy: e }) => { if (e?.vehicle && G.state.mode === 'play') S.say(`v_${e.type}`, 2.5); }); on('enemy:kill', ({ enemy: e }) => { if (e?.type === 'tank') S.say('v_tankdown', 2); }); on('veh:ready', ({ kind }) => S.say(kind === 'tank' ? 'v_minetank' : kind === 'heli' ? 'v_mineheli' : 'v_mine', 1)); on('air:down', ({ mine }) => S.say(mine ? 'v_minedown' : 'v_theirsdown', mine ? 0 : 2)); on('air:warn', () => S.say('airwarn', 0));
   on('set:clear', ({ id, grip }) => { S.say(`c_${id}`, 4); S.shake(grip ?? 5); });
   on('wave:clear', ({ wave, set }) => { if (!set) S.say({ 1: 'clear1', 2: 'clear2', 5: 'clear5' }[wave], 4); S.shake(1.2 + Math.min(1.8, wave * .12)); });
   on('night', ({ on: dark }) => { if (dark) S.say('night', 6); });
