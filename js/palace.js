@@ -6,9 +6,8 @@
 //   G.palace.here          you are out there yourself, with the battle on
 //   G.palace.where         {x, z} of the capital, or null in a world without one      G.palace.left   men still in the way
 //   G.palace.near          {text} when you stand in front of his desk, for the prompt        G.palace.line   {e, text} what he is saying
-//   G.palace.rally(o)      where you come back to when you are hit out there, or null
 //   begin()  sign()        serialize()/load()   state()/apply() co-op: the host decides
-// Events: palace:go {}   palace:stage {stage, n}   palace:signed {}
+// Events: palace:go {}   palace:stage {stage, n, back: they took the square back}   palace:signed {}
 import * as THREE from 'three';
 import { PALACE } from './propdefs.js';
 import { toWorld, toLocal } from './upstairs.js';
@@ -35,7 +34,8 @@ export function createPalace(G) {
   const inHouse = p => { if (!house || !p.alive) return 0; const [x, z] = toLocal(house, p.pos.x, p.pos.z), y = p.pos.y - house.y; return Math.abs(x) < 9 && Math.abs(z) < 10.8 && y > 1.8 ? y < 7.4 ? 1 : x > 1.75 ? 3 : 2 : 0; };
 
   const team = mind => Object.assign(E().squad('assault', mind), { apart: true }); // no part of whatever is going on at your gate: not counted with it, not sent to it
-  function go(n) { stage = n; t = 0; if (n >= 3) G.world.doors(true); G.bus.emit('palace:stage', { stage: n, n: lot }); }
+  function go(n, back) { stage = n; t = 0; if (n >= 3) G.world.doors(true); G.bus.emit('palace:stage', { stage: n, n: lot, ...(back ? { back: 1 } : {}) }); }
+  function lose() { away = 0; if (stage === 2) lot = max(0, lot - 1); lot = min(lot, LOTS.length - 1); wipe(); G.world.doors(false); go(1, true); } // everybody has left, or is getting up at home: it goes on from the lot they had reached
   function squads(men, mind, spots) { // four or five to a squad, each squad out of its own door
     const k = min(1.9, (1 + .45 * (crew() - 1)) * hard()), L = [...men]; for (let i = 0; L.length < round(men.length * k); i++) L.push(men[i % men.length]); let sq = null; L.forEach((type, i) => { if (i % 5 === 0) sq = team(mind); const [x, z] = spots[(i / 5 | 0) % spots.length], [X, Z] = at(x + (i % 5) * .9 - 1.8, z + (i % 2) * 1.4); if (!E().nav.free(X, Z, out)) return; const e = E().spawn(type, out.x, out.z, { rise: false, squad: sq, irregular: false, elite: i % 4 === 1, yaw: atan2(-house.C, house.S) }); if (e) { e.palace = 1; e.contact = now(); mine.push(e); } });
   }
@@ -48,9 +48,9 @@ export function createPalace(G) {
   function wipe() { for (const e of mine) if (!e.dead) E().squads.remove(e); mine = []; guard = []; }
 
   function direct(dt) { // the host's part, twice a second
-    const g = square(), d = near_(g.x, g.z); left = alive(mine).length; if (!find()) { if (stage > 1) { wipe(); go(1); } return; }
+    const g = square(), d = near_(g.x, g.z); left = alive(mine).length; if (!find()) { if (stage > 1) lose(); return; }
     if (stage === 1) { if (d < 74) { lot = min(lot, LOTS.length - 1); go(2); send(); } return; }
-    away = d > 210 ? away + dt : 0; if (away > 14) { away = 0; if (stage === 2) lot = max(0, lot - 1); wipe(); G.world.doors(false); go(1); return; } // everybody has left: it starts again where it was
+    away = d > 210 ? away + dt : 0; if (away > 14) { lose(); return; }
     if (stage === 2) { if (lot < LOTS.length ? left <= 3 || t > 80 : left <= 0) { if (lot < LOTS.length) { t = 0; send(); } else { go(3); inside(); const [X, Z] = at(9.6, 0); G.fx?.explosion?.(b.set(X, house.y + 4, Z), 3.4, 'charge'); G.audio?.play?.('explosion', { pos: b.clone(), vol: .8 }); } } else if (lot >= LOTS.length && t > 100 && left <= 2) for (const e of alive(mine)) if (!e.up && now() - (e.hurtAt ?? 0) > 20 && near_(e.pos.x, e.pos.z) > 30) E().squads.remove(e); return; }
     if (stage === 3 && !alive(guard).length) go(4);
   }
@@ -70,9 +70,6 @@ export function createPalace(G) {
     begin() { if (on || !where()) return false; on = true; lot = 0; go(1); G.world.show?.(where().x, where().z, 130); G.bus.emit('palace:go', {}); G.save?.write?.(); return true; },
     // He signs. Any player can hand him the pen.
     sign() { if (!auth()) { G.net.request('palace', {}); return true; } if (!on || stage < 4) return false; G.bus.emit('palace:signed', {}); on = false; stage = 0; lot = 0; wipe(); shut = 40; near = null; G.finale.win(); return true; },
-    rally(o) { const g = where(); if (!on || stage < 2 || !g || !find()) return null; for (const x of [108, 98, 88, 80]) { const [X, Z] = at(x, (G.player.id ?? 1) * 1.6 - 3); if (E().nav.free(X, Z, out, 6) && G.world.heightAt(out.x, out.z) < 3) return o.set(out.x, G.world.heightAt(out.x, out.z), out.z); } return null; },
-    // It is a kilometre to the nearest locker, so whoever comes back out there finds a few boxes waiting
-    refill() { const B = G.cfg.AMMO_PER_BOX, W = G.weapons; for (const kind in B) if (W.owned.some(w => G.cfg.WEAPONS[w].ammo === kind)) { const n = min(kind === 'rockets' ? 2 : 4, Math.floor((W.reserveMax(kind) - (W.reserve[kind] ?? 0)) / B[kind])); if (n > 0) G.supply.give(kind, n); } },
     get text() { return ['', `Take the palace in ${where()?.name ?? 'the capital'}`, 'Take the square', 'Go in and find him', 'Accept the resignation'][stage]; },
     get hint() { return ['', 'The best he has left are there. The rest keep coming for the factory, so fill the autoguns before you go. Bring rockets and ammunition: it is a long way.', lot < LOTS.length ? 'They come out of both wings, and there are rifles at the windows.' : 'That was the last of them outside. Finish it.', 'The doors are open. The office is up the stairs, over the front door.', 'He is behind the desk. He has a pen.'][stage]; },
     paint(people, rig, frustum, lod, dt) { if (!him?.outfit) return; const d2 = G.camera.position.distanceToSquared(him.pos); if (d2 > 70 * 70) return; ball.center.copy(b.set(him.pos.x, him.pos.y + .9, him.pos.z)); ball.radius = 1.5; if (!frustum.intersectsSphere(ball)) return; rig.pose(him, dt); people.put(him, lod(d2)); },

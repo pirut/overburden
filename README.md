@@ -174,7 +174,7 @@ Vantopol is about a kilometre from home and marked on the map from the start. Ga
 
 The doors stay shut until the broadcast is over. The best he has left are standing in front of his house. The rest keep attacking your base while you are there, on the usual schedule, and with nobody at home the ones who get in do not leave by themselves. If the core falls you have lost, so fill the autoguns before you go. The sign in the corner says how it is going at home.
 
-1. **The square.** Three lots of the Presidential Guard come out of the wings, with an armoured car and then a tank, and there are rifles at the windows and on the balcony. Get hit and you come back at the edge of the square, not at home, with a few boxes of ammunition. If everybody leaves, they take it back, and you go on from the lot you had reached.
+1. **The square.** Three lots of the Presidential Guard come out of the wings, with an armoured car and then a tank, and there are rifles at the windows and on the balcony. Go down and you get up at the core, as always. With nobody of yours left out there they take the square back, and you go on from the lot you had reached.
 2. **The hall.** When the last of them is down the front doors go. The hall has men behind the pillars, on the stairs and along the gallery. Some of them come for you if you wait too long.
 3. **The office.** Up the stairs and through the door over the entrance. Three guards, and him. Press E at the desk.
 

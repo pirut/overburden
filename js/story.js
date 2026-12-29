@@ -199,7 +199,7 @@ export function createStory(G) {
   let heir = null; // whoever took over, announced once you decide to stay
   function fall() { const old = name(); st = { n: st.n + 1, stability: 100 }; announce(old, name()); }
   function announce(old, next) { G.orders?.again();
-    queue = []; t = 0; gap = 0; for (const id of ['v_technical', 'v_armcar', 'v_apc', 'v_tank', 'v_tankdown', 'v_mine', 'v_minetank', 'v_mineheli', 'v_minedown', 'v_theirsdown', 'v_gunship', 'v_aagun', 'airwarn', 'a_first', 'a_found', 'a_down', 'a_mine', 'a_blind', 'a_catch', 'g1', 'g2', 'g3', 'g4', 's_crackdown', 'c_crackdown', 's_night', 'c_night', 's_guard', 'c_guard', 's_blockade', 'c_blockade', 's_broom', 'c_broom', 's_armour', 'c_armour', 'low50', 'floor', 'air', 'air50', 'air15', 'weak', 'offair', 'heard', 'p_near', 'p_lot', 'p_doors', 'p_him', 'p_home']) delete said[id]; S.say('won', .4); heir = next;
+    queue = []; t = 0; gap = 0; for (const id of ['v_technical', 'v_armcar', 'v_apc', 'v_tank', 'v_tankdown', 'v_mine', 'v_minetank', 'v_mineheli', 'v_minedown', 'v_theirsdown', 'v_gunship', 'v_aagun', 'airwarn', 'a_first', 'a_found', 'a_down', 'a_mine', 'a_blind', 'a_catch', 'g1', 'g2', 'g3', 'g4', 's_crackdown', 'c_crackdown', 's_night', 'c_night', 's_guard', 'c_guard', 's_blockade', 'c_blockade', 's_broom', 'c_broom', 's_armour', 'c_armour', 'low50', 'floor', 'air', 'air50', 'air15', 'weak', 'offair', 'heard', 'p_near', 'p_lot', 'p_doors', 'p_him', 'p_home', 'p_away']) delete said[id]; S.say('won', .4); heir = next;
     G.bus.emit('story:fall', { regime: old, next }); G.bus.emit('medal', { name: 'Regime change' });
   }
 
@@ -223,7 +223,7 @@ export function createStory(G) {
   on('wave:start', () => { if (G.palace?.active && Math.hypot(G.player.pos.x, G.player.pos.z) > 300) S.say('p_home', 2); });
   on('core:hurt', () => { if (G.time.now - hurtAt > 60) S.say('core'); hurtAt = G.time.now; });
   on('power:low', () => S.say('power', 1)); on('research:done', ({ id }) => { if (LINES[id]) S.say(id, 1.5); else S.say('research', 2); });
-  on('finale:stage', ({ stage }) => { if (stage >= 3) S.say('up', 1); }); on('finale:start', () => { queue = []; S.say('air', 1.5); }); on('finale:off', ({ why }) => { if (why === 'lost') S.say('offair', 1); if (why === 'heard') { queue = []; S.say('heard', 1.5); } }); on('palace:stage', ({ stage, n }) => { S.say(['', '', n > 1 ? 'p_lot' : 'p_near', 'p_doors', 'p_him'][stage], .5); });
+  on('finale:stage', ({ stage }) => { if (stage >= 3) S.say('up', 1); }); on('finale:start', () => { queue = []; S.say('air', 1.5); }); on('finale:off', ({ why }) => { if (why === 'lost') S.say('offair', 1); if (why === 'heard') { queue = []; S.say('heard', 1.5); } }); on('palace:stage', ({ stage, n, back }) => { if (back) S.say('p_away', 1); S.say(['', '', n > 1 ? 'p_lot' : 'p_near', 'p_doors', 'p_him'][stage], .5); });
   on('streak:ready', ({ id }) => { if (id === 'hammer') S.say('hammer'); }); on('streak:use', ({ id }) => { if (id === 'gunship') S.say('gunship'); });
   return S;
 }
