@@ -337,7 +337,7 @@ export function createAudio(G, { ctx: given = null, test = /[?&]test\b/.test(glo
 
   let beat = 0, override = null, wanted = null, asked = null, heat = 0, work = 0;
   function want() {
-    const s = G.state ?? NONE, m = s.mode; if (m === 'over' || coreDead) return 'over'; if (m !== 'play' && m !== 'paused' && m !== 'infil') return 'menu'; if (s.phase === 'assault') return boss ? 'boss' : 'assault'; if (G.palace?.stage === 2 || G.palace?.stage === 3) return 'boss'; if (clock - fight < (around ? 10 : 3.5)) return 'assault'; return m !== 'infil' && s.timer > 0 && s.timer <= 20 ? 'tension' : 'build';
+    const s = G.state ?? NONE, m = s.mode; if (m === 'over' || coreDead) return 'over'; if (m !== 'play' && m !== 'paused' && m !== 'infil') return 'menu'; if (G.palace?.here && G.palace.stage < 4) return 'boss'; if (s.phase === 'assault') return boss ? 'boss' : 'assault'; if (clock - fight < (around ? 10 : 3.5)) return 'assault'; return m !== 'infil' && s.timer > 0 && s.timer <= 20 ? 'tension' : 'build';
   }
   function body(dt) { // health, daze, slow motion, pause and overhead all meet in the same two filters
     const P = G.player ?? NONE, mode = G.state?.mode, frac = clamp((P.hp ?? 1) / (P.maxHp || 1)), low = mode === 'play' && P.alive !== false ? clamp((.42 - frac) / .37) : 0, slow = clamp((1 - (G.time?.scale ?? 1)) / .75), over = G.director?.t ?? 0, paused = mode === 'paused';

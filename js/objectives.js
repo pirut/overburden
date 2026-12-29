@@ -138,7 +138,7 @@ export function createObjectives(G) {
   // Things that can't wait for their turn: an assault with no gun standing, or one already at the door.
   const GUN = STEPS.find(s => s.id === 'turret');
   function urgent() {
-    if (Z()?.on) return HOLD; if (G.palace?.active) return PAL; if (i >= STEPS.length) return null; const id = STEPS[i].id, S = G.state; if (S.phase === 'assault') return id === 'wave1' ? null : DEFEND;
+    if (Z()?.on) return HOLD; if (G.palace?.active) return G.state.phase === 'assault' && !G.palace.here && G.player.alive && Math.hypot(G.player.pos.x - (G.factory.core?.cx ?? 0), G.player.pos.z - (G.factory.core?.cz ?? 0)) < 150 ? DEFEND : PAL; if (i >= STEPS.length) return null; const id = STEPS[i].id, S = G.state; if (S.phase === 'assault') return id === 'wave1' ? null : DEFEND;
     return id !== 'turret' && !seen.turret && !skipped.turret && held() === 0 && S.timer > 0 && S.timer < 80 ? GUN : null;
   }
 

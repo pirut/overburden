@@ -23,7 +23,7 @@ const THEMES = {
 const CAP = { runner: w => 5 + w * .6, rifleman: w => 6 + w * .8, sapper: w => 1.5 + w * .25, marksman: w => 1 + w * .22, grenadier: w => 1 + w * .2, heavy: w => 1 + w * .28 };
 const EASE = [0, 1, .85, .92]; // the first waves teach before they test
 const busy = e => e.vehicle && e.firedAt > e.born && now0() - e.firedAt < 14; let now0 = () => 0; // a tank that is still shooting at you does not go home
-const RUSH_AFTER = 40, VANISH_AFTER = 92; // seconds after the last arrival
+const RUSH_AFTER = 40, WORK = 420, VANISH_AFTER = 92; // seconds after the last arrival
 
 export function createWaves(G) {
   now0 = () => G.time.now;
@@ -100,10 +100,13 @@ export function createWaves(G) {
     G.bus.emit('phase', { phase: 'assault' }); G.bus.emit('wave:start', { wave: S.wave, boss: plan.boss, theme: plan.theme, name: look(plan).name, set: plan.set, sub: setOf(plan)?.sub, mood: setOf(plan)?.mood });
   }
   function clear() {
-    if (spent) { spent = false; plan = null; warned = false; S.phase = 'build'; S.timer = Math.round(90 * hard().gap); W.remaining = 0; G.enemies.rush?.(false); preview(); G.bus.emit('phase', { phase: 'build' }); G.save?.write?.(); return; } // the transmitter went down: time to put it back up
+    if (spent) { spent = false; plan = null; warned = false; S.phase = 'build'; S.timer = Math.round((G.palace?.active ? Math.min(C.gapMost, C.gap + S.wave * C.gapEach) : 90) * hard().gap); W.remaining = 0; G.enemies.rush?.(false); preview(); G.bus.emit('phase', { phase: 'build' }); G.save?.write?.(); return; } // the transmitter went down: time to put it back up. Or he has heard, and it goes on as before
     const wave = S.wave, boss = !!plan?.boss, set = setOf(plan), bonus = 100 + Math.min(wave, 40) * 40 + (set ? 1500 : boss ? 1000 : 0); if (set) beat.add(set.id); G.enemies.rush?.(false); plan = null; warned = false; S.phase = 'build'; S.timer = Math.round((Math.min(C.gapMost, C.gap + wave * C.gapEach) + (boss || set ? 20 : 0)) * hard().gap * (G.mods.calm ?? 1)); W.remaining = 0; preview();
     G.streaks.add?.(bonus, set ? `${set.name} beaten` : `Assault ${wave} held`, 'wave'); G.bus.emit('phase', { phase: 'build' }); if (set) { G.packs.award({ intel: set.intel }, G.player.pos); G.bus.emit('set:clear', { id: set.id, name: set.name, intel: set.intel, grip: set.grip }); } G.bus.emit('wave:clear', { wave, bonus, set: set?.id });
   }
+
+  // While you are at the palace nobody who has reached the factory gives up on it: they go on until something stops them.
+  const atWork = e => { const t = e.te; return tail < WORK && G.palace?.active && t && t.hp > 0 && Math.hypot(t.cx - e.pos.x, t.cz - e.pos.z) < 26 && !G.players.list.some(p => p.alive && Math.hypot(p.pos.x - e.pos.x, p.pos.z - e.pos.z) < 160); };
 
   const W = {
     next: { wave: 1, comp: { rifleman: 3, runner: 1 }, elites: 0, soldiers: 0, gates: [], boss: false, theme: 'probe', name: 'Probe' }, remaining: 0, get queued() { return queue.length; },
@@ -113,12 +116,12 @@ export function createWaves(G) {
       FIN = null; queue = []; elapsed = 0; if (won) { spent = false; plan = null; beat = new Set(); S.phase = 'build'; S.timer = 150; W.remaining = 0; preview(); G.bus.emit('phase', { phase: 'build' }); }
     }, get last() { return !!FIN; }, beaten: id => beat.has(id), get sets() { return [...beat]; }, set sets(v) { beat = new Set(Array.isArray(v) ? v : []); }, get hard() { return hard(); },
     callEarly() {
-      if (G.auth === false || S.mode !== 'play' || S.phase !== 'build' || G.palace?.active || G.enemies.ready === false) return false; const bonus = Math.round(Math.max(0, S.timer) * C.earlyBonus / 10) * 10; if (bonus > 0) G.streaks.add?.(bonus, 'Called early', 'bonus'); start(); return true;
+      if (G.auth === false || S.mode !== 'play' || S.phase !== 'build' || G.enemies.ready === false) return false; const bonus = Math.round(Math.max(0, S.timer) * C.earlyBonus / 10) * 10; if (bonus > 0) G.streaks.add?.(bonus, 'Called early', 'bonus'); start(); return true;
     },
     update(dt) {
       if (G.auth === false || dt <= 0) return;
       if (S.phase === 'build') {
-        if ((replan -= dt) <= 0) { replan = 3; preview(); } if (G.palace?.active) { S.timer = Math.max(S.timer, 60); return; } S.timer -= dt; // everybody he has left is standing in front of his house
+        if ((replan -= dt) <= 0) { replan = 3; preview(); } S.timer -= dt; // also while you are at the palace: his best men are there, the rest still have your address
         if (!warned && S.timer <= 20) { warned = true; for (const i of plan.gates) { const g = gatesOf()[i]; if (g) G.enemies.nav?.prepare?.(g.x, g.z, 40); } G.bus.emit('wave:warn', { wave: W.next.wave, timer: Math.max(0, S.timer), boss: W.next.boss, name: W.next.name, set: W.next.set, mood: setOf(plan)?.mood }); }
         if (S.timer <= 0 && G.enemies.ready !== false) start(); return; // nobody marches before his body has loaded
       }
@@ -127,9 +130,9 @@ export function createWaves(G) {
       const left = here(); W.remaining = queue.length + left; if (queue.length || FIN) return;
       // Nobody left to come. Stragglers give up on the players and go for the core; the last holdouts slip away.
       tail += dt; const list = G.enemies.list, boss = list.some(e => e.def.boss); if (!rushed && (tail > RUSH_AFTER || (tail > 22 && left <= 3)) && !boss) { rushed = true; G.enemies.rush?.(true); }
-      if (tail > VANISH_AFTER && !boss) { const e = list.find(q => !q.sq?.home && !busy(q) && G.time.now - q.hurtAt > 5 && !G.players.list.some(p => p.alive && Math.hypot(p.pos.x - q.pos.x, p.pos.z - q.pos.z) < 14)); if (e) { tail -= .8; G.enemies.squads?.remove ? G.enemies.squads.remove(e) : G.enemies.damage(e, 1e9, { src: 'streak', weapon: 'timeout', weak: true }); } }
+      if (tail > VANISH_AFTER && !boss) { const e = list.find(q => !q.sq?.home && !q.sq?.apart && !busy(q) && !atWork(q) && G.time.now - q.hurtAt > 5 && !G.players.list.some(p => p.alive && Math.hypot(p.pos.x - q.pos.x, p.pos.z - q.pos.z) < 14)); if (e) { tail -= .8; G.enemies.squads?.remove ? G.enemies.squads.remove(e) : G.enemies.damage(e, 1e9, { src: 'streak', weapon: 'timeout', weak: true }); } }
       // Nothing holds an assault open for ever: a man wedged somewhere is written off, a Dredge that stopped is put back on the road.
-      if (tail > VANISH_AFTER * 1.5 && !boss && list.length) { tail -= .8; const e = list.find(q => !q.sq?.home && !busy(q)); if (e) G.enemies.squads?.remove ? G.enemies.squads.remove(e) : G.enemies.damage(e, 1e9, { src: 'streak', weapon: 'timeout', weak: true }); }
+      if (tail > VANISH_AFTER * 1.5 && !boss && list.length) { tail -= .8; const e = list.find(q => !q.sq?.home && !q.sq?.apart && !busy(q) && !atWork(q)); if (e) G.enemies.squads?.remove ? G.enemies.squads.remove(e) : G.enemies.damage(e, 1e9, { src: 'streak', weapon: 'timeout', weak: true }); }
       if (boss && tail > 240) { const e = list.find(q => q.def.boss), g = gatesOf()[plan?.gates?.[0] ?? 0], c = G.world.corePos ?? { x: 0, z: 0 }; tail = 150; if (e && g && G.time.now - e.hurtAt > 25 && Math.hypot(e.pos.x - (e.wasX ?? 1e9), e.pos.z - (e.wasZ ?? 1e9)) < 6 && G.enemies.nav?.free(c.x + (g.x - c.x) * .5, c.z + (g.z - c.z) * .5, spot)) { e.pos.x = spot.x; e.pos.z = spot.z; e.stuck = 0; } if (e) { e.wasX = e.pos.x; e.wasZ = e.pos.z; } }
       if (W.remaining <= 0 && !G.enemies.dying?.length) clear();
     },

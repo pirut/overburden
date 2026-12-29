@@ -65,7 +65,7 @@ export function createEnemies(G) {
   function spawn(type, x, z, { elite = false, hpMul = 1, rise = true, yaw, id, squad, mind, mount, irregular } = {}) {
     if (!C.ENEMIES[type] || (!auth() && id === undefined) || !ready || list.length >= 90) return null;
     const e = make(type, id ?? ++uid, elite, hpMul), w = G.world.corePos ?? v1.set(0, 0, 0); e.pos.set(x, nav.height(x, z), z); e.yaw = e.aimY = yaw ?? Math.atan2(-(w.x - x), -(w.z - z)); if (mount) e.mount = mount;
-    e.sq = squad ?? Q.makeSquad('solo', e.mind); e.sq.members.push(e); e.irregular = irregular ?? (squad?.kind === 'crew' ? false : rnd() >= (hunting() ? C.WAVES.trained?.(G.orders?.threat ?? G.state.wave | 0) ?? 0 : .4)); if (mind) e.mind = mind; else if (squad?.mind && squad.mind !== 'guard' && e.def.targets === 'player') e.mind = squad.mind; if (!hunting()) e.mind = 'raid'; if (rushing && !squad?.home) e.mind = 'core';
+    e.sq = squad ?? Q.makeSquad('solo', e.mind); e.sq.members.push(e); e.irregular = irregular ?? (squad?.kind === 'crew' ? false : rnd() >= (hunting() ? C.WAVES.trained?.(G.orders?.threat ?? G.state.wave | 0) ?? 0 : .4)); if (mind) e.mind = mind; else if (squad?.mind && squad.mind !== 'guard' && e.def.targets === 'player') e.mind = squad.mind; if (!hunting()) e.mind = 'raid'; if (rushing && !squad?.home && !squad?.apart) e.mind = 'core';
     join(e); if (e.def.boss) { if (rise) { state(e, B.RISE, 3); shake(.7, e.pos); } for (let i = 0; i < 3; i++) { const g = spawn('rifleman', x, z, { rise: false, squad: e.crew ??= Q.makeSquad('crew', 'hunt'), mount: { host: e, i } }); if (g) { g.mag = 40; g.def = { ...g.def, burst: 9, burstGap: 1.8 }; } } }
     return e;
   }
@@ -257,13 +257,13 @@ export function createEnemies(G) {
     chest(e, o) { const P = e.P, s = 32; return e.soldier && P ? o.set(mat4.px(P, s, 0, .1, 0), mat4.py(P, s, 0, .1, 0), mat4.pz(P, s, 0, .1, 0)) : o.set(e.pos.x, e.pos.y + e.height * .55, e.pos.z); }, // where the middle of him really is, crouched or leaning
     list, nav, models: M, people, rig, get ready() { return ready; }, loaded, squads: Q, get ms() { return ms; }, get dying() { return dying.filter(e => !e.wreck); }, get corpses() { return corpses; }, get revealing() { return revealT; }, get charges() { return Q.charges; },
     // hostiles that belong to the running assault (camp garrisons do not count)
-    get assaulting() { let n = 0; for (const e of list) if (!e.sq?.home) n++; return n; },
+    get assaulting() { let n = 0; for (const e of list) if (!e.sq?.home && !e.sq?.apart) n++; return n; },
     spawn: (type, x, z, o) => spawn(type, x, z, o), squad: (kind = 'assault', mind) => Q.makeSquad(kind, mind), raycast, damage, kill, pack, applyPack, byId: id => ids.get(id) ?? (id < 0 ? Q.charges.find(c => c.id === id) : null) ?? null,
     hear: heard, inRadius(pos, r, res = []) { for (const e of list) { const dx = e.pos.x - pos.x, dy = e.pos.y + e.height * .5 - pos.y, dz = e.pos.z - pos.z, q = r + e.radius; if (dx * dx + dy * dy + dz * dz < q * q) res.push(e); } return res; },
     nearest(pos, r = 1e9, filter) { let best = null, bd = r * r; for (const e of list) { const dx = e.pos.x - pos.x, dy = e.pos.y - pos.y, dz = e.pos.z - pos.z, d = dx * dx + dy * dy + dz * dz; if (d < bd && (!filter || filter(e))) { bd = d; best = e; } } return best; },
     reveal(sec) { revealT = Math.max(revealT, sec); }, campState: () => [...Q.cleared], loadCamps(a) { if (Array.isArray(a)) for (const id of a) Q.cleared.add(id); },
     // Waves call this when an assault drags on: forget the players and go for the core.
-    rush(on = true) { rushing = on; if (on) for (const e of list) if (!e.sq?.home && e.mind !== 'core') { e.mind = 'core'; e.navT = 0; e.cv = null; e.job = 'go'; e.speed = Math.min(e.speed * 1.2, 6.8); } },
+    rush(on = true) { rushing = on; if (on) for (const e of list) if (!e.sq?.home && !e.sq?.apart && e.mind !== 'core') { e.mind = 'core'; e.navT = 0; e.cv = null; e.job = 'go'; e.speed = Math.min(e.speed * 1.2, 6.8); } },
     get calmed() { return truce; }, truce(on = true) { truce = on; if (on) { rushing = false; for (let i = Q.charges.length - 1; i >= 0; i--) Q.charges.splice(i, 1); } },
     clear() { truce = false; for (const e of list) { e.dead = true; if (e.vehicle && e.o) G.vehicles.detach(e); } list.length = 0; ids.clear(); corpses.length = dying.length = 0; dead.clear(); rushing = false; const c = [...Q.cleared]; Q.reset(); for (const id of c) Q.cleared.add(id); },
     reset() { E.clear(); Q.cleared.clear(); revealT = revealK = 0; nav.reset(); U.reset(); }, upstairs: U,

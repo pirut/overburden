@@ -148,7 +148,8 @@ const LINES = {
   air: 'You are on the air. He is watching himself resign on television. He looks surprised.',
   air50: 'The navy has stopped answering. They are landlocked, but still.',
   air15: 'The palace staff are leaving with the furniture. He is staying with the chair. Nearly there.',
-  heard: 'He has heard that he has resigned, and says he has not. He is in the palace in Vantopol with everyone who still salutes. Somebody will have to go and ask him.',
+  heard: 'He has heard that he has resigned, and says he has not. He is in the palace in Vantopol with the best of what he has left. Somebody will have to go and ask him. The rest still have the address of the factory.',
+  p_home: 'They are at the factory. I mention it because you are not.',
   p_near: 'That is the capital. The statue is bigger here and so is the garrison. There is a rifle in every window he could find a rifle for.',
   p_lot: 'More of them. He is sending out the people who carry his umbrella.',
   p_doors: 'The front doors are open. We did not have a key, so we used the other thing. His office is up the stairs.',
@@ -198,7 +199,7 @@ export function createStory(G) {
   let heir = null; // whoever took over, announced once you decide to stay
   function fall() { const old = name(); st = { n: st.n + 1, stability: 100 }; announce(old, name()); }
   function announce(old, next) { G.orders?.again();
-    queue = []; t = 0; gap = 0; for (const id of ['v_technical', 'v_armcar', 'v_apc', 'v_tank', 'v_tankdown', 'v_mine', 'v_minetank', 'v_mineheli', 'v_minedown', 'v_theirsdown', 'v_gunship', 'v_aagun', 'airwarn', 'a_first', 'a_found', 'a_down', 'a_mine', 'a_blind', 'a_catch', 'g1', 'g2', 'g3', 'g4', 's_crackdown', 'c_crackdown', 's_night', 'c_night', 's_guard', 'c_guard', 's_blockade', 'c_blockade', 's_broom', 'c_broom', 's_armour', 'c_armour', 'low50', 'floor', 'air', 'air50', 'air15', 'weak', 'offair']) delete said[id]; S.say('won', .4); heir = next;
+    queue = []; t = 0; gap = 0; for (const id of ['v_technical', 'v_armcar', 'v_apc', 'v_tank', 'v_tankdown', 'v_mine', 'v_minetank', 'v_mineheli', 'v_minedown', 'v_theirsdown', 'v_gunship', 'v_aagun', 'airwarn', 'a_first', 'a_found', 'a_down', 'a_mine', 'a_blind', 'a_catch', 'g1', 'g2', 'g3', 'g4', 's_crackdown', 'c_crackdown', 's_night', 'c_night', 's_guard', 'c_guard', 's_blockade', 'c_blockade', 's_broom', 'c_broom', 's_armour', 'c_armour', 'low50', 'floor', 'air', 'air50', 'air15', 'weak', 'offair', 'heard', 'p_near', 'p_lot', 'p_doors', 'p_him', 'p_home']) delete said[id]; S.say('won', .4); heir = next;
     G.bus.emit('story:fall', { regime: old, next }); G.bus.emit('medal', { name: 'Regime change' });
   }
 
@@ -219,6 +220,7 @@ export function createStory(G) {
   on('camp:clear', ({ level = 1, town }) => { if (!town) S.say((G.state.camps | 0) >= 3 ? 'camp3' : 'camp', 3); S.shake(1.6 + level * 1.2); });
   on('enemy:kill', ({ enemy }) => { if (enemy?.def?.boss) { S.say('dredged', 3); S.shake(3); } });
   on('player:die', () => S.say('died', .8));
+  on('wave:start', () => { if (G.palace?.active && Math.hypot(G.player.pos.x, G.player.pos.z) > 300) S.say('p_home', 2); });
   on('core:hurt', () => { if (G.time.now - hurtAt > 60) S.say('core'); hurtAt = G.time.now; });
   on('power:low', () => S.say('power', 1)); on('research:done', ({ id }) => { if (LINES[id]) S.say(id, 1.5); else S.say('research', 2); });
   on('finale:stage', ({ stage }) => { if (stage >= 3) S.say('up', 1); }); on('finale:start', () => { queue = []; S.say('air', 1.5); }); on('finale:off', ({ why }) => { if (why === 'lost') S.say('offair', 1); if (why === 'heard') { queue = []; S.say('heard', 1.5); } }); on('palace:stage', ({ stage, n }) => { S.say(['', '', n > 1 ? 'p_lot' : 'p_near', 'p_doors', 'p_him'][stage], .5); });

@@ -103,7 +103,7 @@ export function createArty(G) {
   const gunsAt = q => { if (q.town) return 0; const l = round(q.level ?? 1), h = [...String(q.id)].reduce((n, k) => (n * 33 + k.charCodeAt(0)) >>> 0, 11) % 100; return l >= 4 || l >= 3 && h < 65 ? 1 : 0; };
   function survey() { // which camps have a gun just now: the nearest few that would keep one and can reach you
     const K = core(), T = A.theirs, Q = G.enemies.squads; for (const [id, q] of bats) { const camp = G.world.posts(q.x, q.z, 6).find(p => p.id === id); if (!camp?.camp || Q.cleared.has(id)) { if (q.hp > 0 && q.n) emit('arty:down', { x: q.x, z: q.z, how: 'camp' }); bats.delete(id); } else if (q.hp <= 0 && S.time > q.back) { bats.delete(id); } }
-    if (!allowed() || G.finale?.on || G.palace?.active || [...bats.values()].filter(q => q.hp > 0).length >= T.most) return;
+    if (!allowed() || G.finale?.on || [...bats.values()].filter(q => q.hp > 0).length >= T.most) return;
     const L = G.world.posts(K.x, K.z, T.range).filter(q => q.camp && !Q.cleared.has(q.id) && !bats.has(q.id) && gunsAt(q) && hypot(q.x - K.x, q.z - K.z) > 120).sort((p, q) => hypot(p.x - K.x, p.z - K.z) - hypot(q.x - K.x, q.z - K.z)); const q = L[0]; if (!q || Q.camps.has(q.id)) return;
     bats.set(q.id, { id: q.id, x: q.x, z: q.z, hp: T.hp, n: 0, next: S.time + T.first[0] + rnd() * T.first[1], back: 0, r: 0, ex: 0, ez: 0, tgt: null, e: null });
   }

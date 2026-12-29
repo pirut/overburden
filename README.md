@@ -172,7 +172,7 @@ New games have towns. A saved game keeps the map it started with.
 
 Vantopol is about a kilometre from home and marked on the map from the start. Games saved before there was a capital get one too, somewhere you have built nothing. It is a city with a square twice the usual size, a statue to match, and the palace at the far end of it.
 
-The doors stay shut until the broadcast is over. After that nobody attacks your base any more, because everyone he has left is standing in front of his house.
+The doors stay shut until the broadcast is over. The best he has left are standing in front of his house. The rest keep attacking your base while you are there, on the usual schedule, and with nobody at home the ones who get in do not leave by themselves. If the core falls you have lost, so fill the autoguns before you go. The sign in the corner says how it is going at home.
 
 1. **The square.** Three lots of the Presidential Guard come out of the wings, with an armoured car and then a tank, and there are rifles at the windows and on the balcony. Get hit and you come back at the edge of the square, not at home, with a few boxes of ammunition. If everybody leaves, they take it back, and you go on from the lot you had reached.
 2. **The hall.** When the last of them is down the front doors go. The hall has men behind the pillars, on the stairs and along the gallery. Some of them come for you if you wait too long.

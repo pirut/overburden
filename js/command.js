@@ -179,7 +179,7 @@ export function createCommand(G) {
     if ((patrolT -= dt) <= 0) { patrolT = 7; if (groups.filter(g => g.kind === 'patrol').length < K.patrols) patrol(); }
     if ((convoyT -= dt) <= 0) convoyT = S.wave < 1 ? 20 : groups.filter(g => g.kind === 'convoy').length < 3 && sendConvoy() ? K.convoy * (G.mods.convoyGap ?? 1) * gap() * (.8 + rnd() * .4) : 15;
     if (K.raid && calm && (raidT -= dt) <= 0) { raidT = 5; const k = known.find(k => S.time > k.at); if (k && groups.filter(g => g.kind === 'raid').length < (level > 2 ? 2 : 1) && visit(k)) raidT = 45; }
-    if (K.hunt) { const p = players().find(q => home(q.pos) > 95); away = p ? away + dt : max(0, away - dt * 2); huntT -= dt; if (p && away > 25 && huntT <= 0 && !groups.some(g => g.kind === 'hunt' || g.kind === 'backup')) { huntT = K.hunt * gap(); send('hunt', 4, p, null, 12); emit('hunt:warn', {}); say('c_hunt'); } }
+    if (K.hunt && !(G.palace?.stage > 1)) { const p = players().find(q => home(q.pos) > 95); away = p ? away + dt : max(0, away - dt * 2); huntT -= dt; if (p && away > 25 && huntT <= 0 && !groups.some(g => g.kind === 'hunt' || g.kind === 'backup')) { huntT = K.hunt * gap(); send('hunt', 4, p, null, 12); emit('hunt:warn', {}); say('c_hunt'); } }
   }
   function patrol() { // camp to camp, towards the noise, or out past something of yours
     const c = core(), all = standing(c.x, c.z, 720); if (all.length < 2) return; for (let i = 0; i < 6; i++) { const a = all[rnd() * min(all.length, 8) | 0], e = lone.length && rnd() < .5 ? lone[rnd() * lone.length | 0] : null, b = e ? { x: e.cx, z: e.cz } : rnd() < .35 ? null : all[rnd() * min(all.length, 8) | 0]; if (a === b) continue; let path = e ? nearest(e.cx, e.cz) : b ? G.world.roadPath(a.x, a.z, b.x, b.z, 120) : G.world.roadPath(a.x, a.z, c.x, c.z, 120); if (e && path) { const k = path.findIndex(p => hypot(p[0] - e.cx, p[1] - e.cz) < 34); if (k > 0) path = path.slice(0, k); } if (!path || path.length < 8) continue; const g = group('patrol', path, crew('patrol', L().size)); g.s = rnd() * g.len * (e ? .4 : 1); if (distP(point(g, g.s).x, out.z) < C.near + 30) { groups.pop(); continue; } return; }
@@ -196,7 +196,7 @@ export function createCommand(G) {
     pack: () => ({ l: level, f: round(M.thick * 100) / 100, n: round(hear), c: fed.length, k: known.map(k => ({ x: round(k.x), z: round(k.z), type: k.type })), m: movers().map(g => ({ ...g, x: round(g.x), z: round(g.z), a: round(g.a * 100) / 100 })), t: G.convoys.pack(), w: M.lessons }), sync(d) { shadow = d; G.convoys.sync(d?.t); },
     serialize: () => ({ level, file: round(file * 10) / 10, told, known: known.map(k => ({ ...k, at: round(k.at - S.time) })) }), load(d) { if (!d) return; level = clamp(d.level | 0, 0, C.levels.length - 1); file = +d.file || 0; told = { ...d.told }; known = (d.known ?? []).map(k => ({ ...k, at: k.at + S.time })); },
     reset() { level = file = 0; groups = []; known = []; since = new Map(); shadow = null; fed = []; lone = []; hear = 150; t = slow = helpT = away = 0; raidT = 60; huntT = 90; patrolT = 5; convoyT = 40; told = {}; by = { player: 0, turret: 0, mine: 0 }; G.convoys?.reset(); },
-    update(dt) { if (dt <= 0 || S.mode !== 'play' || G.auth === false || G.enemies.ready === false) return; t += dt; if (t < .25) return; const d = t; t = 0; if (!G.finale?.on && !G.palace?.active) think(d); },
+    update(dt) { if (dt <= 0 || S.mode !== 'play' || G.auth === false || G.enemies.ready === false) return; t += dt; if (t < .25) return; const d = t; t = 0; if (!G.finale?.on) think(d); },
   };
   M.reset(); return M;
 }

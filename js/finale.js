@@ -95,7 +95,7 @@ export function createFinale(G) {
         ['guard', 'Beat the Presidential Guard', G.waves.beaten('guard') || !!G.palace?.active, G.waves.next?.set === 'guard' ? 'They are next' : 'They come after the last order'],
         ['mast', 'Build the transmitter', stage >= END && !!e || !!G.palace?.active, e && stage < END ? `${C.stages[stage].name} ${Math.floor(done() * 100)}%, stage ${stage + 1} of ${END}` : ''],
         ['air', `Stay on the air until ${hold()}%`, !!G.palace?.active, on ? `${grip}% left` : ''],
-        ...(hold() ? [['palace', `Take the palace in ${G.palace.where.name}`, false, G.palace.active ? ['', 'Everybody he has left is there', 'The square', 'Inside', 'He has a pen'][G.palace.stage] : 'He will want to hear it in person']] : []),
+        ...(hold() ? [['palace', `Take the palace in ${G.palace.where.name}`, false, G.palace.active ? ['', 'The best he has left are there', 'The square', 'Inside', 'He has a pen'][G.palace.stage] : 'He will want to hear it in person']] : []),
       ]; let cur = false; return steps.map(([id, text, ok, note]) => { const now = !ok && !cur; if (now) cur = true; return { id, text, done: ok, now, note: ok ? '' : note }; });
     },
     state: () => ({ stage, parts, on: on ? 1 : 0, won, lacks }), apply(d) { if (!d) return; if (d.on && !on) seenPct = 101; stage = clamp(d.stage | 0, 0, END); parts = d.parts ?? {}; on = !!d.on; won = d.won | 0; lacks = d.lacks in ITEMS ? d.lacks : ''; },
