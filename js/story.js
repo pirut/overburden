@@ -192,7 +192,7 @@ export function createStory(G) {
     serialize: () => ({ ...st, said }), load(o) { if (!o) return; st = { n: Math.max(1, o.n | 0), stability: Math.min(100, Math.max(0, +o.stability || 0)) }; said = { ...o.said }; },
     reset() { heir = null; st = { n: 1, stability: 100 }; said = {}; queue = []; t = gap = 0; show(box, false); },
     update(dt) {
-      if (!solo()) { show(box, false); return; } if (t > 0) { t -= dt; cls(box, 'out', t < .4); if (t <= 0) { show(box, false); gap = 1.2; } return; }
+      if (!solo()) { show(box, false); return; } if (G.ui?.loud) return; if (t > 0) { t -= dt; cls(box, 'out', t < .4); if (t <= 0) { show(box, false); gap = 1.2; } return; }
       if ((gap -= dt) > 0 || !queue.length || queue[0].at > G.time.now) return; const q = queue.shift(); text(who, q.who ?? 'Control'); cls(box, 'state', q.who); text(line, q.text); show(box, true); cls(box, 'out', false); t = 2.6 + q.text.length * .048; G.audio?.play?.('radio', { vol: .5 });
     },
   };

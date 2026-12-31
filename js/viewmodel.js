@@ -21,9 +21,9 @@ export function createViewmodel(G) {
 
   // ---- models ------------------------------------------------------------------------------
   function add(id, fit) {
-    const rig = gunRig(id, fit), mat = gunMaterial(), mesh = rig.skinned(mat), D = gunData(id, fit), holder = new THREE.Group(); const occ = occupancy(mesh.geometry); mat.userData.uOcc.value = occ.tex; mat.userData.uOccMin.value = occ.min; mat.userData.uOccSize.value = occ.size;
+    const rig = gunRig(id, fit), mat = gunMaterial(), mesh = rig.skinned(mat), D = gunData(id, fit), holder = new THREE.Group(); const occ = occupancy(mesh.geometry, rig.range('cover')); mat.userData.uLid.value.x = mesh.skeleton.bones.findIndex(b => b.name === 'cover'); mat.userData.uOcc.value = occ.tex; mat.userData.uOccMin.value = occ.min; mat.userData.uOccSize.value = occ.size;
     mesh.castShadow = mesh.receiveShadow = true; holder.add(mesh); holder.visible = false; root.add(holder); const g = { id, holder, mesh, mat, occ, B: mesh.userData.bones, D, V: VIEW[id] };
-    if (D.lens) { const L = D.lens, s = new THREE.Shape(rrect(L.w, L.h, L.r, 0, 0, L.kind === 3 ? 12 : 5).map(p => new THREE.Vector2(p[0] * MM, p[1] * MM))), geo = new THREE.ShapeGeometry(s), uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / (L.w * MM) + .5, uv.getY(i) / (L.h * MM) + .5); g.lens = new THREE.Mesh(geo, lensMaterial(L.kind, L.color)); g.lens.position.set(L.at[0] * MM, L.at[1] * MM, -L.at[2] * MM); g.lens.rotation.x = -.06; g.lens.renderOrder = 5; holder.add(g.lens); if (L.kind > 2) { g.mask = new THREE.Mesh(geo, HIDE); g.mask.position.copy(g.lens.position); g.mask.position.z -= .004; g.mask.scale.setScalar(1.03); g.mask.renderOrder = -9; g.mask.visible = false; holder.add(g.mask); } } // through a scope you do not see your own barrel
+    if (D.lens) { const L = D.lens, s = new THREE.Shape(rrect(L.w, L.h, L.r, 0, 0, L.kind === 3 ? 12 : 5).map(p => new THREE.Vector2(p[0] * MM, p[1] * MM))), geo = new THREE.ShapeGeometry(s), uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / (L.w * MM) + .5, uv.getY(i) / (L.h * MM) + .5); g.lens = new THREE.Mesh(geo, lensMaterial(L.kind, L.color)); g.lens.position.set(L.at[0] * MM, L.at[1] * MM, -L.at[2] * MM); g.lens.rotation.x = -.06; g.lens.renderOrder = 5; holder.add(g.lens); if (L.rear != null) { g.pane = new THREE.Mesh(geo, lensMaterial(L.kind, L.color)); g.pane.material.uniforms.uOn.value = 0; g.pane.position.copy(g.lens.position); g.pane.position.z = -L.rear * MM; g.pane.renderOrder = 6; holder.add(g.pane); } if (L.kind > 2) { g.mask = new THREE.Mesh(geo, HIDE); g.mask.position.copy(g.lens.position); g.mask.position.z -= .004; g.mask.scale.setScalar(1.03); g.mask.renderOrder = -9; g.mask.visible = false; holder.add(g.mask); } } // through a scope you do not see your own barrel
     guns.set(id, g); return g;
   }
   for (const id of GUN_IDS) add(id); add('tool');
@@ -67,7 +67,7 @@ export function createViewmodel(G) {
     get current() { return cur?.id; }, get fov() { return fovNow; },
     // The same gun with other parts on it. fit = {slot: part}; the old model goes.
     refit(id, fit) {
-      const old = guns.get(id), key = JSON.stringify(fit ?? {}); if (!old || old.fitKey === key) return; const was = cur === old; root.remove(old.holder); old.mesh.geometry.dispose(); old.mesh.skeleton.dispose(); old.mat.dispose(); old.occ.tex.dispose(); if (old.lens) { old.lens.geometry.dispose(); old.lens.material.dispose(); }
+      const old = guns.get(id), key = JSON.stringify(fit ?? {}); if (!old || old.fitKey === key) return; const was = cur === old; root.remove(old.holder); old.mesh.geometry.dispose(); old.mesh.skeleton.dispose(); old.mat.dispose(); old.occ.tex.dispose(); if (old.lens) { old.lens.geometry.dispose(); old.lens.material.dispose(); old.pane?.material.dispose(); }
       const g = add(id, fit); g.fitKey = key; if (was) { cur = null; M.show(id); }
     },
     // Where a fitted laser starts, in main-camera space like muzzle(). False if there is none.
@@ -137,7 +137,7 @@ export function createViewmodel(G) {
         const sh = A.shell; let vis = 0; if (sh?.phase === 'load') { track(W.shell.p, sh.k, m6); setBone(g.B.shell, m6[0], m6[1], m6[2], m6[3], m6[4], m6[5]); vis = sh.k > W.shell.show[0] && sh.k < W.shell.show[1] ? 1 : 0; lh = between(W.shell.l, sh.k, seg); if (sh.k > .55 && sh.k < .8) { pos.y += 5 * Math.sin((sh.k - .55) / .25 * PI); rot.x += 1.6 * Math.sin((sh.k - .55) / .25 * PI); } } else if (sh) { lh = seg; seg.a = sh.phase === 'in' ? 'fore' : 'saddle'; seg.b = sh.phase === 'in' ? 'saddle' : 'fore'; seg.k = smoothstep(sh.k, 0, 1); } g.B.shell.scale.setScalar(vis || 1e-5);
       }
       if (g.B.pump) setBone(g.B.pump, 0, 0, -W.pumpTravel * pump);
-      if (g.B.bolt) setBone(g.B.bolt, 0, 0, -W.bolt * bolt, 0, 0, turn * 58); if (g.B.slide) setBone(g.B.slide, 0, 0, -W.bolt * bolt); if (g.B.hammer) g.B.hammer.rotation.x = rad(-38 * Math.min(1, bolt * 2)); if (g.B.cover) g.B.cover.rotation.x = rad(-56 * cover);
+      if (g.B.bolt) setBone(g.B.bolt, 0, 0, -W.bolt * bolt, 0, 0, turn * 58); if (g.B.slide) setBone(g.B.slide, 0, 0, -W.bolt * bolt); if (g.B.hammer) g.B.hammer.rotation.x = rad(-38 * Math.min(1, bolt * 2)); if (g.B.cover) { g.B.cover.rotation.x = rad(-56 * cover); g.mat.userData.uLid.value.y = smoothstep(cover, 0, .35); }
       if (g.B.mag) setBone(g.B.mag, m6[0] * +magOn, m6[1] * +magOn, m6[2] * +magOn, m6[3] * +magOn, m6[4] * +magOn, m6[5] * +magOn); if (g.B.mag) g.B.mag.scale.setScalar(T?.free && R.k > T.drop && R.k < T.back ? 1e-5 : 1); // between falling out and the next one coming up it is a prop on the ground (fx.magazine)
       if (g.B.rocket) { if (magOn) { setBone(g.B.rocket, m6[0], m6[1], m6[2], m6[3], m6[4], m6[5]); g.B.rocket.scale.setScalar(1); } else { setBone(g.B.rocket, 0, 0, 0); g.B.rocket.scale.setScalar(A.mag > 0 ? 1 : 1e-5); } }
       if (g.B.belt) { // the belt feeds one link per shot; an empty gun shows none until the new box is in hand
@@ -166,7 +166,7 @@ export function createViewmodel(G) {
       for (const id in props) { const p = props[id]; p.visible = p === prop && act > .3; if (!p.visible || id === 'knife') continue; p.quaternion.copy(wq); v.set(.043, 0, -.086).applyQuaternion(wq); p.position.copy(wp).add(v); }
 
       // -- glass, hologram
-      if (g.lens) { g.lens.material.uniforms.uInv.value.makeRotationFromQuaternion(q0.copy(g.holder.quaternion).invert()); g.lens.material.uniforms.uSize.value = lerp(1.25, 1, a); if (g.mask) g.mask.visible = a > .55; }
+      if (g.lens) { g.lens.material.uniforms.uInv.value.makeRotationFromQuaternion(q0.copy(g.holder.quaternion).invert()); g.lens.material.uniforms.uSize.value = lerp(1.25, 1, a); if (g.mask) g.mask.visible = a > .55; const sky = skyFill ??= G.vmScene.children.find(c => c.isHemisphereLight); if (sky) for (const q of [g.lens, g.pane]) if (q) { q.material.uniforms.uSky.value.copy(sky.color).multiplyScalar(sky.intensity * .17); q.material.uniforms.uInv.value.copy(g.lens.material.uniforms.uInv.value); } }
       if (tool) hologram(dt, A);
       armMat.userData.uToGun.value.copy(g.holder.matrix).invert();
 
@@ -184,6 +184,7 @@ export function createViewmodel(G) {
     const [w, d] = def?.size ?? [1, 1], h = Math.min(def?.height ?? 1, 5), s = .046 / Math.max(w, d, h * .8); holo.scale.set(w * s, Math.max(.004, h * s) * smoothstep(A.tool, .4, 1), d * s); holo.position.set(0, .134 + holo.scale.y / 2 + Math.sin(clock * 1.7) * .0015, -.15); holo.rotation.y = clock * .7; holo.visible = A.tool > .4;
   }
 
+  let skyFill = null;
   function lights(dt, A) {
     const P = G.player, ws = G.world?.sun; camQ.setFromEuler(eul.set(P.pitch ?? 0, P.yaw ?? 0, 0, 'YXZ'));
     if (ws?.isLight) { sunDir.copy(ws.position).sub(ws.target?.position ?? v.set(0, 0, 0)).normalize(); sun.color.copy(ws.color); }

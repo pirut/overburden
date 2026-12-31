@@ -111,6 +111,8 @@ export class GunKit extends Kit {
   // One merged, unskinned geometry in the bind pose.
   merged() { const g = this.geometry(), s = g.attributes.aSurf.array; for (let i = 2; i < s.length; i += 4) if (s[i] < 0) s[i] = 0; return g; }
   // SkinnedMesh with one bone per moving part. mesh.userData.bones[name].
+  // Which vertices belong to a moving part, as [from, to].
+  range(name) { const out = []; let i = 0; for (const p of this.parts) { const c = p.raw.pos.length / 3; if (p.bone === name) out.push([i, i + c]); i += c; } return out; }
   skinned(material) {
     const g = this.geometry(), names = [...this.bones.keys()], n = g.attributes.position.count, I = new Uint16Array(n * 4), W = new Float32Array(n * 4); let i = 0;
     for (const p of this.parts) {
@@ -130,11 +132,12 @@ export class GunKit extends Kit {
 
 // Voxel shell of a geometry as a mipmapped 3D texture; the gun shader cone-traces it for contact shading.
 const VOX = .004;
-export function occupancy(geo) {
+// skip = [[from, to]] in vertices: parts that swing away from the rest (a feed cover) and would leave their shadow behind.
+export function occupancy(geo, skip = []) {
   const P = geo.attributes.position.array; geo.computeBoundingBox(); const bb = geo.boundingBox, pad = .024, min = bb.min.clone().subScalar(pad), size = bb.max.clone().addScalar(pad).sub(min);
   const nx = Math.min(256, Math.ceil(size.x / VOX / 8) * 8), ny = Math.min(256, Math.ceil(size.y / VOX / 8) * 8), nz = Math.min(384, Math.ceil(size.z / VOX / 8) * 8), d = new Uint8Array(nx * ny * nz); size.set(nx * VOX, ny * VOX, nz * VOX);
   for (let i = 0; i < P.length; i += 9) {
-    const ax = P[i], ay = P[i + 1], az = P[i + 2], ux = P[i + 3] - ax, uy = P[i + 4] - ay, uz = P[i + 5] - az, vx = P[i + 6] - ax, vy = P[i + 7] - ay, vz = P[i + 8] - az;
+    if (skip.some(([a, b]) => i >= a * 3 && i < b * 3)) continue; const ax = P[i], ay = P[i + 1], az = P[i + 2], ux = P[i + 3] - ax, uy = P[i + 4] - ay, uz = P[i + 5] - az, vx = P[i + 6] - ax, vy = P[i + 7] - ay, vz = P[i + 8] - az;
     const s = Math.max(1, Math.ceil(Math.max(Math.hypot(ux, uy, uz), Math.hypot(vx, vy, vz), Math.hypot(ux - vx, uy - vy, uz - vz)) / (VOX * .7)));
     for (let a = 0; a <= s; a++) for (let b = 0; b <= s - a; b++) { const p = a / s, q = b / s, x = (ax + ux * p + vx * q - min.x) / VOX | 0, y = (ay + uy * p + vy * q - min.y) / VOX | 0, z = (az + uz * p + vz * q - min.z) / VOX | 0; if (x < nx && y < ny && z < nz) d[x + nx * (y + ny * z)] = 255; }
   }
@@ -146,19 +149,23 @@ export function occupancy(geo) {
    (parts authored with a negative e) and optional cloth weave. Uniforms are in material.userData. */
 export function gunMaterial({ occ = null, arms = false, ...o } = {}) {
   const mt = hullMaterial({ scale: 5, grime: .16, unique: true, wearColor: 0x8d8f90, ...o }), base = mt.onBeforeCompile, u = mt.userData;
-  Object.assign(u, { uOcc: { value: occ?.tex ?? null }, uOccMin: { value: occ?.min ?? new THREE.Vector3() }, uOccSize: { value: occ?.size ?? new THREE.Vector3(1, 1, 1) }, uHeat: { value: 0 }, uToGun: { value: new THREE.Matrix4() }, uDust: { value: new THREE.Color(0x6a6154) } });
+  Object.assign(u, { uOcc: { value: occ?.tex ?? null }, uOccMin: { value: occ?.min ?? new THREE.Vector3() }, uOccSize: { value: occ?.size ?? new THREE.Vector3(1, 1, 1) }, uHeat: { value: 0 }, uLid: { value: new THREE.Vector2(-1, 0) }, uToGun: { value: new THREE.Matrix4() }, uDust: { value: new THREE.Color(0x6a6154) } });
   const swap = (sh, a, b) => { if (!sh.fragmentShader.includes(a)) console.warn('[gun material] kit.js changed:', a.slice(0, 40)); sh.fragmentShader = sh.fragmentShader.replace(a, b); };
   mt.onBeforeCompile = sh => {
     base(sh);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
-      uniform mat4 uToGun; varying vec3 vGP, vGN;`).replace('#include <project_vertex>', `#include <project_vertex>
-      ${arms ? 'vGP = (uToGun * modelMatrix * vec4(transformed, 1.)).xyz; vGN = mat3(uToGun) * mat3(modelMatrix) * objectNormal;' : 'vGP = position; vGN = normal;'}`);
+      uniform mat4 uToGun; uniform vec2 uLid; varying vec3 vGP, vGN; varying float vLid;`).replace('#include <project_vertex>', `#include <project_vertex>
+      ${arms ? 'vGP = (uToGun * modelMatrix * vec4(transformed, 1.)).xyz; vGN = mat3(uToGun) * mat3(modelMatrix) * objectNormal;' : 'vGP = position; vGN = normal;'}
+      vLid = 0.;
+      #ifdef USE_SKINNING
+      vLid = uLid.y * step(abs(skinIndex.x - uLid.x), .5); // an open lid is out in the light
+      #endif`);
     swap(sh, '#include <common>', `#include <common>
-      varying vec3 vGP, vGN; uniform sampler3D uOcc; uniform vec3 uOccMin, uOccSize, uDust; uniform float uHeat; float gAO, gPoly, gCloth;
+      varying vec3 vGP, vGN; varying float vLid; uniform sampler3D uOcc; uniform vec3 uOccMin, uOccSize, uDust; uniform float uHeat; float gAO, gPoly, gCloth;
       float occAt(vec3 p, float lod) { vec3 q = (p - uOccMin) / uOccSize; vec3 e = step(vec3(0.), q) * step(q, vec3(1.)); return textureLod(uOcc, q, lod).r * e.x * e.y * e.z; }
       float gunAO() { vec3 n = normalize(vGN); float o = 0.;
         o += max(0., occAt(vGP + n * .0055, 0.) - ${arms ? '.05' : '.18'}) * .55; o += max(0., occAt(vGP + n * .011, 1.) - ${arms ? '.0' : '.12'}) * .6; o += max(0., occAt(vGP + n * .022, 2.) - ${arms ? '.0' : '.08'}) * .8; o += max(0., occAt(vGP + n * .042, 3.) - .03) * .9;
-        return clamp(1. - o * 1.15, .1, 1.); }`);
+        return mix(clamp(1. - o * 1.15, .1, 1.), .92, vLid); }`);
     // a face the sun only just reaches gets no sun at all: that close, its shadow map can only draw noise there
     swap(sh, '#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace(/(directLight\.color \*= \( directLight\.visible && receiveShadow \) \? getShadow\( directionalShadowMap[^;]*;)/, '$1 directLight.color *= smoothstep(.03, .3, dot(nonPerturbedNormal, directLight.direction));'));
     // hairline scratches live in the gloss, not in the relief
@@ -172,7 +179,7 @@ export function gunMaterial({ occ = null, arms = false, ...o } = {}) {
     swap(sh, '#include <aomap_fragment>', `reflectedLight.indirectDiffuse *= gAO; reflectedLight.indirectSpecular *= mix(gAO, gAO * gAO, .6); reflectedLight.directDiffuse *= mix(1., gAO, .45); reflectedLight.directSpecular *= mix(1., gAO, .7);`);
     swap(sh, 'vColor.rgb * vSurf.z * uGlow', 'vColor.rgb * max(0., vSurf.z) * uGlow + (vSurf.z < 0. ? vec3(1., .13, .02) * uHeat * uHeat * -vSurf.z * .5 : vec3(0.))');
   };
-  mt.customProgramCacheKey = () => 'gunvm3' + (arms ? 'A' : 'G'); return mt;
+  mt.customProgramCacheKey = () => 'gunvm4' + (arms ? 'A' : 'G'); return mt;
 }
 
 // Red-dot / holo lens. The mark is drawn by view direction in gun space, like a real collimated sight:
@@ -180,10 +187,10 @@ export function gunMaterial({ occ = null, arms = false, ...o } = {}) {
 export function lensMaterial(kind = 0, color = 0xff3a1c) {
   return new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendEquation: THREE.AddEquation,
-    uniforms: { uColor: { value: new THREE.Color(color) }, uKind: { value: kind }, uOn: { value: 1 }, uInv: { value: new THREE.Matrix4() }, uSize: { value: 1 }, uTint: { value: new THREE.Color(0x4a5560) } },
+    uniforms: { uColor: { value: new THREE.Color(color) }, uKind: { value: kind }, uOn: { value: 1 }, uInv: { value: new THREE.Matrix4() }, uSize: { value: 1 }, uTint: { value: new THREE.Color(0x4a5560) }, uSky: { value: new THREE.Color(0) } },
     vertexShader: `varying vec3 vP; varying vec2 vUv; uniform mat4 uInv; void main() { vUv = uv; vec4 w = modelMatrix * vec4(position, 1.); vP = (uInv * vec4(w.xyz, 0.)).xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
     // uInv rotates camera-space directions into gun space; the camera is the origin of the gun scene.
-    fragmentShader: `varying vec3 vP; varying vec2 vUv; uniform vec3 uColor, uTint; uniform float uKind, uOn, uSize;
+    fragmentShader: `varying vec3 vP; varying vec2 vUv; uniform vec3 uColor, uTint, uSky; uniform float uKind, uOn, uSize;
       float seg(vec2 p, vec2 a, vec2 b, float w) { vec2 q = p - a, d = b - a; float h = clamp(dot(q, d) / dot(d, d), 0., 1.); return 1. - smoothstep(w * .6, w * 1.4, length(q - d * h)); }
       float ring(vec2 p, float r, float w) { return 1. - smoothstep(w * .6, w * 1.4, abs(length(p) - r)); }
       void main() {
@@ -196,6 +203,7 @@ export function lensMaterial(kind = 0, color = 0xff3a1c) {
           for (float i = 1.; i < 5.; i++) m += seg(a, vec2(-1. + i * .15, -i), vec2(1. - i * .15, -i), .05); m += ring(a, 4.6, .05) * .5; }
         float edge = smoothstep(.62, 1., length(vUv * 2. - 1.)); vec3 c = uColor * (m * 5. + g) * uOn; float al = .05 + edge * .16;
         c += uTint * (.05 + edge * .22 + smoothstep(.5, 0., abs(vUv.x - vUv.y * .5 - .3)) * .06);
+        float gz = 1. - abs(normalize(vP).z), re = smoothstep(.03, .26, gz); c += uSky * vec3(.7, .9, 1.1) * re * (.35 + .65 * smoothstep(.2, .95, vUv.y + (vUv.x - .5) * .6)); al += re * .34; // seen from the side, coated glass gives back the sky instead of the dark tube behind it
         gl_FragColor = vec4(c, clamp(al + m * .85 * uOn, 0., 1.));
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

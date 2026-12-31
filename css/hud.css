@@ -128,13 +128,17 @@
 /* bottom centre: prompt and build bar */
 .bc{position:absolute;left:50%;bottom:1.3rem;transform:translateX(-50%);width:max-content;max-width:calc(100vw - 2*var(--edge));display:flex;flex-direction:column;align-items:center;gap:.7rem}
 .prompt{position:relative;display:flex;align-items:center;gap:.6rem;padding:.42rem .85rem .42rem .5rem;font-weight:600;font-size:1.02rem;margin-bottom:9.5vh} .pp{display:inline-flex;align-items:center;gap:.5rem} .pp+.pp{margin-left:.7rem} .prompt .fill{position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--orange)}
-.hud[data-build] .prompt{margin-bottom:.2rem}
+.hud[data-build] .prompt{margin-bottom:.2rem} #ui:not(.touch):not(.padded) .hud[data-build] .health{grid-template-columns:auto auto 9rem}
 .lookhint{padding:.5rem 1rem;font-weight:650;margin-bottom:12vh}
 .build{display:none;flex-direction:column;align-items:center;gap:.4rem}
 .hud[data-build] .build{display:flex}
 .tools{display:flex;flex-wrap:wrap;justify-content:center;gap:.35rem .4rem;max-width:calc(100vw - 4rem)} .touch .tools{flex-wrap:nowrap;justify-content:flex-start;max-width:calc(100vw - 2*var(--edge));overflow-x:auto;scrollbar-width:none}
+.dock{display:flex;flex-direction:column;align-items:center;gap:.3rem;max-width:100%}
+.tabs{display:flex;padding:.2rem} #ui .tab{display:flex;align-items:baseline;gap:.45rem;padding:.42rem .85rem .46rem;font-weight:650;font-size:1.02rem;line-height:1.1;color:var(--dim);pointer-events:none;white-space:nowrap} .tab small{font-size:.8rem;font-weight:600;opacity:.75;word-spacing:.12em} #ui .tab.on{background:var(--bone);color:var(--ink)}
+.hud[data-view=tactical] .tab{pointer-events:auto!important} #ui .hud[data-view=tactical] .tab:hover:not(.on){color:var(--bone);background:rgba(228,223,210,.14)} :is(.touch,.padded) .tabs{display:none}
+#ui:not(.touch):not(.padded) .grp:not(.cur){display:none} #ui:not(.touch):not(.padded) .gl{display:none}
 .grp{padding:.3rem .35rem .35rem;flex:none} .gl{display:block;font-size:.88rem;font-weight:600;color:var(--dim);line-height:1.2;padding:0 .2rem .2rem} .gr{display:flex;gap:.2rem}
-#ui .tool{position:relative;width:3.35rem;height:3.35rem;background:rgba(228,223,210,.09);pointer-events:none}
+#ui .tool{position:relative;width:4.5rem;height:4.5rem;background:rgba(228,223,210,.09);pointer-events:none}
 .tool .ico{position:absolute;inset:.2rem} .tool .ic.flat{font-size:2.6rem;color:var(--bone)}
 .tool kbd{position:absolute;left:.28rem;top:.14rem;font:700 .88rem/1.1 var(--body);color:var(--bone);text-shadow:0 0 3px #000,0 0 3px #000}
 .tool .lk{position:absolute;right:.25rem;bottom:.25rem;font-size:.95rem} .tool.locked .ico{opacity:.25} .tool.poor .ico{opacity:.5} .tool.poor::after{content:'';position:absolute;right:.3rem;top:.32rem;width:.55rem;height:.18rem;background:var(--bad)}
@@ -157,7 +161,7 @@
 .hud[data-view=tactical] .map{width:17.5rem;height:17.5rem;pointer-events:auto;cursor:pointer}
 #ui.touch .map{pointer-events:auto}
 .hud[data-view=tactical] .stockbar{position:absolute;display:flex;left:calc(var(--edge) + 18.4rem);right:calc(var(--edge) + 17.9rem);top:1.1rem}
-.pw{white-space:nowrap;display:flex;gap:.55rem;align-items:flex-start;padding:.55rem .9rem .5rem .7rem;border-right:1px solid var(--rule);min-width:10.4rem;font-weight:650;line-height:1.25} .pw>.g{color:var(--amber);font-size:1.15rem;margin-top:.12rem} .pw>div{flex:1} .pw .bar{margin:.28rem 0 .2rem} .pw .sub{font-weight:500;font-size:.88rem} .pw.bad{color:var(--bad)} .pw.bad .fill{background:var(--bad)} .pw.bad .sub{color:var(--bad)}
+.pw{flex:none;white-space:nowrap;display:flex;gap:.55rem;align-items:flex-start;padding:.55rem .9rem .5rem .7rem;border-right:1px solid var(--rule);min-width:10.4rem;font-weight:650;line-height:1.25} .pw>.g{color:var(--amber);font-size:1.15rem;margin-top:.12rem} .pw>div{flex:1} .pw .bar{margin:.28rem 0 .2rem} .pw .sub{font-weight:500;font-size:.88rem} .pw.bad{color:var(--bad)} .pw.bad .fill{background:var(--bad)} .pw.bad .sub{color:var(--bad)}
 .res{display:flex;flex-wrap:wrap;gap:.2rem 0;padding:.4rem .4rem .35rem} .cell{display:grid;grid-template-columns:auto auto;justify-content:start;align-items:center;gap:0 .35rem;width:5.35rem;padding:.12rem .4rem;line-height:1.2} .cell .it{font-size:1.25rem} .cell b{font-size:1.05rem} .cell>span:last-child{grid-column:1/-1;font-size:.88rem;color:var(--dim)} .cell .pos{color:var(--cool)!important} .cell .neg{color:var(--hot)!important}
 .hud[data-view=tactical] .tc{top:8.6rem} 
 .hud[data-build] .info{position:absolute;display:block;right:var(--edge);bottom:10.4rem;width:20.5rem;padding:.7rem .8rem .75rem}
@@ -178,7 +182,7 @@
 #ui[data-panel] .centre,#ui[data-panel=recipe] :is(.bcard,.bc,.cbr,.wave,.info),#ui[data-panel=box] :is(.bcard,.bc,.cbr,.wave,.info,.tl),#ui[data-panel=recipe] .tl{visibility:hidden}
 
 /* ---------------------------------------------------------------- narrower and shorter windows */
-@media (max-width:1700px){ #ui .tool{width:2.95rem;height:2.95rem} } @media (max-width:1380px){ #ui .tool{width:2.6rem;height:2.6rem} }
+#ui.padded .tool{width:3.35rem;height:3.35rem} @media (max-width:1700px){ #ui.padded .tool{width:2.95rem;height:2.95rem} } @media (max-width:1380px){ #ui.padded .tool{width:2.6rem;height:2.6rem} }
 
 /* ---------------------------------------------------------------- touch */
 .tctl{display:contents}
@@ -217,14 +221,15 @@
 .touch .squad{position:fixed;left:var(--edge);top:11.4rem;width:9rem} .touch .sq{width:9rem} .touch .boss{width:38vw} .touch .prompt{margin-bottom:5.6rem;padding-left:.85rem}
 .touch .bc{left:calc(var(--edge) + .2rem);right:var(--edge);transform:none;bottom:max(.5rem,env(safe-area-inset-bottom))} .touch .build{width:100%;align-items:flex-start} .touch .tools{max-width:100%;pointer-events:auto;touch-action:pan-x;overscroll-behavior:contain;-webkit-overflow-scrolling:touch} #ui.touch .tool{width:3.2rem;height:3.2rem;touch-action:pan-x}  .touch .bd,.touch .bf{display:none} .touch .hud[data-build] :is(.cbl,.cbr){display:none}
 .touch .obj{pointer-events:auto} .touch .obj .hint{display:none} .touch .obj.open .hint{display:block}
-@media (min-height:521px){.touch .hud[data-view=tactical] .stockbar{top:4.6rem} .touch .ttop{top:1.1rem} #ui.touch .radio{bottom:auto;top:4.8rem;transform:none;left:calc(var(--edge) + 12.9rem)} #ui.touch .hud[data-view=tactical]~.radio{top:9.8rem;left:calc(var(--edge) + 18.4rem)} #ui .tpad[data-m=tac] .ttop{left:calc(var(--edge) + 18.2rem)}}
+@media (min-height:521px){.touch .hud[data-view=tactical] .stockbar{top:4.6rem} .touch .ttop{top:1.1rem} #ui.touch .radio{bottom:auto;top:4.8rem;transform:none;max-width:min(44rem,64vw);left:calc(var(--edge) + 12.9rem)} #ui.touch .hud[data-view=tactical]~.radio{top:9.8rem;left:calc(var(--edge) + 18.4rem)} #ui .tpad[data-m=tac] .ttop{left:calc(var(--edge) + 18.2rem)}}
 @media (max-height:520px){
   .touch .bcard{bottom:auto;top:8.6rem;left:var(--edge);right:auto;transform:none;width:15rem;padding:.4rem .6rem .5rem}
   .ttop{left:calc(var(--edge) + 7.9rem)} .tl{top:.6rem;width:7.2rem} .map,.hud[data-view=tactical] .map{width:7.2rem;height:7.2rem} .obj{width:13.6rem;margin-top:.35rem;padding:.35rem .8rem .4rem .5rem} .obj.open{background:rgba(12,14,16,.78)} .hud[data-build] .obj:not(.open),.hud[data-sel] .obj{display:none}
   .map .mz{display:none}
   .wave{top:.6rem;width:13rem} .sign{padding:.35rem .5rem .4rem .35rem} .hud .tile{min-width:2.6rem;height:2.6rem;font-size:2rem;padding-top:.1rem} .hud .wb{font-size:1.35rem;margin:0} .sign .head{gap:.55rem} .sign>.bar{margin:.35rem 0 0} .gates:not(.home),.comp{display:none} #ui .early{margin-top:.3rem;min-height:1.7rem} .corebox{padding:.25rem .5rem}
-  .tc{top:3.8rem} .touch .tc{top:7.4rem} .hud .banner b{font-size:1.5rem} .banner{padding:.3rem 1rem .35rem} .pops{top:-4.6rem}
-  .hud[data-view=tactical] .stockbar{left:calc(var(--edge) + 7.9rem);right:calc(var(--edge) + 13.6rem);top:3.7rem;max-height:6rem;overflow:hidden} .pw{min-width:7.6rem;padding:.35rem .6rem} .pw .sub{display:none} .res{padding:.2rem} .cell{width:4.6rem;padding:.05rem .3rem} .hud[data-view=tactical] .tc{top:10rem}
+  .tc{top:3.8rem} .touch .tc{top:7.4rem} #ui.touch[data-loud] .tc{top:3.9rem} #ui.touch[data-loud] .radio{visibility:hidden} .touch .pops{left:5.6rem}
+  .touch .corebox{display:grid;grid-template-columns:1fr 1fr;gap:0 .7rem} .touch .corebox>:is(.core:first-child,.hunt){grid-column:1/-1} .touch .corebox .regime{margin-top:.15rem;grid-template-columns:1fr auto;gap:.3rem} .touch .corebox .regime>:is(.g,.bar){display:none!important} .touch .hud :is(.hear,.why2){display:none} .touch .hud[data-build] .corebox>:not(:first-child){display:none} .hud .banner b{font-size:1.5rem} .banner{padding:.3rem 1rem .35rem} .pops{top:-4.6rem}
+  .hud[data-view=tactical] .stockbar{left:calc(var(--edge) + 7.9rem);right:calc(var(--edge) + 13.6rem);top:3.7rem;max-height:6rem;overflow:hidden} .pw{min-width:7.6rem;padding:.35rem .6rem} .pw .sub{display:none} .res{padding:.2rem} .cell{width:4.3rem;padding:.05rem .25rem} .res{max-height:5.3rem;overflow:hidden} .hud[data-view=tactical] .tc{top:10rem}
   .hud[data-build] .info{bottom:6.4rem;right:calc(var(--edge) + 7.6rem);width:16rem;padding:.45rem .6rem} .ih .ico{width:2.4rem;height:2.4rem} .hud[data-build] .info .ib,.hud[data-sel] .info{display:none!important} .stat{margin-top:.35rem}
   .down .dt{font-size:1.4rem} .hud .down b{font-size:5rem;min-height:5rem} .infil{bottom:1.4rem} .hud .infil b{font-size:2.2rem}
 }
@@ -233,7 +238,7 @@
 @media (max-height:520px){#ui.touch .hud[data-build] .bcard{bottom:auto}} #ui.touch .hud .tools{max-width:100%} .touch .hud[data-build]:has(.bcard:not([hidden])) :is(.obj,.info){display:none!important}
 .touch .hud[data-build]~.radio,.touch .hud[data-build] .radio{left:calc(var(--edge) + 15.8rem)}
 /* Control on the radio, and who is still nominally in charge */
-.radio{position:absolute;left:50%;bottom:19vh;transform:translateX(-50%);max-width:min(44rem,64vw);padding:.5rem 1rem .55rem;background:rgba(12,14,16,.72);border-left:3px solid var(--orange);font-size:1.06rem;line-height:1.4;pointer-events:none;transition:opacity .35s}
+.radio{position:absolute;z-index:1;left:var(--edge);bottom:calc(2.4rem + var(--low,2.4rem));max-width:min(27rem,31vw);padding:.5rem 1rem .55rem;background:rgba(12,14,16,.72);border-left:3px solid var(--orange);font-size:1.06rem;line-height:1.4;pointer-events:none;transition:opacity .35s}
 .radio b{margin-right:.6rem;font-weight:700;color:var(--orange)} .radio.out{opacity:0}
 .regime{margin-top:.4rem;font-weight:550;opacity:.86} .regime .fill{background:var(--dim)}
 #ui .sheet.brief .body>p{max-width:58ch;margin:0 0 1.15rem;font-size:1.16rem;line-height:1.55} #ui .sheet.brief p.lead{font:600 1.55rem/1.35 var(--body);margin-bottom:1.5rem} #ui .sheet.brief p.note2{color:var(--dim);margin-bottom:1.6rem}
@@ -254,6 +259,7 @@
 .vbox{min-width:17rem;padding:.7rem .9rem .75rem;background:rgba(12,14,16,.72);border-left:3px solid var(--bone)} .vbox.low{border-left-color:var(--bad)} .vbox .vh{display:flex;justify-content:space-between;align-items:baseline;gap:1rem;margin-bottom:.35rem} .vbox .vh b{font-size:1.25rem;font-weight:750} .vbox .vg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:1.1rem;margin-top:.6rem} .vbox .vg b{display:block;font-size:2.1rem;font-weight:800;line-height:1} .vbox .vg span,.vn2{font-size:.9rem;color:rgba(228,223,210,.8)} .vbox .vg .bar{display:block;margin-top:.35rem} .vn2{display:block;margin-top:.5rem} .vbox.low .fill{background:var(--bad)}
 .vring,.vdot{position:absolute;left:0;top:0} .vring{width:2.4rem;height:2.4rem;margin:-1.2rem;border:2px solid rgba(255,255,255,.85);border-radius:50%;box-shadow:0 0 3px #000} .vring.on{border-color:#ffb347} .vdot{width:.5rem;height:.5rem;margin:-.25rem;border-radius:50%;background:#ffb347;box-shadow:0 0 4px #000}
 
+#ui:not(.touch):has(.hud[data-build]) .radio{left:50%;transform:translateX(-50%);max-width:min(40rem,46vw)}
 .hud[data-build]~.radio,#ui:has(.hud[data-build]) .radio{bottom:auto;top:15vh}
 .hud[data-build] .bcard{bottom:calc(var(--bar,6rem) + 4.4rem)} .hud[data-view=tactical] .tools{max-width:calc(100vw - 18rem)}
 .hud[data-view=tactical] .radio,#ui:has(.hud[data-view=tactical]) .radio{top:33vh}
@@ -277,7 +283,7 @@
 .bhave{margin-top:.5rem;font-size:1.02rem} .bhave .no{color:var(--bad)} .bhave em{color:var(--dim)} .cost>i{flex-basis:100%;color:var(--dim);font-size:.88rem} #ui .bmake{display:flex;align-items:center;gap:.5rem;margin-top:.6rem;font-weight:650;pointer-events:none} #ui .bmake.off{color:var(--dim)} #ui.touch .bmake,.touch .bcard .bmake{display:none!important} .hud[data-view=tactical] .bmake{pointer-events:auto!important}
 .cell{grid-template-columns:1.5rem auto!important} .cell>span:first-child{display:inline-flex;font-size:1.25rem}
 #ui .tb.mk{right:calc(var(--rt) + 6.9em);bottom:calc(var(--dn) + 9em)} #ui .tpad[data-m=bding] .tb.mk{right:calc(var(--rt) + 5.6em);bottom:calc(var(--dn) + 5em)}
-@media (max-height:820px){.hud[data-build]:has(.bcard:not([hidden])) .obj .hint{display:none}}
+@media (max-height:820px){.hud[data-build]:has(.bcard:not([hidden])) .obj .hint{display:none} #ui:not(.touch):not(.padded) .hud[data-view=tactical]:has(.bcard:not([hidden])) .map{width:12.2rem;height:12.2rem}}
 /* ---------------------------------------------------------------- heavy weapons and the dark */
 .ops{position:absolute;inset:0;pointer-events:none} .olock,.olob,.oodd{position:absolute;left:0;top:0} .olock{color:var(--amber)} .olock i{position:absolute;width:26%;height:26%;border:0 solid currentColor;filter:drop-shadow(0 0 3px #000)} .olock i:nth-child(1){left:0;top:0;border-width:2px 0 0 2px} .olock i:nth-child(2){right:0;top:0;border-width:2px 2px 0 0} .olock i:nth-child(3){left:0;bottom:0;border-width:0 0 2px 2px} .olock i:nth-child(4){right:0;bottom:0;border-width:0 2px 2px 0}
 .olock span{position:absolute;left:50%;top:calc(100% + .4rem);transform:translateX(-50%);white-space:nowrap;font-weight:700;text-shadow:0 0 4px #000,0 1px 2px #000} .olock.on{color:#ff5140} .olock.on i{border-width:3px} .olock.on i:nth-child(1){border-width:3px 0 0 3px} .olock.on i:nth-child(2){border-width:3px 3px 0 0} .olock.on i:nth-child(3){border-width:0 0 3px 3px} .olock.on i:nth-child(4){border-width:0 3px 3px 0}
